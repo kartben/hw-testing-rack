@@ -181,3 +181,18 @@ patches:
     upstreamable: true
     comments: |
       Zephyr's main still had the bug on 2026-10-26.
+
+  # LED strip: the WS2812 pulse_io driver sent a 0 bit 400 ns high, which the
+  # node's status LED (WS2812B-2020-V6, 220-380 ns) reads as a 1: every colour
+  # came out bright white.  300 ns
+  - path: zephyr/ws2812-pulse-io-t0h.patch
+    sha256sum: 4f90f3d400d33125027e15cc206056af4310d0d90eaafad70dcd29945f79dc9a
+    module: zephyr
+    author: Benjamin Cabé
+    email: benjamin@zephyrproject.org
+    date: 2026-12-03
+    upstreamable: true
+    comments: |
+      One commit, tried on the bench (bay node v1.0, 2026-12-03): bright
+      white at 400 ns, the requested colours at 300 ns.  The same commit is
+      the user's draft PR 128194 (2026-12-03): drop this file when it lands.
