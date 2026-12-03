@@ -3,7 +3,10 @@
 //
 //   -D 'PART="box4"'   a box over the standing DATA board in its cradle (either board: the DATA ×4 v2's four
 //                      headers' Dupont blocks under a notch in the front, so it lifts off with the DUT leads
-//                      plugged; a window in front of each v2 port's LED and D1), vents over the board
+//                      plugged; a thin skin in front of each v2 port's LED and D1: they show as a soft glow),
+//                      vents over the board
+//   -D 'PART="led_test"'   a small strip to pick LED_SKIN: four Ø3.5 windows, left to right open, 0.8, 1.2 and
+//                      closed (1.6).  Hold it 12 mm in front of a lit port LED, as the cover's front wall is
 //
 // It hooks over the port wall's front face (lips past the end slots, clear of the plugs' overmolds) and clicks
 // into two pockets in the rear wall's inner face with two side-hinged tabs: each a strip of the rear skirt, free
@@ -47,6 +50,11 @@ HDR_X = [for (x = DATA_V2_HDR_X) V2H + x - 7.62];
 HDR_Z = [28.5 - 2.54, 28.5 + 2.54];
 SLOT_M = 0.6;                              // round a Dupont block
 LEDS = concat([for (x = DATA_V2_HDR_X) [V2H + x - 5.2, 35.5]], [[59.4, 70.1]]);   // VBUS per port (by its header), and D1
+// the LEDs are far too bright through an open window (1k from 5 V: ≈ 2.4 mA, docs/bring-up.md): the front wall
+// keeps a skin over each, recessed from inside.  0.8 = two 0.4 lines printed upright (one alone can leave a hole)
+LED_D = 3.5;
+LED_SKIN = 0.8;
+LED_TEST = [0, 0.8, 1.2, T];               // led_test's skins, left to right (0 open, T closed)
 
 // one detent: the skirt's strip between the hinge post and the free end, the bump on its back near the free end
 module bump(xc) translate([xc + 3, SKIRT[1], SKIRT_Z0 + 1]) rotate([90, 0, 90]) linear_extrude(5)
@@ -92,11 +100,19 @@ module box4() difference() {
     }
     // the headers' Dupont blocks: one notch open at the bottom, so the box lifts off with the DUT leads plugged
     translate([HDR_X[0] - SLOT_M, YF - EPS, Z0 - LIP - 1]) cube([HDR_X[3] - HDR_X[0] + 15.24 + 2 * SLOT_M, T + 2 * EPS, HDR_Z[1] + SLOT_M - (Z0 - LIP - 1)]);
-    for (l = LEDS) translate([l[0], YF - EPS, l[1]]) rotate([-90, 0, 0]) cylinder(d = 3.5, h = T + 2 * EPS);
+    for (l = LEDS) translate([l[0], YF + LED_SKIN, l[1]]) rotate([-90, 0, 0]) cylinder(d = LED_D, h = T - LED_SKIN + EPS);
     plug_notches();
     for (x = [20 : 10 : 100]) translate([x - 1.25, 175, TOP4 - T - 1]) cube([2.5, 25, T + 2]);   // vents over the board
     translate([FOOT[0], FOOT[1], TOP4 - T - 1]) cylinder(d = 7, h = T + 2);
 }
 
+// flat, its front face (the skins) on the bed
+module led_test() difference() {
+    cube([8 * len(LED_TEST) + 4, 10, T]);
+    for (i = [0 : len(LED_TEST) - 1]) if (LED_TEST[i] < T)
+        translate([6 + 8 * i, 5, LED_TEST[i] > 0 ? LED_TEST[i] : -EPS]) cylinder(d = LED_D, h = T + 1);
+}
+
 if (PART == "box4") rotate([180, 0, 0]) box4();
 else if (PART == "box4_in_place") box4();
+else if (PART == "led_test") led_test();
