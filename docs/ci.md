@@ -280,9 +280,9 @@ does not come on later behind the script's back, and exits 1.
   does control, bulk and interrupt IN only: probes that need interrupt OUT
   (CMSIS-DAP v1, i.e. HID) or isochronous endpoints won't work yet; J-Link,
   ST-LINK, CMSIS-DAP v2 (bulk) and CP210x / CH34x UART bridges do.  An
-  MCU-Link loses its answers to commands longer than 64 bytes: pyOCD flashes
-  through it only with its DAP packets capped at 64 bytes
-  ([bring-up.md › What the bench finds](bring-up.md#what-the-bench-finds)).
+  MCU-Link at full speed takes each 64-byte packet as a whole command while
+  it announces 512-byte packets: the tool must keep its DAP packets to 64
+  bytes ([bring-up.md › What the bench finds](bring-up.md#what-the-bench-finds)).
   Boards with an on-board USB hub don't work over USB/IP either.
 * The raw (4000) and RFC 2217 (4001) AUX ports take **one client** each: while
   twister's `serial_pty` holds the raw port, `nc` can't connect to it (the web
