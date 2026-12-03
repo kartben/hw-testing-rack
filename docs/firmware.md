@@ -439,10 +439,11 @@ and [`firmware/power-hub/README.md`](../firmware/power-hub/README.md#first-boot)
   over Wi-Fi, start included, and 1209:3020 was there within a second; gusmanb's TerminalCapture 6.0.0.1
   (`capture`, headless) read the node's AUX UART intact at 2 MS/s.  The stock firmware reboots into BOOTSEL
   with `picotool reboot -u -f` (the SDK's reset interface), no button.  The RAM build: tag v6.0.0.0,
-  `BOARD_PICO_2`, `TURBO_MODE 0`, `pico_set_binary_type(LogicAnalyzer no_flash)`, pico-sdk 2.0.0 (the
-  release's), its VS Code include made `OPTIONAL`; with gcc 15, pioasm 2.0.0 needs `-include cstdint`.  It
-  loads 40 KB (code and data: 40,704 bytes from 0x20000000) and zeroes 391 KB at start (the 384 KB
-  buffer), of the 520 KB.
+  `BOARD_PICO_2`, `TURBO_MODE 0`, `pico_set_binary_type(LogicAnalyzer no_flash)`, **pico-sdk 2.2.0**, its
+  VS Code include made `OPTIONAL`.  Not the release's pico-sdk 2.0.0: its images do not start on an RP2350
+  **A4** (the DATA ×4's U11, 2026-12-03: the ROM starts them and nothing runs, whoever loads them); 2.2.0's
+  do.  It loads 40 KB (40,960 bytes from 0x20000000) and zeroes 391 KB at start (the 384 KB buffer), of the
+  520 KB.
 
 * **Hardware bring-up** — nothing has run on a bay node yet (board
   definition, INA226 calibration, LED timing, SERVICE PHY handover).
