@@ -230,7 +230,10 @@ static void net_thread(void *p1, void *p2, void *p3)
 			continue;
 		}
 
-		if (wifi_credentials_is_empty()) {
+		/* The built-in network (wifi.conf) is not in the store: Zephyr adds it
+		 * only inside NET_REQUEST_WIFI_CONNECT_STORED
+		 */
+		if (!IS_ENABLED(CONFIG_WIFI_CREDENTIALS_STATIC) && wifi_credentials_is_empty()) {
 			LOG_WRN("no Wi-Fi credentials: \"wifi cred add -s <ssid> -k 1 -p <pass>\" "
 				"then \"wifi cred auto_connect\"");
 			continue;
