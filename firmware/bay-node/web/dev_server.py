@@ -32,7 +32,7 @@ as the firmware's build does (board_targets.py).  Test hooks:
                           out as zephyr.signed.bin; the bay's own id by default)
     /dev/camera           unplug or plug the camera
     /dev/usb?preset=xiao[&port=n]   another device on the one DUT's port, or on port n
-    /dev/vref?port=n&mv=0   port n's VREF as the co-processor would read it (under 650 mV: its pins held open)
+    /dev/vref?port=n&mv=0   port n's VREF as the co-processor would read it (under 650 mV: its pins held open; -1: no reading)
 
 With --ports 4 the board's pin matrix answers /api/wires (src/wires.c's rules,
 the ports' VREF made up: 3.3 V, and 1.8 V on B3.4), and the co-processor runs
@@ -1223,7 +1223,7 @@ class Wires:
 
     def held(self, port: int) -> bool:
         pt = next((x for x in ports if x["port"] == port), None)
-        return pt is None or not pt["on"] or self.vref.get(port, 0) < 650
+        return pt is None or not pt["on"] or self.vref.get(port, 650) < 650
 
     def closed(self) -> dict[tuple[int, int], str]:
         return {k: b for k, b in self.wanted.items() if not self.held(k[0])}
@@ -1714,7 +1714,11 @@ class Handler(BaseHTTPRequestHandler):
             elif not self.refused("status"):
                 self.json(200, wires.doc())
         elif path == "/dev/vref":
-            wires.vref[int(query.get("port", ["1"])[0])] = int(query.get("mv", ["0"])[0])
+            port, mv = int(query.get("port", ["1"])[0]), int(query.get("mv", ["0"])[0])
+            if mv < 0:
+                wires.vref.pop(port, None)
+            else:
+                wires.vref[port] = mv
             self.json(200, wires.doc())
         elif path == "/api/analyzer":
             if not multi():

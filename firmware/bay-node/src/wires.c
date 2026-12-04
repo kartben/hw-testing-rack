@@ -107,11 +107,10 @@ SETTINGS_STATIC_HANDLER_DEFINE(wires, "wires", NULL, labels_settings_set, NULL, 
 #endif
 
 /*
- * Each port's VREF in mV, -1 without a reading.  Only the co-processor's ADC
- * sees it (GPIO40-43), and gusmanb's analyzer, which it runs, does not report
- * it: no reading yet, the port's power alone decides.
+ * Each port's VREF in mV, -1 without a reading: only the co-processor's ADC
+ * sees it (GPIO40-43), and the node reads it from there (analyzer.c)
  */
-static const int16_t vref_mv[WIRES_PORTS] = {-1, -1, -1, -1};
+static int16_t vref_mv[WIRES_PORTS] = {-1, -1, -1, -1};
 
 static bool may_wire(int port)
 {
@@ -215,6 +214,21 @@ void wires_port(int slot, bool on)
 	w.on[slot - 1] = on;
 	if (w.up) {
 		(void)apply();
+	}
+	k_mutex_unlock(&lock);
+}
+
+void wires_vref(int slot, int mv)
+{
+	if (slot < 1 || slot > WIRES_PORTS) {
+		return;
+	}
+	k_mutex_lock(&lock, K_FOREVER);
+	if (vref_mv[slot - 1] != mv) {
+		vref_mv[slot - 1] = mv < 0 ? -1 : MIN(mv, INT16_MAX);
+		if (w.up) {
+			(void)apply();
+		}
 	}
 	k_mutex_unlock(&lock);
 }

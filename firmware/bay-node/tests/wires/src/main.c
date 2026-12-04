@@ -2,7 +2,7 @@
  * The DATA x4's pin matrix (src/wires.c) with src/ports.c, the expander's and
  * the crosspoints' drivers, on the emulated board: what each pin does to the
  * emulated CH446Q (chip, X, Y), break-before-make, a port's pins open while
- * it is off, the chips set up again after DUT_5V, MARK in the middle of a
+ * it is off or its VREF low, the chips set up again after DUT_5V, MARK in the middle of a
  * change, and POST /api/wires's body.
  *
  * SPDX-License-Identifier: Apache-2.0
@@ -225,6 +225,41 @@ ZTEST(wires, test_3_port_off)
 	zassert_equal(emul_xp_log(log, ARRAY_SIZE(log)), 1);
 	zassert_true(same(log[0], sw(2, 1, 'A', true)));
 	chips_hold(w);
+}
+
+ZTEST(wires, test_3b_vref)
+{
+	struct emul_xp_event log[64];
+	int8_t w[WIRES_PINS];
+	static char json[1024];
+
+	none(w);
+	want(w, 2, 1, 'A');
+	zassert_equal(wires_set(w), 1);
+	(void)emul_xp_log(log, ARRAY_SIZE(log));
+
+	/* B3.2 read at 1.8 V: stays wired, the page sees it */
+	wires_vref(2, 1800);
+	zassert_equal(emul_xp_log(log, ARRAY_SIZE(log)), 0);
+	zassert_true(wires_json(json, sizeof(json), -1) > 0);
+	zassert_not_null(strstr(json, "{\"port\":2,\"on\":true,\"vref_mv\":1800,\"held\":false}"),
+			 "%s", json);
+
+	/* An unwired VREF (about 0.4 V): its pin opens though the port is on */
+	wires_vref(2, 400);
+	zassert_equal(emul_xp_log(log, ARRAY_SIZE(log)), 1);
+	zassert_true(same(log[0], sw(2, 1, 'A', false)));
+	zassert_true(wires_json(json, sizeof(json), -1) > 0);
+	zassert_not_null(strstr(json, "{\"port\":2,\"on\":true,\"vref_mv\":400,\"held\":true}"),
+			 "%s", json);
+
+	/* No reading any more: the port's power alone decides again */
+	wires_vref(2, -1);
+	zassert_equal(emul_xp_log(log, ARRAY_SIZE(log)), 1);
+	zassert_true(same(log[0], sw(2, 1, 'A', true)));
+	zassert_true(wires_json(json, sizeof(json), -1) > 0);
+	zassert_not_null(strstr(json, "{\"port\":2,\"on\":true,\"vref_mv\":null,\"held\":false}"),
+			 "%s", json);
 }
 
 ZTEST(wires, test_4_dut5v_cycle)

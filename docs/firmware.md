@@ -365,7 +365,7 @@ and [`firmware/power-hub/README.md`](../firmware/power-hub/README.md#first-boot)
 
 * **DATA ×4 co-processor (U11, an RP2350B with no flash, since 2026-11-03)** — it runs from SRAM what is
   loaded at each power-up: gusmanb's analyzer built from its pinned tag as a RAM image (its PICO_2 build
-  already runs `copy_to_ram`; `no_flash` instead, the same 384 KB buffer).  **The node loads it**
+  already runs `copy_to_ram`; `no_flash` instead, the same 384 KB buffer), with [`gusmanb-vref.patch`](../firmware/bay-node/coproc/gusmanb-vref.patch) for the ports' VREFs.  **The node loads it**
   (`src/coproc.c`, tested on native_sim and on the bench): `bayctl coproc load B3 LogicAnalyzer.uf2` stores the image
   in the node's `coproc` partition (admin), and whenever the device on the co-processor's hub port shows up in
   its bootloader (2e8a:000f) the node does what `picotool load -x` does: EXCLUSIVE_ACCESS, WRITE in 1 KB

@@ -245,6 +245,8 @@ int coproc_json(char *buf, size_t size);
 /* ports.c: the matrix answers (its driver set up) or is going away; a port goes on or off */
 void wires_matrix(bool up);
 void wires_port(int slot, bool on);
+/* analyzer.c: port slot's VREF in mV, -1 for none */
+void wires_vref(int slot, int mv);
 /* Each pin's bus (0-7, -1 none) from now on: the switches changed, or -errno */
 int wires_set(const int8_t wanted[WIRES_PINS]);
 /* What is asked, what the switches are (either may be NULL) */

@@ -277,8 +277,10 @@ Both keep the node's rule: nothing drives an unpowered board.
 - The matrix switches stay open while their port is off (MX_RST high, the
   default until the node writes the TCA9534A), and open when it goes off.
 - A port's switches stay open while its VREF reads under 0.65 V (the RP2350B's GPIO40–43, VREF / 2 through
-  100k: under 0.33 V).  No reading on the v1.0 while U11 runs gusmanb's analyzer, which does not report
-  them: `/api/wires` says `"vref_mv": null` and the port's power alone decides.  An unwired VREF sits at ≈ 0.4 V, where the LSF0108 is not specified as off (EN stays
+  100k: under 0.33 V).  U11's analyzer, built with
+  [`gusmanb-vref.patch`](../firmware/bay-node/coproc/gusmanb-vref.patch), answers them on EP0; the node reads them
+  each second while the analyzer is the page's.  With a stock image, or under USB/IP, `/api/wires` says
+  `"vref_mv": null` and the port's power alone decides.  An unwired VREF sits at ≈ 0.4 V, where the LSF0108 is not specified as off (EN stays
   high): only the crosspoint isolates that group (the v2 datasheet audit's fix 8).
 - Break-before-make: a route opens its old crosspoint before closing the new
   one; two sources never share a line.

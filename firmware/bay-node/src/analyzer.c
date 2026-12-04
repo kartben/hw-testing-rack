@@ -63,7 +63,19 @@ BUILD_ASSERT(!IS_ENABLED(CONFIG_SMP), "lock_device() relies on one CPU");
 #define CDC_DTR_RTS		   0x0003
 #define REQTYPE_CLASS_INTERFACE	   0x21
 
+/*
+ * The DATA x4's VREFs, read by the co-processor's ADC: a vendor request on
+ * EP0 (IN, device, 'V') answers 4 little-endian uint16, the ports' VREF in mV.
+ * Our build of the analyzer adds it; a stock one stalls it.
+ */
+#define REQTYPE_VENDOR_DEVICE_IN 0xC0
+#define VREF_REQ		 'V'
+#define VREF_LEN		 (2 * WIRES_PORTS)
+#define VREF_MS			 1000
+
 static void relay_handler(struct k_work *work);
+static void vref_handler(struct k_work *work);
+static K_WORK_DELAYABLE_DEFINE(vref_work, vref_handler);
 static K_WORK_DELAYABLE_DEFINE(relay_work, relay_handler);
 static struct k_work_q relay_q;
 static Z_KERNEL_STACK_DEFINE_IN(relay_stack, RELAY_STACK_SIZE, BAY_EXT_RAM);
@@ -100,7 +112,12 @@ static struct {
 	uint32_t from_device;
 	uint32_t to_device;
 	uint32_t dropped;          /* from the device, with no page to take it */
-} az;
+	int16_t vref[WIRES_PORTS]; /* mV, -1 for none */
+	bool vref_asked;           /* the request in flight */
+	bool vref_none;            /* the image does not answer it */
+} az = {
+	.vref = {[0 ... WIRES_PORTS - 1] = -1},
+};
 
 static struct analyzer_page *page;
 static atomic_t kick;
@@ -226,6 +243,13 @@ static int xfer_cb(struct usb_device *const udev, struct uhc_transfer *const xfe
 	}
 	if (udev != az.udev) {
 		/* A transfer of a device this class let go */
+	} else if (USB_EP_GET_IDX(xfer->ep) == 0 && xfer->setup_pkt[1] == VREF_REQ) {
+		az.vref_asked = false;
+		az.vref_none = xfer->err != 0 || len < VREF_LEN;
+		for (int i = 0; i < WIRES_PORTS; i++) {
+			az.vref[i] = az.vref_none ? -1 : (int16_t)MIN(sys_get_le16(&buf->data[2 * i]), INT16_MAX);
+		}
+		again = false;
 	} else if (USB_EP_GET_IDX(xfer->ep) == 0) {
 		az.reading = xfer->err == 0;
 		az.error = xfer->err == 0 ? NULL : "the analyzer refused DTR";
@@ -298,6 +322,64 @@ static void set_line_state(void)
 		(void)uhc_xfer_unref(xfer);
 		az.error = "USB transfer refused";
 	}
+}
+
+static void ask_vref(void)
+{
+	const struct usb_setup_packet req = {
+		.bmRequestType = REQTYPE_VENDOR_DEVICE_IN,
+		.bRequest = VREF_REQ,
+		.wLength = sys_cpu_to_le16(VREF_LEN),
+	};
+	struct uhc_transfer *xfer = usbh_xfer_alloc(az.udev, USB_CONTROL_EP_IN, xfer_cb, NULL);
+	struct net_buf *buf = usbh_xfer_buf_alloc(az.udev, VREF_LEN);
+
+	if (xfer != NULL && buf != NULL) {
+		memcpy(xfer->setup_pkt, &req, sizeof(req));
+		if (usbh_xfer_buf_add(az.udev, xfer, buf) == 0 &&
+		    usbh_xfer_enqueue(az.udev, xfer) == 0) {
+			az.vref_asked = true;
+			return;
+		}
+	}
+	/* Busy: next time */
+	if (buf != NULL) {
+		net_buf_unref(buf);
+	}
+	if (xfer != NULL) {
+		(void)uhc_xfer_unref(xfer);
+	}
+}
+
+static void vref_forget(void)
+{
+	az.vref_asked = false;
+	az.vref_none = false;
+	for (int i = 0; i < WIRES_PORTS; i++) {
+		az.vref[i] = -1;
+	}
+}
+
+/* The last VREFs to the pin matrix, and the next ones asked for */
+static void vref_handler(struct k_work *work)
+{
+	int16_t mv[WIRES_PORTS];
+
+	ARG_UNUSED(work);
+
+	k_mutex_lock(&lock, K_FOREVER);
+	memcpy(mv, az.vref, sizeof(mv));
+	if (az.udev != NULL && !az.vref_asked && !az.vref_none) {
+		ask_vref();
+	}
+	k_mutex_unlock(&lock);
+
+	if (IS_ENABLED(CONFIG_BAY_WIRES)) {
+		for (int i = 0; i < WIRES_PORTS; i++) {
+			wires_vref(i + 1, mv[i]);
+		}
+	}
+	(void)k_work_schedule_for_queue(&relay_q, &vref_work, K_MSEC(VREF_MS));
 }
 
 static void read_next(void)
@@ -471,6 +553,7 @@ static int analyzer_class_probe(struct usbh_class_data *const c_data,
 		az.reading = false;
 		az.outs = 0;
 		az.error = NULL;
+		vref_forget();
 		ret = 0;
 		LOG_INF("relayed to the bay page");
 	}
@@ -494,6 +577,7 @@ static int analyzer_class_removed(struct usbh_class_data *const c_data)
 		}
 		az.udev = NULL;
 		az.reading = false;
+		vref_forget();
 	}
 	k_mutex_unlock(&lock);
 
@@ -526,6 +610,7 @@ static int analyzer_init(void)
 
 	k_work_queue_start(&relay_q, relay_stack, K_KERNEL_STACK_SIZEOF(relay_stack),
 			   RELAY_PRIORITY, &cfg);
+	(void)k_work_schedule_for_queue(&relay_q, &vref_work, K_MSEC(VREF_MS));
 
 	return 0;
 }
