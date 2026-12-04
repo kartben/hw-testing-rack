@@ -156,7 +156,7 @@ ZTEST(ch446q, test_1_set)
 	zassert_equal(u8_chip->y_mask[4], 0, "U8 saw the address but not its strobe");
 
 	/*
-	 * One switch more: 16 port writes (gpio_emul reports a port write when it
+	 * One switch more: 17 port writes (gpio_emul reports a port write when it
 	 * changes a line; after a switch CK is high, so each of them does)
 	 */
 	before = writes[0];

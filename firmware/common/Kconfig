@@ -26,7 +26,8 @@ config MUX_WCH_CH446Q
 	help
 	  The 8 x 16 crosspoint in its serial address mode as a MUX controller:
 	  a control line per X, its state the mask of the Y lines it connects
-	  to.  Written for upstream (drivers/mux/mux_wch_ch446q.c).
+	  to.  The driver of zephyrproject-rtos/zephyr PR 123385, file for
+	  file: drop this copy once the pinned Zephyr has it.
 
 config MUX_WCH_CH446Q_INIT_PRIORITY
 	int "CH446Q init priority"
