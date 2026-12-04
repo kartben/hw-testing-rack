@@ -1,0 +1,99 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: BitBunk <noreply@bitbunk>
+Date: Fri, 4 Dec 2026 10:27:32 +0100
+Subject: [PATCH 2/2] VREF of the DATA x4's ports on EP0
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+GPIO40-43 (ADC 0-3 on the RP2350B) read VREF / 2 of each DUT port.  A
+vendor request on EP0 (IN, device, bRequest 'V') answers 4 little-endian
+uint16, the VREFs in mV.  EP0 leaves the CDC port and its protocol alone.
+The SDK's MS OS 2.0 descriptor, the other vendor request, is turned off:
+it only serves Windows.
+
+Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
+---
+ Firmware/LogicAnalyzer_V2/CMakeLists.txt  |  4 ++
+ Firmware/LogicAnalyzer_V2/LogicAnalyzer.c | 46 +++++++++++++++++++++++
+ 2 files changed, 50 insertions(+)
+
+diff --git a/Firmware/LogicAnalyzer_V2/CMakeLists.txt b/Firmware/LogicAnalyzer_V2/CMakeLists.txt
+index 655778a..901240a 100644
+--- a/Firmware/LogicAnalyzer_V2/CMakeLists.txt
++++ b/Firmware/LogicAnalyzer_V2/CMakeLists.txt
+@@ -77,6 +77,10 @@ if(NOT DEBUG_BUILD)
+     endif()
+ endif()
+ 
++# BitBunk: vendor requests are the VREF's (LogicAnalyzer.c), not the SDK's
++# MS OS 2.0 descriptor (Windows' driver for its reset interface)
++target_compile_definitions(LogicAnalyzer PRIVATE PICO_STDIO_USB_RESET_INTERFACE_SUPPORT_MS_OS_20_DESCRIPTOR=0)
++
+ # Create C header file with the name <pio program>.pio.h
+ pico_generate_pio_header(${PROJECT_NAME}  
+         ${CMAKE_CURRENT_LIST_DIR}/LogicAnalyzer.pio
+diff --git a/Firmware/LogicAnalyzer_V2/LogicAnalyzer.c b/Firmware/LogicAnalyzer_V2/LogicAnalyzer.c
+index 5c24c8c..c4baf73 100644
+--- a/Firmware/LogicAnalyzer_V2/LogicAnalyzer.c
++++ b/Firmware/LogicAnalyzer_V2/LogicAnalyzer.c
+@@ -17,6 +17,49 @@
+ #include "tusb.h"
+ #include "pico/unique_id.h"
+ #include "pico/bootrom.h"
++#include "hardware/adc.h"
++#include "hardware/structs/io_bank0.h"
++#include "hardware/structs/pads_bank0.h"
++
++#if PICO_RP2350
++/*
++ * BitBunk DATA x4: each DUT port's VREF / 2 on GPIO40-43 (ADC 0-3), read by
++ * the bay node with a vendor request on EP0 (IN, device, bRequest 'V'): 4
++ * little-endian uint16, the ports' VREF in mV.  EP0 leaves the CDC port and
++ * its protocol alone.  The board is an RP2350B; the build is for the Pico 2's
++ * RP2350A, so the pads are set up here rather than with adc_gpio_init().
++ */
++#define BITBUNK_VREF
++static void vref_init(void)
++{
++    adc_init();
++    for (int g = 40; g < 44; g++)
++    {
++        io_bank0_hw->io[g].ctrl = GPIO_FUNC_NULL << IO_BANK0_GPIO0_CTRL_FUNCSEL_LSB;
++        hw_write_masked(&pads_bank0_hw->io[g], PADS_BANK0_GPIO0_OD_BITS,
++                        PADS_BANK0_GPIO0_OD_BITS | PADS_BANK0_GPIO0_IE_BITS | PADS_BANK0_GPIO0_PUE_BITS |
++                        PADS_BANK0_GPIO0_PDE_BITS | PADS_BANK0_GPIO0_ISO_BITS);
++    }
++}
++
++bool tud_vendor_control_xfer_cb(uint8_t rhport, uint8_t stage, tusb_control_request_t const *req)
++{
++    static uint16_t mv[4];
++
++    if (req->bRequest != 'V' || req->bmRequestType_bit.direction != TUSB_DIR_IN)
++        return false;
++    if (stage == CONTROL_STAGE_SETUP)
++    {
++        for (int i = 0; i < 4; i++)
++        {
++            adc_select_input(i);
++            mv[i] = (uint16_t)(adc_read() * 6600u / 4095u);
++        }
++        return tud_control_xfer(rhport, req, mv, sizeof(mv));
++    }
++    return true;
++}
++#endif
+ 
+ #ifdef WS2812_LED
+     #include "LogicAnalyzer_W2812.h"
+@@ -581,6 +624,9 @@ int main()
+ 
+     //Initialize USB stdio
+     stdio_init_all();
++    #ifdef BITBUNK_VREF
++        vref_init();
++    #endif
+ 
+     #if defined (BUILD_PICO_W)
+         cyw43_arch_init();

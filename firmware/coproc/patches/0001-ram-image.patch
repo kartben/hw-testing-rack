@@ -1,0 +1,53 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: BitBunk <noreply@bitbunk>
+Date: Fri, 4 Dec 2026 10:27:23 +0100
+Subject: [PATCH 1/2] RAM image for the DATA x4's co-processor
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+U11 has no flash: a no_flash build that the bay node loads into its SRAM.
+No overclock (TURBO_MODE 0).  The VS Code include made optional, to build
+outside VS Code.
+
+Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
+---
+ Firmware/LogicAnalyzer_V2/CMakeLists.txt                     | 4 ++--
+ Firmware/LogicAnalyzer_V2/LogicAnalyzer_Build_Settings.cmake | 2 +-
+ 2 files changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/Firmware/LogicAnalyzer_V2/CMakeLists.txt b/Firmware/LogicAnalyzer_V2/CMakeLists.txt
+index 5a4010b..655778a 100644
+--- a/Firmware/LogicAnalyzer_V2/CMakeLists.txt
++++ b/Firmware/LogicAnalyzer_V2/CMakeLists.txt
+@@ -19,7 +19,7 @@ set(sdkVersion 2.0.0)
+ set(toolchainVersion 13_2_Rel1)
+ set(picotoolVersion 2.0.0)
+ include(LogicAnalyzer_Build_Settings.cmake)
+-include(${USERHOME}/.pico-sdk/cmake/pico-vscode.cmake)
++include(${USERHOME}/.pico-sdk/cmake/pico-vscode.cmake OPTIONAL)
+ 
+ 
+ # ====================================================================================
+@@ -73,7 +73,7 @@ ADD_EXECUTABLE(LogicAnalyzer ${CSources})
+ if(NOT DEBUG_BUILD)
+     if((BOARD_TYPE STREQUAL "BOARD_PICO") OR (BOARD_TYPE STREQUAL "BOARD_ZERO") OR (BOARD_TYPE STREQUAL "BOARD_PICO_2"))
+         message(STATUS "Setting RAM-only compilation")
+-        pico_set_binary_type(LogicAnalyzer copy_to_ram)
++        pico_set_binary_type(LogicAnalyzer no_flash)
+     endif()
+ endif()
+ 
+diff --git a/Firmware/LogicAnalyzer_V2/LogicAnalyzer_Build_Settings.cmake b/Firmware/LogicAnalyzer_V2/LogicAnalyzer_Build_Settings.cmake
+index a5f2665..5f109f9 100644
+--- a/Firmware/LogicAnalyzer_V2/LogicAnalyzer_Build_Settings.cmake
++++ b/Firmware/LogicAnalyzer_V2/LogicAnalyzer_Build_Settings.cmake
+@@ -4,7 +4,7 @@ set(BOARD_TYPE "BOARD_PICO_2")
+ 
+ # Set to 1 to enable 200Mhz mode (warning! extreme overclock and overvoltage!)
+ # Not available for the Pico W
+-set(TURBO_MODE 1)
++set(TURBO_MODE 0)
+ 
+ # Uncomment to be able to debug the build
+ # set(DEBUG_BUILD 1)
