@@ -26,9 +26,6 @@ description: |
 
       o: closed switch    +: open switch
 
-  The chip is used in its serial address mode: P/S tied low, AX0-AX3 and
-  AY0-AY2 tied to GND.
-
   Several chips may share the data, clock and reset lines, each with its
   own strobe line:
 
