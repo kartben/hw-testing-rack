@@ -1386,7 +1386,7 @@ index a813e7a62c9..95730280b6a 100644
  			err = 0;
  			ch_complete(dev, ch);
  		} else {
-From 3a2f89c9e5d205a5b53bbd2bf667c226dccec6c6 Mon Sep 17 00:00:00 2001
+From a28fe15d32248ebf730d752cec2820079c9f3757 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
 Date: Fri, 4 Dec 2026 17:19:33 +0100
 Subject: [PATCH 12/12] drivers: usb: uhc_dwc2: start no transfer while the
@@ -1412,11 +1412,11 @@ return the transfers whose cancellation was waiting for a halt.
 Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
 Assisted-by: Claude:opus-5.5
 ---
- drivers/usb/uhc/uhc_dwc2.c | 15 +++++++++++++++
- 1 file changed, 15 insertions(+)
+ drivers/usb/uhc/uhc_dwc2.c | 20 ++++++++++++++++++--
+ 1 file changed, 18 insertions(+), 2 deletions(-)
 
 diff --git a/drivers/usb/uhc/uhc_dwc2.c b/drivers/usb/uhc/uhc_dwc2.c
-index 95730280b6a..a7f52e67ab9 100644
+index 95730280b6a..552d0caca79 100644
 --- a/drivers/usb/uhc/uhc_dwc2.c
 +++ b/drivers/usb/uhc/uhc_dwc2.c
 @@ -2385,6 +2385,11 @@ static bool xfer_is_active(struct uhc_dwc2_data *const priv,
@@ -1443,29 +1443,20 @@ index 95730280b6a..a7f52e67ab9 100644
  	SYS_DLIST_FOR_EACH_CONTAINER_SAFE(&data->ctrl_xfers, xfer, tmp, node) {
  		/* Skip transfers already assigned to a channel */
  		if (xfer_is_active(priv, xfer)) {
-@@ -2433,6 +2443,8 @@ static void submit_pending(const struct device *const dev)
- 	}
- }
- 
-+static void dequeue_cancelled(const struct device *dev);
-+
- static void port_handle_events(const struct device *dev, uint32_t event_mask)
- {
- 	struct usb_dwc2_reg *const base = uhc_dwc2_get_base(dev);
-@@ -2466,6 +2478,8 @@ static void port_handle_events(const struct device *dev, uint32_t event_mask)
+@@ -2757,8 +2767,14 @@ static void uhc_dwc2_thread(void *arg0, void *arg1, void *arg2)
+ 			}
  		}
  
- 		ch_release_all(dev);
-+		/* A halt to cancel a transfer cannot end now: return it */
-+		dequeue_cancelled(dev);
- 		/* Notify upper layer */
- 		submit_dev_gone(dev);
- 		/* Reset the controller to handle new connection */
-@@ -2477,6 +2491,7 @@ static void port_handle_events(const struct device *dev, uint32_t event_mask)
- 	if (event_mask & BIT(UHC_DWC2_EVENT_PORT_ERROR)) {
- 		LOG_DBG("Port error");
- 		ch_release_all(dev);
-+		dequeue_cancelled(dev);
- 		/* Notify upper layer */
- 		submit_dev_gone(dev);
- 		/* TODO: recover from the error */
+-		/* Cancel transfers marked for dequeue */
+-		if (event_mask & BIT(UHC_DWC2_EVENT_DEQUEUE)) {
++		/*
++		 * Cancel transfers marked for dequeue. On a disconnect the
++		 * channels are released, and a halt started to cancel a
++		 * transfer never ends: return those transfers too.
++		 */
++		if (event_mask & (BIT(UHC_DWC2_EVENT_DEQUEUE) |
++				  BIT(UHC_DWC2_EVENT_PORT_DISCONNECTION) |
++				  BIT(UHC_DWC2_EVENT_PORT_ERROR))) {
+ 			dequeue_cancelled(dev);
+ 		}
+ 

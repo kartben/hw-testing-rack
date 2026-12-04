@@ -68,7 +68,7 @@ patches:
   # nothing starts while the root port is empty (docs/multi-dut-node.md, USB
   # host channels; docs/data-x4-v2-research.md, second pass)
   - path: zephyr/uhc-dwc2-channels.patch
-    sha256sum: a769cbc2d04174dee62e179464352ae24e6a6752224a947021db51cec397a749
+    sha256sum: 471ccd9d2a954c2d7ffa9dbdcb98b6c41087fa0b4343499c38160df35d09deb5
     module: zephyr
     author: Benjamin Cabé
     email: benjamin@zephyrproject.org
