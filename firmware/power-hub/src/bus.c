@@ -31,7 +31,8 @@ CAN_MSGQ_DEFINE(rx_msgq, 32);
 
 static struct rack_hub hub;
 static K_MUTEX_DEFINE(lock);
-static uint32_t rx_count, tx_count, tx_errors, bus_offs;
+static uint32_t rx_count, bus_offs;
+static atomic_t tx_count, tx_errors;
 static uint32_t rx_fps, rx_last;
 static int64_t enumerated_ms;
 static uint8_t rack_counter;
@@ -41,6 +42,14 @@ static struct can_state_change_callback state_cb;
 static atomic_t enum_req;
 static uint32_t enum_settle;
 
+static void tx_done(const struct device *dev, int error, void *user_data)
+{
+	ARG_UNUSED(dev);
+	ARG_UNUSED(user_data);
+
+	atomic_inc(error == 0 ? &tx_count : &tx_errors);
+}
+
 static int bus_send(void *ctx, const struct rack_frame *f)
 {
 	struct can_frame cf = {.id = f->id, .dlc = f->len};
@@ -49,11 +58,13 @@ static int bus_send(void *ctx, const struct rack_frame *f)
 	ARG_UNUSED(ctx);
 	memcpy(cf.data, f->data, f->len);
 
-	ret = can_send(can, &cf, K_MSEC(10), NULL, NULL);
-	if (ret == 0) {
-		tx_count++;
-	} else {
-		tx_errors++;
+	/* Queued, not waited for: a frame no node acknowledges (every row off, a node in its
+	 * bootloader) is sent again and again, and waiting for it would hold the bus lock
+	 * forever.  While it waits, the next frames find the TWAI busy and fail.
+	 */
+	ret = can_send(can, &cf, K_MSEC(10), tx_done, NULL);
+	if (ret != 0) {
+		atomic_inc(&tx_errors);
 	}
 
 	return ret;
@@ -309,8 +320,8 @@ void bus_status(struct hub_bus_status *st)
 	memset(st, 0, sizeof(*st));
 	(void)can_get_state(can, &st->state, &st->err);
 	st->rx = rx_count;
-	st->tx = tx_count;
-	st->tx_errors = tx_errors;
+	st->tx = (uint32_t)atomic_get(&tx_count);
+	st->tx_errors = (uint32_t)atomic_get(&tx_errors);
 	st->bus_off = bus_offs;
 	st->rx_fps = rx_fps;
 	st->enumerated_ms = enumerated_ms;
