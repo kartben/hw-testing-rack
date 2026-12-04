@@ -9,6 +9,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+#include <errno.h>
 #include <string.h>
 
 #include <zephyr/drivers/usb/udc.h>
@@ -261,6 +262,31 @@ static const struct usbd_class_api emu_api = {
 
 USBD_DEFINE_CLASS(cdc_emu, &emu_api, NULL, NULL);
 
+/* Our build's VREF request: EP0, vendor, IN, 'V', 4 little-endian uint16 */
+static struct net_buf *emu_vref(const struct usbd_context *const ctx,
+				const struct usb_setup_packet *const setup)
+{
+	struct net_buf *buf = NULL;
+
+	k_mutex_lock(&lock, K_FOREVER);
+	cdc.vref_asks++;
+	if (cdc.answer_vref) {
+		buf = usbd_ep_ctrl_data_in_alloc((struct usbd_context *)ctx, setup->wLength);
+	}
+	if (buf != NULL) {
+		for (int i = 0; i < 4 && net_buf_tailroom(buf) >= 2; i++) {
+			net_buf_add_le16(buf, cdc.vref[i]);
+		}
+	} else {
+		errno = -ENOTSUP; /* a stall */
+	}
+	k_mutex_unlock(&lock);
+
+	return buf;
+}
+
+USBD_VREQUEST_DEFINE(emu_vref_req, 'V', emu_vref, NULL);
+
 USBD_DEVICE_DEFINE(emu_usbd, DEVICE_DT_GET(DT_NODELABEL(zephyr_udc0)), 0x1209, 0x3020);
 USBD_DESC_LANG_DEFINE(emu_lang);
 USBD_DESC_CONFIG_DEFINE(emu_cfg_desc, "FS Configuration");
@@ -276,6 +302,9 @@ int cdc_emu_init(void)
 	}
 	if (ret == 0) {
 		ret = usbd_register_class(&emu_usbd, "cdc_emu", USBD_SPEED_FS, 1);
+	}
+	if (ret == 0) {
+		ret = usbd_device_register_vreq(&emu_usbd, &emu_vref_req);
 	}
 	if (ret == 0) {
 		ret = usbd_init(&emu_usbd);

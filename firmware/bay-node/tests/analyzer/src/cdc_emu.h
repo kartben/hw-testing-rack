@@ -17,6 +17,9 @@ struct cdc_emu {
 	uint16_t line_state; /* the last SET_CONTROL_LINE_STATE: DTR bit 0, RTS bit 1 */
 	uint32_t line_sets;
 	bool answer_id;      /* answer the ID request with cdc_emu_id */
+	bool answer_vref;    /* answer the VREF request (ours); a stock image stalls it */
+	uint16_t vref[4];    /* the ports' VREF in mV, as the ADC would read them */
+	uint32_t vref_asks;
 };
 
 extern struct cdc_emu cdc;

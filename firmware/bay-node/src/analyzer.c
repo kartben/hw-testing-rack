@@ -360,6 +360,13 @@ static void vref_forget(void)
 	}
 }
 
+/* Without the pin matrix (wires.c), nobody to tell */
+__weak void wires_vref(int slot, int mv)
+{
+	ARG_UNUSED(slot);
+	ARG_UNUSED(mv);
+}
+
 /* The last VREFs to the pin matrix, and the next ones asked for */
 static void vref_handler(struct k_work *work)
 {
@@ -374,10 +381,8 @@ static void vref_handler(struct k_work *work)
 	}
 	k_mutex_unlock(&lock);
 
-	if (IS_ENABLED(CONFIG_BAY_WIRES)) {
-		for (int i = 0; i < WIRES_PORTS; i++) {
-			wires_vref(i + 1, mv[i]);
-		}
+	for (int i = 0; i < WIRES_PORTS; i++) {
+		wires_vref(i + 1, mv[i]);
 	}
 	(void)k_work_schedule_for_queue(&relay_q, &vref_work, K_MSEC(VREF_MS));
 }

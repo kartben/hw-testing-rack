@@ -3,7 +3,7 @@
  * emulated on the virtual USB bus (cdc_emu.c): the bytes both ways, a long
  * stream to a slow page, what happens with no page, one page at a time, the
  * switch to USB/IP and back (a stand-in class takes the device meanwhile) and
- * an analyzer unplugged under a page.
+ * an analyzer unplugged under a page, and the VREFs read from it.
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -23,6 +23,16 @@
 #define IP2 0x0a000002U
 
 USBH_CONTROLLER_DEFINE(test_uhs_ctx, DEVICE_DT_GET(DT_NODELABEL(zephyr_uhc0)));
+
+/* --- The pin matrix: the VREFs the relay passes on ------------------------------ */
+
+static atomic_t vref_seen[WIRES_PORTS];
+
+void wires_vref(int slot, int mv)
+{
+	zassert_true(slot >= 1 && slot <= WIRES_PORTS);
+	atomic_set(&vref_seen[slot - 1], mv);
+}
 
 /* --- USB/IP's stand-in: takes what the analyzer class leaves -------------------- */
 
@@ -182,6 +192,9 @@ static void analyzer_before(void *fixture)
 	zassert_ok(analyzer_set_owner(ANALYZER_PAGE));
 	atomic_clear(&usbip_binds);
 	atomic_clear(&usbip_removals);
+	for (int i = 0; i < WIRES_PORTS; i++) {
+		atomic_set(&vref_seen[i], 0);
+	}
 	board = DATA_X4;
 }
 
@@ -319,6 +332,35 @@ ZTEST(analyzer, test_7_data_x6)
 	zassert_ok(cdc_emu_plug());
 	zassert_true(SOON(atomic_get(&usbip_binds) == 2, 2000), "USB/IP never took it");
 	zassert_equal(cdc.line_sets, 0, "the relay set its DTR");
+}
+
+ZTEST(analyzer, test_8_vref)
+{
+	static const uint16_t mv[4] = {3300, 1800, 400, 0};
+	uint32_t asks;
+
+	/* Our image: each port's VREF to the pin matrix, asked again each second */
+	memcpy(cdc.vref, mv, sizeof(mv));
+	cdc.answer_vref = true;
+	plug(1);
+	for (int i = 0; i < WIRES_PORTS; i++) {
+		zassert_true(SOON(atomic_get(&vref_seen[i]) == mv[i], 3000), "port %d", i + 1);
+	}
+	cdc.vref[1] = 3300;
+	zassert_true(SOON(atomic_get(&vref_seen[1]) == 3300, 3000), "read again");
+
+	/* Unplugged: no reading */
+	zassert_ok(cdc_emu_unplug());
+	zassert_true(SOON(atomic_get(&vref_seen[0]) == -1, 3000));
+
+	/* A stock image stalls it: no reading, and asked once only */
+	cdc_emu_reset();
+	plug(1);
+	zassert_true(SOON(cdc.vref_asks == 1, 3000));
+	asks = cdc.vref_asks;
+	k_msleep(2500);
+	zassert_equal(cdc.vref_asks, asks);
+	zassert_equal(atomic_get(&vref_seen[0]), -1);
 }
 
 ZTEST_SUITE(analyzer, NULL, analyzer_setup, analyzer_before, NULL, NULL);
