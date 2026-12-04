@@ -113,7 +113,9 @@ const char *rows_state_str(enum hub_row_state state)
 /*
  * IO0-21 are RTC pads on the ESP32-S3: their hold bit is bit n of
  * RTC_CNTL_PAD_HOLD_REG.  The RTC domain survives a CPU or system reset,
- * so a held enable keeps its level while the controller reboots.
+ * so a held enable keeps its level while the controller reboots.  The
+ * level is read back through the pad's input, so the enables are
+ * configured with their input on: an output alone reads 0.
  */
 static int pad(const struct gpio_dt_spec *g)
 {
@@ -637,8 +639,11 @@ int rows_init(uint8_t wanted_rows, const char *order, int margin_pct, uint32_t c
 			return -ENODEV;
 		}
 
-		/* Same level as now, then hold it (no glitch while held) */
-		ret = gpio_pin_configure_dt(&c->en, on ? GPIO_OUTPUT_ACTIVE : GPIO_OUTPUT_INACTIVE);
+		/* Same level as now, then hold it (no glitch while held); the input
+		 * stays on, so the next boot can read the held level (pad_level)
+		 */
+		ret = gpio_pin_configure_dt(&c->en, GPIO_INPUT | (on ? GPIO_OUTPUT_ACTIVE
+								     : GPIO_OUTPUT_INACTIVE));
 		if (ret != 0) {
 			return ret;
 		}

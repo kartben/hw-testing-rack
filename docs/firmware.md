@@ -189,9 +189,8 @@ picks SERVICE up again; `bay status` and the LED show it.
 
 **Once, at the first flash (irreversible):** burn the eFuse that disables USB-OTG download (`espefuse.py --port <port> burn_efuse DIS_USB_OTG_DOWNLOAD_MODE 1`).  In USB-OTG download boot the ROM drives IO40 high and IO39 / IO38 low (ESP32-S3 Hardware Design Guidelines §1.3.13, Table 12).  On the hub IO40 is PD_SCL: it would back-feed an unpowered CH224A through SCL, which I2C_PU exists to avoid.  We never use OTG download: UART0 and USB-Serial-JTAG download, our two flashing paths, stay.  An eFuse can't be unburnt; never burn `STRAP_JTAG_SEL` (GPIO3 floats).  Datasheet audit F5.
 
-The row enables are meant to be held across the controller's resets (pad
-hold), so that flashing the hub does not power-cycle the rack.  On the first
-hub the hold is lost: the rows go off, and come back on with the contract.
+The row enables are held across the controller's resets (pad hold), so
+updating the hub over the network does not power-cycle the rack.
 
 ### Over the network
 

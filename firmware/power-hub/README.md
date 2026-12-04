@@ -80,7 +80,7 @@ uart:~$ hub status
 |---|---|
 | PD contract | the CH224A asks for 9 V at plug-in by itself (CFG1 6.8k); once VBUS is up the firmware powers its I²C pull-ups (I2C_PU), initializes the driver as soon as the chip answers and asks for **20 V**; 28 V EPR is opt-in (`CONFIG_HUB_PD_EPR`, or `hub pd epr\|20v`, saved): then it asks for 28 V EPR when the charger offers it (PDO 1's EPR Mode Capable bit; tried when the chip shows no offers), 20 V otherwise; `CONFIG_HUB_PD_ADAPTIVE` (off) starts at 20 V instead and moves to 28 V EPR, without a drop, once a row draws 1.2 A.  The chip cannot report the contract: a request counts once it says PD, PG is low and VBUS_SENSE reads the voltage within 5 %; 28 V that VBUS does not follow within 3 s (`CONFIG_HUB_PD_REQUEST_MS`) falls back to 20 V.  Never above 28 V: the node's `regulator-max-microvolt` refuses it.  A contract under 15 V (`CONFIG_HUB_ROWS_MIN_MV`) never powers the rows; there is no input switch, VBUS is VRACK.  PG high for 20 ms (a renegotiation, a hard reset) sheds every row, except during a request of ours; they come back, staggered, with the next final contract, and the policy runs again |
 | Sequencing | rows stay off until the contract has held for 500 ms, then come on one after the other (300 ms apart); the rack bus is enumerated 2 s after the last one, when the nodes have booted |
-| Controller reset | the row enables are meant to be held (ESP32-S3 pad hold, RTC domain), so that a hub reboot or a firmware update does not power-cycle the rack.  On the first hub the hold is lost: the rows go off and come back on with the contract ([Open items](#open-items)) |
+| Controller reset | the row enables are held (ESP32-S3 pad hold, RTC domain) and keep their input on, so the next boot reads their level back: a hub reboot or a firmware update does not power-cycle the rack; the rows found on are enumerated again |
 | Shedding | the rows stay inside the charger's contract (`src/budget.c`, [docs/power.md](../../docs/power.md#keeping-the-rows-inside-the-contract)): the budget is the granted current less 10 % (`hub budget margin`), or a cap by hand (`hub budget cap <W>`); IMON summed every 250 ms, over the budget for 1 s or past the contract for 250 ms, the next row in the shed order (default D, C, B, A) goes off; it comes back, the last shed first, once the budget has room for the most it drew plus 0.2 A for 10 s (twice as long each time it is shed again within a minute).  No contract at all: every row off, back with the next one |
 | Row control | `hub row <A–D> on\|off\|cycle [ms]`, the page's buttons, `POST /api/row`; on/off is saved.  A row disabled in the devicetree is not fitted (the rows a bench stand-in lacks: B–D on the CoreS3 and the XIAO overlays): never enabled, no FLT interrupt, not in the budget; the API and the shell refuse it, `/api/status` lists it as `absent` and the page leaves it out |
 | Faults | each eFuse's FLT (current limit, over-temperature) as an event, a count and the page's red row, counted only while the row is on and 50 ms after it was turned on (`HUB_ROW_FLT_BLANK_MS`: past its soft start, 22 ms at 28 V with the 100 nF dVdT, ≤ 39 ms at the worst corner) (the TPS2660 also asserts FLT in shutdown and start-up); a contract lost (PG) as an event |
@@ -223,8 +223,7 @@ an admin request opens the update, the signed image streams into slot 1,
 the hub restarts into it as a test, and the new firmware confirms itself
 once Wi-Fi and the rack bus work again (CAN error-active, at least one node
 answering, if there was one before the update); otherwise MCUboot puts the
-previous firmware back.  The rows go off during the restart, so every bay
-restarts too ([Open items](#open-items)).
+previous firmware back.  The rows stay on through the restart (pad hold).
 The page: its *nodes* chip › *Update firmware…*; the command line:
 `bayctl update build/power-hub/zephyr/zephyr.signed.bin --hub`.  The event
 log keeps "confirmed itself" or "rolled back".  Details, the signing key
@@ -318,7 +317,3 @@ devicetree against U4 in `design.py`, as it does for the bay node.
   real charger (docs/bench.md, hub steps 10–14).
 * Node hostnames: INFO carries the IPv4 address, not the name; the page
   shows addresses.
-* **Rows through a hub restart.**  The pad hold does not survive a reset or
-  an update yet.  The rows go off, every bay restarts, and the rows come
-  back on with the contract, about 1.5 s after the hub boots (about 10 s
-  off for an update, the swap included).
