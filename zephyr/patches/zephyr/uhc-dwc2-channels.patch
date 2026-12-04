@@ -1,7 +1,7 @@
 From 208f2cd1795767cba23aa9b8331e70e779436f5f Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
 Date: Tue, 8 Sep 2026 14:48:44 +0200
-Subject: [PATCH 01/11] drivers: usb: uhc_dwc2: take the bulk data toggle from
+Subject: [PATCH 01/12] drivers: usb: uhc_dwc2: take the bulk data toggle from
  the controller
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
@@ -87,7 +87,7 @@ index 92f23d7436c..34f79b5ccd5 100644
 From 83898846708a0577ada833691905bb58005425bb Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
 Date: Tue, 8 Sep 2026 14:31:27 +0200
-Subject: [PATCH 02/11] drivers: usb: uhc_dwc2: rewind bulk transfers instead
+Subject: [PATCH 02/12] drivers: usb: uhc_dwc2: rewind bulk transfers instead
  of restarting them
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
@@ -199,7 +199,7 @@ index 34f79b5ccd5..fdc36853d33 100644
 From 0506fdc281b9186d2bfae558c438ef8cfd3a20a1 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
 Date: Thu, 1 Oct 2026 11:57:44 +0200
-Subject: [PATCH 03/11] drivers: usb: uhc_dwc2: resume a bulk IN transfer after
+Subject: [PATCH 03/12] drivers: usb: uhc_dwc2: resume a bulk IN transfer after
  a toggle error
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
@@ -239,7 +239,7 @@ index fdc36853d33..af5e6f53ac3 100644
 From 5179ddc232eda51c1b9f4319a8a1d32a8c3eb6e6 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
 Date: Tue, 29 Sep 2026 15:42:36 +0200
-Subject: [PATCH 04/11] drivers: usb: uhc_dwc2: reset the data toggles on a
+Subject: [PATCH 04/12] drivers: usb: uhc_dwc2: reset the data toggles on a
  configuration
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
@@ -307,7 +307,7 @@ index af5e6f53ac3..75a1aa2ef4e 100644
 From f594e0445fe8a37162148b763ce2dbfdca02556d Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
 Date: Fri, 9 Oct 2026 12:26:16 +0200
-Subject: [PATCH 05/11] drivers: usb: uhc_dwc2: reset the data toggle when a
+Subject: [PATCH 05/12] drivers: usb: uhc_dwc2: reset the data toggle when a
  halt is cleared
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
@@ -373,7 +373,7 @@ index 75a1aa2ef4e..47c85c63344 100644
 From e14305abf15c2572f9932bfaba5d556fa995dc74 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
 Date: Mon, 19 Oct 2026 19:13:42 +0200
-Subject: [PATCH 06/11] drivers: usb: uhc_dwc2: keep the endpoint state by
+Subject: [PATCH 06/12] drivers: usb: uhc_dwc2: keep the endpoint state by
  device address
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
@@ -589,7 +589,7 @@ index 47c85c63344..fca3a4e4904 100644
 From bcff9586189d2c2f87364dc14cb91c30c9985f8d Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
 Date: Mon, 19 Oct 2026 19:13:42 +0200
-Subject: [PATCH 07/11] drivers: usb: uhc_dwc2: give the channel back between
+Subject: [PATCH 07/12] drivers: usb: uhc_dwc2: give the channel back between
  interrupt IN polls
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
@@ -924,7 +924,7 @@ index fca3a4e4904..da959fcadeb 100644
 From e46305e7c33f422537dd43a72126b5a6dfa2383b Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
 Date: Mon, 19 Oct 2026 19:13:43 +0200
-Subject: [PATCH 08/11] drivers: usb: uhc_dwc2: give a NAKing bulk IN channel
+Subject: [PATCH 08/12] drivers: usb: uhc_dwc2: give a NAKing bulk IN channel
  to waiting transfers
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
@@ -1148,7 +1148,7 @@ index da959fcadeb..bdd398c3e0e 100644
 From b56e4af634473f999c1d6d3d89e3bc3a2a54b6e8 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
 Date: Wed, 21 Oct 2026 22:07:58 +0200
-Subject: [PATCH 09/11] drivers: usb: uhc_dwc2: count consecutive transaction
+Subject: [PATCH 09/12] drivers: usb: uhc_dwc2: count consecutive transaction
  errors only
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
@@ -1219,7 +1219,7 @@ index bdd398c3e0e..d032244974f 100644
 From d34db146a6b026c59ef59a47921678438089a625 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
 Date: Wed, 21 Oct 2026 22:05:23 +0200
-Subject: [PATCH 10/11] drivers: usb: uhc_dwc2: keep the data toggle of a
+Subject: [PATCH 10/12] drivers: usb: uhc_dwc2: keep the data toggle of a
  cancelled transfer
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
@@ -1261,7 +1261,7 @@ index d032244974f..a813e7a62c9 100644
 From 2271e98a2ca945b2da4bc51af287976582956a8a Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
 Date: Thu, 22 Oct 2026 12:23:37 +0200
-Subject: [PATCH 11/11] drivers: usb: uhc_dwc2: split bulk transfers the
+Subject: [PATCH 11/12] drivers: usb: uhc_dwc2: split bulk transfers the
  channel counters cannot hold
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
@@ -1386,3 +1386,86 @@ index a813e7a62c9..95730280b6a 100644
  			err = 0;
  			ch_complete(dev, ch);
  		} else {
+From 3a2f89c9e5d205a5b53bbd2bf667c226dccec6c6 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
+Date: Fri, 4 Dec 2026 17:19:33 +0100
+Subject: [PATCH 12/12] drivers: usb: uhc_dwc2: start no transfer while the
+ root port is empty
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+On a disconnect the channels are released and the core is reset, but
+the transfers stay queued until their device is removed. The next pass
+of submit_pending() started them again on the empty port, where a
+channel never runs and never halts: the cancellation of such a transfer
+waited for a Channel Halted interrupt that never came, and the channel
+stayed claimed.
+
+A hub that went away and came back at the same address then found its
+interrupt IN endpoint busy for good. No port change came through it
+again, and the devices behind it were never enumerated.
+
+Start nothing while no device is on the root port. On a disconnect,
+return the transfers whose cancellation was waiting for a halt.
+
+Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
+Assisted-by: Claude:opus-5.5
+---
+ drivers/usb/uhc/uhc_dwc2.c | 15 +++++++++++++++
+ 1 file changed, 15 insertions(+)
+
+diff --git a/drivers/usb/uhc/uhc_dwc2.c b/drivers/usb/uhc/uhc_dwc2.c
+index 95730280b6a..a7f52e67ab9 100644
+--- a/drivers/usb/uhc/uhc_dwc2.c
++++ b/drivers/usb/uhc/uhc_dwc2.c
+@@ -2385,6 +2385,11 @@ static bool xfer_is_active(struct uhc_dwc2_data *const priv,
+ /*
+  * Walk the transfer list and start any pending transfer that can be served
+  * right now. Must be called with the internal lock (uhc_lock_internal()) held.
++ *
++ * Nothing starts while no device is on the root port: the core is reset on a
++ * disconnect, and a channel started on the empty port never runs and never
++ * halts, so its transfer could not even be cancelled.  The transfers wait in
++ * the list until the device that queued them is removed and dequeues them.
+  */
+ static void submit_pending(const struct device *const dev)
+ {
+@@ -2394,6 +2399,11 @@ static void submit_pending(const struct device *const dev)
+ 	bool waiting = false;
+ 	int ret;
+ 
++	if (!priv->has_device) {
++		(void)atomic_set(&priv->waiting, false);
++		return;
++	}
++
+ 	SYS_DLIST_FOR_EACH_CONTAINER_SAFE(&data->ctrl_xfers, xfer, tmp, node) {
+ 		/* Skip transfers already assigned to a channel */
+ 		if (xfer_is_active(priv, xfer)) {
+@@ -2433,6 +2443,8 @@ static void submit_pending(const struct device *const dev)
+ 	}
+ }
+ 
++static void dequeue_cancelled(const struct device *dev);
++
+ static void port_handle_events(const struct device *dev, uint32_t event_mask)
+ {
+ 	struct usb_dwc2_reg *const base = uhc_dwc2_get_base(dev);
+@@ -2466,6 +2478,8 @@ static void port_handle_events(const struct device *dev, uint32_t event_mask)
+ 		}
+ 
+ 		ch_release_all(dev);
++		/* A halt to cancel a transfer cannot end now: return it */
++		dequeue_cancelled(dev);
+ 		/* Notify upper layer */
+ 		submit_dev_gone(dev);
+ 		/* Reset the controller to handle new connection */
+@@ -2477,6 +2491,7 @@ static void port_handle_events(const struct device *dev, uint32_t event_mask)
+ 	if (event_mask & BIT(UHC_DWC2_EVENT_PORT_ERROR)) {
+ 		LOG_DBG("Port error");
+ 		ch_release_all(dev);
++		dequeue_cancelled(dev);
+ 		/* Notify upper layer */
+ 		submit_dev_gone(dev);
+ 		/* TODO: recover from the error */
