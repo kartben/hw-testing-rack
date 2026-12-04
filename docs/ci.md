@@ -17,10 +17,6 @@ hardware map, a **labgrid** environment and a **PDUDaemon** (LAVA)
 configuration.  It needs Python 3.10+ and PyYAML; `attach`/`detach` need the
 Linux `usbip` tool.
 
-> **Status:** tested against the firmware's simulated node
-> (`firmware/bay-node/web/dev_server.py`, `python -m unittest discover -s tools/tests`),
-> not yet against a real rack.
-
 ## Where the data comes from
 
 The rack itself says what it holds; bayctl reads it at each run:
@@ -157,8 +153,9 @@ Each entry of the map is one board (a bay's, or a DATA ×4 port's):
 * **Probe ids.**  Every bay gets attached to the CI host, so two nRF DKs show
   up as two J-Links at once: the runner must pick its board.  The id is the
   slot's probe id, else the USB serial number of the device in the slot; for
-  the `esp32` runner the serial port *is* the id, and bayctl fills it in.
-  `hwmap` warns about runners shared by boards without an id.
+  the `esp32` runner the serial port *is* the id, and bayctl fills it in
+  (with `flash_before: true`: twister flashes the board, then opens its
+  console).  `hwmap` warns about runners shared by boards without an id.
 * **`fixtures: [bay:<id>]`** lets a test plan pin a test to one bay
   (`--fixture bay:A3`; a DATA ×4 port's also has `node:<bay>`); add your own
   per slot (`fixtures:` in `config/lab.yaml`).
