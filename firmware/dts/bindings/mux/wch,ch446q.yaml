@@ -4,25 +4,49 @@
 title: WCH CH446Q 8x16 analog crosspoint switch
 
 description: |
-  The chip connects any of its X lines (X0-X15) to any of its Y lines
-  (Y0-Y7) through 128 analog switches.  It is driven in its serial address
-  mode, as a MUX controller.  Each X line is a control line, with one
-  addressing cell: the X line number.  Its state is a bitmask of the Y lines
-  it connects to: bit y closes the Xx-Yy switch.
+  The chip has 16 X lines and 8 Y lines, with an analog switch at each of
+  their 128 crossings.
+
+  As a MUX controller, each X line is a control line, addressed by one cell:
+  its number, 0-15.  The state of an X line is the mask of the Y lines it
+  connects to: bit y closes the switch between that X line and Yy.  Below,
+  X4 is connected to Y0 and Y2 (state 0x05) and X15 to Y7 (state 0x80):
+
+            Y0  Y1  Y2  Y3  Y4  Y5  Y6  Y7
+      X0  --+---+---+---+---+---+---+---+--   0x00
+            :   :   :   :   :   :   :   :
+      X4  --o---+---o---+---+---+---+---+--   0x05
+            :   :   :   :   :   :   :   :
+      X15 --+---+---+---+---+---+---+---o--   0x80
+
+      o: closed switch    +: open switch
+
   mux_control_set() writes only the switches whose state changes,
   mux_state_get() returns the mask last written (the chip has no readback)
   and mux_control_disconnect() opens every switch of the X line.
 
-  In serial address mode (P/S tied low, AX0-AX3 and AY0-AY2 tied to GND), a
-  switch is set by shifting its 7-bit address, y * 16 + x, into DAT on the
-  rising edges of CK, AY2 first, then presenting its state on DAT (high
-  closes it) and pulsing STB high.  When the data, clock and strobe lines
-  are on one GPIO port, each step is a single port write.
+  The chip is used in its serial address mode (P/S tied low, AX0-AX3 and
+  AY0-AY2 tied to GND).  A switch is set by shifting its 7-bit address,
+  y * 16 + x, into DAT on the rising edges of CK, AY2 first, then presenting
+  its state on DAT (high closes it) and pulsing STB high.  When the data,
+  clock and strobe lines are on one GPIO port, each step is a single port
+  write.
 
   Several chips may share the data, clock and reset lines, each with its
-  own strobe line.  RST opens every switch of every chip on it, so the
-  driver pulses reset-gpios only at initialization.  Without reset-gpios,
-  the driver opens the 128 switches one by one at initialization.
+  own strobe line:
+
+      data, clock, reset ----+---------------+
+                             |               |
+                        +--------+      +--------+
+                        | CH446Q |      | CH446Q |
+                        +--------+      +--------+
+                             |               |
+      strobe, first chip ----+               |
+      strobe, second chip -------------------+
+
+  RST opens every switch of every chip on it, so the driver pulses
+  reset-gpios only at initialization.  Without reset-gpios, the driver
+  opens the 128 switches one by one at initialization.
 
 compatible: "wch,ch446q"
 
@@ -80,16 +104,16 @@ examples:
     };
 
     consumer {
-            /* X4, its Y lines chosen at run time */
+            /* X4, its mask set at run time with mux_control_set() */
             mux-controls = <&crosspoint 4>;
-            /* X4 connected to Y0 and Y2 */
+            /* X4 connected to Y0 and Y2 (mask 0x05), as drawn above */
             mux-states = <&crosspoint 4 0x05>;
     };
 
   - |
     #include <zephyr/dt-bindings/gpio/gpio.h>
 
-    /* Two chips sharing the data, clock and reset lines, each with its own strobe */
+    /* Two chips as drawn above: the same data, clock and reset lines */
     crosspoint0: crosspoint-0 {
             compatible = "wch,ch446q";
             data-gpios = <&gpio0 0 GPIO_ACTIVE_HIGH>;
@@ -104,6 +128,7 @@ examples:
             compatible = "wch,ch446q";
             data-gpios = <&gpio0 0 GPIO_ACTIVE_HIGH>;
             clock-gpios = <&gpio0 1 GPIO_ACTIVE_HIGH>;
+            /* Its own strobe line */
             strobe-gpios = <&gpio0 4 GPIO_ACTIVE_HIGH>;
             reset-gpios = <&gpio0 3 GPIO_ACTIVE_HIGH>;
             #mux-control-cells = <1>;
