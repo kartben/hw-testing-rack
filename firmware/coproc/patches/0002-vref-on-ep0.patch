@@ -6,7 +6,7 @@ MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
 
-GPIO40-43 (ADC 0-3 on the RP2350B) read VREF / 2 of each DUT port.  A
+GPIO40, 43, 42, 41 (ADC 0, 3, 2, 1) read VREF / 2 of ports 1-4.  A
 vendor request on EP0 (IN, device, bRequest 'V') answers 4 little-endian
 uint16, the VREFs in mV.  EP0 leaves the CDC port and its protocol alone.
 The SDK's MS OS 2.0 descriptor, the other vendor request, is turned off:
@@ -15,8 +15,8 @@ it only serves Windows.
 Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
 ---
  Firmware/LogicAnalyzer_V2/CMakeLists.txt  |  4 ++
- Firmware/LogicAnalyzer_V2/LogicAnalyzer.c | 46 +++++++++++++++++++++++
- 2 files changed, 50 insertions(+)
+ Firmware/LogicAnalyzer_V2/LogicAnalyzer.c | 48 +++++++++++++++++++++++
+ 2 files changed, 52 insertions(+)
 
 diff --git a/Firmware/LogicAnalyzer_V2/CMakeLists.txt b/Firmware/LogicAnalyzer_V2/CMakeLists.txt
 index 655778a..901240a 100644
@@ -34,10 +34,10 @@ index 655778a..901240a 100644
  pico_generate_pio_header(${PROJECT_NAME}  
          ${CMAKE_CURRENT_LIST_DIR}/LogicAnalyzer.pio
 diff --git a/Firmware/LogicAnalyzer_V2/LogicAnalyzer.c b/Firmware/LogicAnalyzer_V2/LogicAnalyzer.c
-index 5c24c8c..c4baf73 100644
+index 5c24c8c..14b6c68 100644
 --- a/Firmware/LogicAnalyzer_V2/LogicAnalyzer.c
 +++ b/Firmware/LogicAnalyzer_V2/LogicAnalyzer.c
-@@ -17,6 +17,49 @@
+@@ -17,6 +17,51 @@
  #include "tusb.h"
  #include "pico/unique_id.h"
  #include "pico/bootrom.h"
@@ -69,6 +69,8 @@ index 5c24c8c..c4baf73 100644
 +bool tud_vendor_control_xfer_cb(uint8_t rhport, uint8_t stage, tusb_control_request_t const *req)
 +{
 +    static uint16_t mv[4];
++    /* VREF 1-4 on GPIO40, 43, 42, 41: ADC 0, 3, 2, 1 */
++    static const uint8_t port_adc[4] = {0, 3, 2, 1};
 +
 +    if (req->bRequest != 'V' || req->bmRequestType_bit.direction != TUSB_DIR_IN)
 +        return false;
@@ -76,7 +78,7 @@ index 5c24c8c..c4baf73 100644
 +    {
 +        for (int i = 0; i < 4; i++)
 +        {
-+            adc_select_input(i);
++            adc_select_input(port_adc[i]);
 +            mv[i] = (uint16_t)(adc_read() * 6600u / 4095u);
 +        }
 +        return tud_control_xfer(rhport, req, mv, sizeof(mv));
@@ -87,7 +89,7 @@ index 5c24c8c..c4baf73 100644
  
  #ifdef WS2812_LED
      #include "LogicAnalyzer_W2812.h"
-@@ -581,6 +624,9 @@ int main()
+@@ -581,6 +626,9 @@ int main()
  
      //Initialize USB stdio
      stdio_init_all();
