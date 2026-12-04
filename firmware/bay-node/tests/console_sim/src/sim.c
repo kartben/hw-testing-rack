@@ -323,3 +323,9 @@ bool bay_rack_identifying(void)
 {
 	return false;
 }
+
+void bay_rack_tx(uint32_t *sent, uint32_t *failed)
+{
+	*sent = 0;
+	*failed = 0;
+}
