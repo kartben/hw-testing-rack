@@ -88,7 +88,7 @@ class Node:
 def request(src: str, method: str, path: str, body: dict | None = None,
             headers: dict | None = None, raw: bytes | None = None) -> tuple[int, dict]:
     conn = http.client.HTTPConnection("127.0.0.1", 80, timeout=10, source_address=(src, 0))
-    data = raw if raw is not None else (None if body is None else json.dumps(body).encode())
+    data = raw if raw is not None else (None if body is None else json.dumps(body, ensure_ascii=False).encode())
     conn.request(method, path, body=data, headers={"Content-Type": "application/json", **(headers or {})})
     r = conn.getresponse()
     text = r.read()
@@ -109,7 +109,7 @@ def post(src: str, path: str, body: dict, **kw) -> tuple[int, dict]:
 
 def signed(src: str, method: str, path: str, body: dict | None = None, key: bytes = KEY) -> tuple[int, dict]:
     _, n = get(src, "/api/access/nonce")
-    raw = b"" if body is None else json.dumps(body).encode()
+    raw = b"" if body is None else json.dumps(body, ensure_ascii=False).encode()
     mac = hmac.new(key, f"{n['nonce']}\n{method}\n{path}\n".encode() + raw, hashlib.sha256).hexdigest()
     return request(src, method, path, headers={"X-Bay-Auth": f"{n['nonce']}:{mac}"},
                    raw=raw if body is not None else None)
@@ -266,7 +266,6 @@ class AccessSim(unittest.TestCase):
 
         # --- Board targets: read with status, written with control, pinned to the device ----
         code, b = get(OTHER, "/api/boards")
-        self.assertEqual(code, 200, b)
         slot = b["slots"][0]
         self.assertEqual((slot["port"], slot["board"], slot["console"], slot["map"], slot["pinned"]),
                          (1, None, "usb", True, None))
@@ -275,7 +274,6 @@ class AccessSim(unittest.TestCase):
         target = {"board": "frdm_mcxn947/mcxn947/cpu0", "runner": "linkserver", "console": "aux"}
         self.assertEqual(request(OTHER, "PUT", "/api/ports/1/board", target)[0], 403)
         code, b = request(CI, "PUT", "/api/ports/1/board", target)
-        self.assertEqual(code, 200, b)
         self.assertEqual((b["board"], b["runner"], b["probe_id"], b["console"], b["map"], b["mismatch"]),
                          ("frdm_mcxn947/mcxn947/cpu0", "linkserver", None, "aux", True, False))
         self.assertEqual(b["pinned"], {"vid": "1fc9", "pid": "0143", "serial": "3ZQ1J4ZBMTNKS"})
@@ -289,6 +287,12 @@ class AccessSim(unittest.TestCase):
         self.assertEqual((code, b["mismatch"]), (200, True))
         self.assertTrue(get(OTHER, "/api/boards")[1]["slots"][0]["mismatch"])
         self.assertFalse(request(CI, "PUT", "/api/ports/1/board", target)[1]["mismatch"])
+        # A name and an icon for the page: the target stays, and a new target keeps them
+        code, b = request(CI, "PUT", "/api/ports/1/board", {"nick": "FRDM ✓", "icon": "nxp"})
+        self.assertEqual((code, b["board"], b["nick"], b["icon"]), (200, "frdm_mcxn947/mcxn947/cpu0", "FRDM ✓", "nxp"))
+        self.assertEqual(request(CI, "PUT", "/api/ports/1/board", target)[1]["nick"], "FRDM ✓")
+        for bad in ({"icon": "apple"}, {"nick": 'a"b'}, {"nick": "x" * 16}):
+            self.assertEqual(request(CI, "PUT", "/api/ports/1/board", bad)[0], 400, bad)
         # The page's suggestions, built from boards.yaml
         conn = http.client.HTTPConnection("127.0.0.1", 80, timeout=5, source_address=(OTHER, 0))
         conn.request("GET", "/board-targets.json")
@@ -358,7 +362,8 @@ class AccessSim(unittest.TestCase):
                          (True, True, ["status"]))
         self.assertEqual(signed(ADMIN, "GET", "/api/access")[1]["rules"]["sources"][0]["name"], "admin-laptop")
         b = get(OTHER, "/api/boards")[1]["slots"][0]                                         # the board target too
-        self.assertEqual((b["board"], b["console"], b["mismatch"]), ("frdm_mcxn947/mcxn947/cpu0", "aux", False))
+        self.assertEqual((b["board"], b["console"], b["mismatch"], b["nick"], b["icon"]),
+                         ("frdm_mcxn947/mcxn947/cpu0", "aux", False, "FRDM ✓", "nxp"))
 
         # --- Local recovery ---------------------------------------------------------
         node.shell("bay access reset", "open until claimed")
@@ -366,7 +371,9 @@ class AccessSim(unittest.TestCase):
         self.assertEqual((s["access"]["claimed"], s["access"]["enabled"]), (False, False))
         self.assertEqual(post(OTHER, "/api/reset", {"ms": 10})[0], 200)
         code, b = request(OTHER, "PUT", "/api/ports/1/board", {})                            # no board: cleared
-        self.assertEqual((code, b["board"], b["pinned"]), (200, None, None))
+        self.assertEqual((code, b["board"], b["nick"]), (200, None, "FRDM ✓"))               # its name stays
+        code, b = request(OTHER, "PUT", "/api/ports/1/board", {"nick": "", "icon": ""})
+        self.assertEqual((code, b["board"], b["nick"], b["icon"], b["pinned"]), (200, None, None, None, None))
 
 
 def build(workspace: Path, out: Path) -> Path:

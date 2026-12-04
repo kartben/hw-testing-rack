@@ -342,6 +342,8 @@ RUNNER_RE = re.compile(r"[a-z0-9_-]{1,23}$")
 PROBE_RE = re.compile(r"[!#-\[\]-~]{1,47}$")      # printable, no space, quote or backslash
 CONSOLE_RE = re.compile(r"(usb|usb:[0-9a-f]{2}|aux|none)$")
 USB_SERIAL_RE = re.compile(r"[ !#-\[\]-~]{0,47}$")
+BOARD_ICONS = ("arduino", "nordic", "st", "rpi", "espressif", "nxp", "silabs", "renesas", "adafruit", "ti",
+               "microchip", "infineon")
 
 
 def slot_count() -> int:
@@ -374,7 +376,8 @@ def board_doc(n: int) -> dict:
     return {"slot": slot_name(n), "port": n,
             "board": rec["board"] if rec else None, "runner": rec["runner"] if rec else None,
             "probe_id": rec["probe_id"] if rec else None, "console": rec["console"] if rec else "usb",
-            "map": rec["map"] if rec else True, "pinned": pinned, "device": dev, "mismatch": mismatch}
+            "map": rec["map"] if rec else True, "pinned": pinned, "device": dev,
+            "nick": (rec or {}).get("nick"), "icon": (rec or {}).get("icon"), "mismatch": mismatch}
 
 
 def boards_doc() -> dict:
@@ -383,9 +386,36 @@ def boards_doc() -> dict:
 
 def set_board(n: int, body: dict) -> str | None:
     """PUT /api/ports/<n>/board: an error, or None once saved.  The record is pinned to the device in the
-    slot now (or to the body's `pin`, for a restore); no board clears the slot."""
+    slot now (or to the body's `pin`, for a restore); no board clears the target.  `nick` and `icon`: absent
+    kept, "" none; with neither `board` nor `pin` in the body, only they change."""
+    old = boards.get(n) or {}
+    name = {k: old.get(k) for k in ("nick", "icon")}
+    for k in ("nick", "icon"):
+        if body.get(k) is not None:
+            name[k] = body[k] or None
+    if name["nick"] is not None and not (isinstance(name["nick"], str) and 0 < len(name["nick"].encode()) <= 15
+                                         and not re.search(r'[\x00-\x1f\x7f"\\]', name["nick"])):
+        return "nick: 1-15 bytes of text, no quote or backslash"
+    if name["icon"] is not None and name["icon"] not in BOARD_ICONS:
+        return "icon: " + ", ".join(BOARD_ICONS)
+    named = name["nick"] or name["icon"]
+    if body.get("board") is None and body.get("pin") is None and ("nick" in body or "icon" in body):
+        if old:
+            old.update(name)
+        else:
+            dev = slot_device(n)
+            boards[n] = {"board": None, "runner": None, "probe_id": None, "console": "usb", "map": True,
+                         "pinned": {"vid": dev["vid"], "pid": dev["pid"], "serial": dev["serial"]} if dev else None,
+                         **name}
+        if not boards[n]["board"] and not named:
+            boards.pop(n)
+        return None
     if not body.get("board"):
-        boards.pop(n, None)
+        if named:
+            boards[n] = {"board": None, "runner": None, "probe_id": None, "console": "usb", "map": True,
+                         "pinned": old.get("pinned"), **name}
+        else:
+            boards.pop(n, None)
         return None
     board, runner, probe = body["board"], body.get("runner") or None, body.get("probe_id") or None
     console, in_map = body.get("console") or "usb", body.get("map", True)
@@ -412,7 +442,7 @@ def set_board(n: int, body: dict) -> str | None:
         dev = slot_device(n)
         pinned = {"vid": dev["vid"], "pid": dev["pid"], "serial": dev["serial"]} if dev else None
     boards[n] = {"board": board, "runner": runner, "probe_id": probe, "console": console, "map": in_map,
-                 "pinned": pinned}
+                 "pinned": pinned, **name}
     return None
 
 

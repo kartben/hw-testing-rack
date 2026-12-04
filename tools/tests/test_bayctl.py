@@ -1510,6 +1510,18 @@ class Wires(unittest.TestCase):
         self.assertIn("  D  UART ", out)
         self.cli("--name", "D=", "--open-all")
 
+    def test_nick(self):
+        def nick(*args):
+            r = subprocess.run([sys.executable, str(BAYCTL), "--lab", str(self.lab), "nick", *args],
+                               capture_output=True, text=True, timeout=30)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            return r.stdout
+        self.assertEqual(nick("B3.2", "nRF52 DK", "--icon", "nordic"), "B3.2: nRF52 DK  [nordic]\n")
+        self.assertEqual(nick("B3.2"), "B3.2: nRF52 DK  [nordic]\n")
+        self.assertIn("B3.2 nRF52 DK:P1", self.cli("A=2:P1,3:P1"))
+        self.assertEqual(nick("B3.2", "", "--icon", ""), "B3.2: (no name)\n")
+        self.cli("--open-all")
+
 
 class Update(unittest.TestCase):
     """Firmware updates against the simulated hub (firmware/power-hub/web/dev_server.py)."""

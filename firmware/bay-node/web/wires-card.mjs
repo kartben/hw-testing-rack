@@ -5,7 +5,8 @@
  * CH1-8; a pin held (or VREF, BOOT, RST tapped) is named: what is plugged on
  * it, saved on the node at once.  Bus changes are staged here and applied
  * together (the node opens what moves before it closes anything).  A bus
- * without a name of its own shows its pins' names.
+ * without a name of its own shows its pins' names, with their boards' (tap a
+ * port's board to name it and give it an icon).
  * The node serves it as /wires-card.mjs.
  *
  * SPDX-License-Identifier: Apache-2.0
@@ -20,7 +21,9 @@ const LOWER = ["GND", "P5", "P6", "P7", "P8", "RST"];
 const VREF_MIN_MV = 650;
 const REFRESH_MS = 10000;
 
-let status = null, host = location.hostname, boardName = () => "";
+/* A slot's board as the page knows it: {nick, badge (HTML), name (its USB device's), port} */
+let status = null, host = location.hostname, boardOf = () => ({});
+let sent = "";                  /* the buses' names last given to the analyzer card */
 let doc = null;                 /* GET /api/wires */
 let applied = {}, staged = {};  /* "2/1" (port/pin) -> "A" */
 let names = [], stagedNames = [];
@@ -34,9 +37,17 @@ const key = (port, pin) => `${port}/${pin}`;
 const portOf = (k) => Number(k.split("/")[0]);
 const slot = (port) => status?.ports?.find((p) => p.port === port)?.slot ?? `${port}`;
 const pinLabel = (k) => labels[`${portOf(k)}/P${k.split("/")[1]}`] ?? "";
-const label = (k) => `${slot(portOf(k))}·P${k.split("/")[1]}${pinLabel(k) ? ` ${pinLabel(k)}` : ""}`;
-/* What a bus carries as staged: its name, else its pins' names */
-const carries = (b) => pinsOn(staged, b).map(pinLabel).filter(Boolean).join("/");
+const nick = (port) => boardOf(slot(port)).nick ?? "";
+const label = (k) => `${nick(portOf(k)) || slot(portOf(k))}·P${k.split("/")[1]}${pinLabel(k) ? ` ${pinLabel(k)}` : ""}`;
+/* What a bus carries: its pins' names, with their boards' when it joins boards ("Uno D2 ↔ nRF52 RX") */
+const carriesOn = (map, b) => {
+  const on = pinsOn(map, b);
+  if (new Set(on.map(portOf)).size < 2 || !on.some((k) => nick(portOf(k)))) {
+    return on.map(pinLabel).filter(Boolean).join("/");
+  }
+  return on.map((k) => [nick(portOf(k)) || slot(portOf(k)), pinLabel(k) || `P${k.split("/")[1]}`].join(" ")).join(" ↔ ");
+};
+const carries = (b) => carriesOn(staged, b);
 const pinsOn = (map, b) => Object.keys(map).filter((k) => map[k] === b).sort();
 const portDoc = (port) => doc?.ports.find((p) => p.port === port);
 const lane = (b) => `var(--lane-${BUSES.indexOf(b)})`;
@@ -51,7 +62,21 @@ function fromDoc(d) {
   applied = Object.fromEntries(d.pins.map((p) => [key(p.port, p.pin), p.bus]));
   names = [...d.names];
   labels = Object.fromEntries((d.labels ?? []).map((l) => [`${l.port}/${l.pin}`, l.name]));
-  document.dispatchEvent(new CustomEvent("hwtr-wires", { detail: d }));
+  sent = "";
+  tell();
+}
+
+/* The analyzer card names its channels after the buses: with the boards' names when the page has them */
+function tell() {
+  if (!doc) {
+    return;
+  }
+  const wires = BUSES.map((b, i) => names[i] || carriesOn(applied, b) || (doc.wires?.[i] ?? ""));
+  const now = JSON.stringify(wires);
+  if (now !== sent) {
+    sent = now;
+    document.dispatchEvent(new CustomEvent("hwtr-wires", { detail: { ...doc, wires } }));
+  }
 }
 
 function changes() {
@@ -75,6 +100,14 @@ async function load() {
 }
 
 /* --- Rendering ------------------------------------------------------------------ */
+
+/* A port's board: its icon and name, else its USB device's name; tap to name it */
+function who(sl) {
+  const b = boardOf(sl);
+  const text = b.nick ? `${b.badge}${esc(b.nick)}` : `${b.badge ?? ""}<span class="board">${esc(b.name || "")}</span>`;
+  return b.port == null ? `<span class="bnick">${text}</span>`
+    : `<button type="button" class="bnick${b.nick ? "" : " unnamed"}" data-nick="${b.port}" title="Name and icon">${text}</button>`;
+}
 
 function renderPorts() {
   $("wire-ports").innerHTML = (status?.ports ?? []).map((sp) => {
@@ -100,7 +133,7 @@ function renderPorts() {
       : p.vref_mv != null ? `<span class="vref" title="VREF read by the co-processor">${(p.vref_mv / 1000).toFixed(2)} V</span>`
       : `<span class="vref none" title="No VREF reading: the co-processor runs the analyzer. The port's power alone decides">VREF ?</span>`;
     return `<div class="port"${p.held ? " data-held" : ""}>
-      <div class="port-h"><b>${esc(sp.slot)}</b><span class="board">${esc(boardName(sp.slot) || "")}</span>${vref}</div>
+      <div class="port-h"><b>${esc(sp.slot)}</b>${who(sp.slot)}${vref}</div>
       <div class="hdr">${UPPER.map(cell).join("")}${LOWER.map(cell).join("")}</div></div>`;
   }).join("");
 }
@@ -119,7 +152,8 @@ function renderBuses() {
     } else if (on.length > 1 && ports.size === 1) {
       tags += '<span class="tag" title="Two pins of the same board joined">loop on one board</span>';
     }
-    const pins = on.map((k) => `<code class="${was.has(k) ? "" : "pending"}">${esc(label(k))}</code>`).join("");
+    const pins = on.map((k) => `<code class="${was.has(k) ? "" : "pending"}">${boardOf(slot(portOf(k))).badge ?? ""}${esc(label(k))}</code>`)
+      .join(ports.size > 1 ? '<span class="join">↔</span>' : "");
     return `<li class="${on.length ? "" : "free"}" style="--c: ${lane(b)}">
       <span class="bdot">${b}</span>
       <input type="text" data-bus="${i}" value="${esc(stagedNames[i] ?? "")}" maxlength="23"
@@ -151,14 +185,15 @@ function render() {
   renderPorts();
   renderBuses();
   renderFoot();
+  tell();
 }
 
 /* --- Wiring ------------------------------------------------------------------------ */
 
-function update(s, pageHost, nameOf) {
+function update(s, pageHost, boardFor) {
   status = s;
   host = pageHost;
-  boardName = nameOf ?? boardName;
+  boardOf = boardFor ?? boardOf;
   /* The ports' power decides what is held: read the matrix again when it changes, else now and then */
   const now = (s.ports ?? []).map((p) => `${p.port}:${p.power.on}`).join(",");
   if (now !== seen || Date.now() - fetchedAt > REFRESH_MS) {
@@ -229,7 +264,7 @@ export function mount() {
     picking = btn.dataset.key;
     const port = portOf(picking), cur = staged[picking] ?? "", p = portDoc(port);
     $("wire-pick-t").textContent = label(picking);
-    $("wire-pick-s").textContent = [boardName(slot(port)),
+    $("wire-pick-s").textContent = [nick(port) || boardOf(slot(port)).name,
       p?.vref_mv != null ? `VREF ${(p.vref_mv / 1000).toFixed(2)} V` : "no VREF reading"].filter(Boolean).join(", ");
     $("wire-pick-grid").innerHTML = BUSES.map((b, i) => {
       const on = pinsOn(staged, b).filter((k) => k !== picking);

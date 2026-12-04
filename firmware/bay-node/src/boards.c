@@ -1,8 +1,8 @@
 /*
  * The Zephyr board target of each slot (the bay's one DUT, or a DATA x4's
  * ports), for the CI host's hardware map: board, west runner, probe id,
- * console, and whether twister uses it.  Set from the page, saved in settings
- * ("brd/<port>") with the USB identity of the device it was set for: another
+ * console, and whether twister uses it; and the board's nickname and icon, for
+ * the page.  Set from the page, saved in settings ("brd/<port>") with the USB identity of the device it was set for: another
  * board in the slot shows up as a mismatch.  tools/bayctl.py hwmap reads them
  * from every node (GET /api/boards).
  *
@@ -11,6 +11,7 @@
 
 #include <ctype.h>
 #include <stdarg.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -29,6 +30,8 @@ LOG_MODULE_REGISTER(boards, CONFIG_BAY_LOG_LEVEL);
 #define RUNNER_LEN  24
 #define PROBE_LEN   48
 #define CONSOLE_LEN 8
+#define NICK_LEN    16 /* UTF-8 bytes, with the NUL */
+#define ICON_LEN    12
 
 struct board_rec {
 	uint8_t version; /* 0: no target */
@@ -42,6 +45,17 @@ struct board_rec {
 	char probe_id[PROBE_LEN];
 	char console[CONSOLE_LEN];
 	char serial[USB_STR_LEN];
+	/* Added later: a record saved before has none (shorter, still read) */
+	char nick[NICK_LEN];
+	char icon[ICON_LEN];
+};
+
+#define REC_V1_LEN offsetof(struct board_rec, nick)
+
+/* The icons the page draws (web/index.html BOARD_ICONS) */
+static const char *const icons[] = {
+	"arduino", "nordic", "st", "rpi", "espressif", "nxp",
+	"silabs", "renesas", "adafruit", "ti", "microchip", "infineon",
 };
 
 static BAY_EXT_RAM struct board_rec recs[BOARDS_MAX];
@@ -60,16 +74,19 @@ static int boards_settings_set(const char *name, size_t len, settings_read_cb re
 		return -ENOENT;
 	}
 	/* A record from another firmware layout is ignored */
-	if (len != sizeof(r)) {
+	if (len != sizeof(r) && len != REC_V1_LEN) {
 		return 0;
 	}
-	n = read_cb(cb_arg, &r, sizeof(r));
-	if (n == sizeof(r) && r.version == REC_VERSION) {
+	memset(&r, 0, sizeof(r));
+	n = read_cb(cb_arg, &r, len);
+	if (n == (ssize_t)len && r.version == REC_VERSION) {
 		r.board[BOARD_LEN - 1] = '\0';
 		r.runner[RUNNER_LEN - 1] = '\0';
 		r.probe_id[PROBE_LEN - 1] = '\0';
 		r.console[CONSOLE_LEN - 1] = '\0';
 		r.serial[USB_STR_LEN - 1] = '\0';
+		r.nick[NICK_LEN - 1] = '\0';
+		r.icon[ICON_LEN - 1] = '\0';
 		recs[name[0] - '1'] = r;
 	}
 
@@ -164,7 +181,7 @@ static char *str_or_null(char *p, char *end, const char *s)
 static char *slot_json(char *p, char *end, int port, const struct usb_dev_info *u)
 {
 	const struct board_rec *r = &recs[port - 1];
-	bool set = r->version != 0;
+	bool set = r->version != 0 && r->board[0] != '\0';
 	char name[24];
 
 	bay_slot_name(ports_count() > 0 ? port : 0, name, sizeof(name));
@@ -176,7 +193,7 @@ static char *slot_json(char *p, char *end, int port, const struct usb_dev_info *
 	p = str_or_null(p, end, set ? r->probe_id : "");
 	p = put(p, end, ",\"console\":\"%s\",\"map\":%s,\"pinned\":", set ? r->console : "usb",
 		!set || r->map ? "true" : "false");
-	if (set && r->pinned) {
+	if (r->version != 0 && r->pinned) {
 		p = put(p, end, "{\"vid\":\"%04x\",\"pid\":\"%04x\",\"serial\":", r->vid, r->pid);
 		p = str_or_null(p, end, r->serial);
 		p = put(p, end, "}");
@@ -204,6 +221,11 @@ static char *slot_json(char *p, char *end, int port, const struct usb_dev_info *
 	} else {
 		p = put(p, end, "null");
 	}
+
+	p = put(p, end, ",\"nick\":");
+	p = str_or_null(p, end, r->version ? r->nick : "");
+	p = put(p, end, ",\"icon\":");
+	p = str_or_null(p, end, r->version ? r->icon : "");
 
 	return put(p, end, ",\"mismatch\":%s}", mismatch(r, u) ? "true" : "false");
 }
@@ -256,6 +278,8 @@ struct board_req {
 	char *console;
 	bool map;
 	struct pin_req pin;
+	char *nick;
+	char *icon;
 };
 
 static const struct json_obj_descr pin_descr[] = {
@@ -272,6 +296,8 @@ static const struct json_obj_descr board_descr[] = {
 	JSON_OBJ_DESCR_PRIM(struct board_req, console, JSON_TOK_STRING),
 	JSON_OBJ_DESCR_PRIM(struct board_req, map, JSON_TOK_TRUE),
 	JSON_OBJ_DESCR_OBJECT(struct board_req, pin, pin_descr),
+	JSON_OBJ_DESCR_PRIM(struct board_req, nick, JSON_TOK_STRING),
+	JSON_OBJ_DESCR_PRIM(struct board_req, icon, JSON_TOK_STRING),
 };
 
 #define F_BOARD   BIT(0)
@@ -280,6 +306,8 @@ static const struct json_obj_descr board_descr[] = {
 #define F_CONSOLE BIT(3)
 #define F_MAP     BIT(4)
 #define F_PIN     BIT(5)
+#define F_NICK    BIT(6)
+#define F_ICON    BIT(7)
 
 /* 1 to max characters, each one ok() */
 static bool made_of(const char *s, size_t max, bool (*ok)(char c))
@@ -325,6 +353,25 @@ static bool serial_char(char c)
 	return c >= ' ' && c <= '~' && c != '"' && c != '\\';
 }
 
+/* A nickname: UTF-8 text, no control character, quote or backslash */
+static bool nick_char(char c)
+{
+	unsigned char u = c;
+
+	return u >= 0x80 || (u >= ' ' && u != 0x7f && c != '"' && c != '\\');
+}
+
+static bool icon_valid(const char *s)
+{
+	for (size_t i = 0; i < ARRAY_SIZE(icons); i++) {
+		if (strcmp(s, icons[i]) == 0) {
+			return true;
+		}
+	}
+
+	return false;
+}
+
 static bool hex4(const char *s, uint16_t *v)
 {
 	char *e;
@@ -356,12 +403,62 @@ static int save(int port)
 		       : settings_delete(key);
 }
 
+/* The device in the slot now, as a record's pin; false when the slot is empty */
+static bool pin_to_slot(int port, struct board_rec *r)
+{
+	const struct usb_dev_info *u;
+	int n = usb_info_list(devs, ARRAY_SIZE(devs));
+
+	k_mutex_lock(&lock, K_FOREVER);
+	u = slot_device(port, MAX(n, 0));
+	if (u != NULL) {
+		r->pinned = 1;
+		r->vid = u->vid;
+		r->pid = u->pid;
+		strcpy(r->serial, u->serial);
+	}
+	k_mutex_unlock(&lock);
+
+	return u != NULL;
+}
+
+/* Nothing left in a record: no target, nickname or icon */
+static bool rec_empty(const struct board_rec *r)
+{
+	return r->board[0] == '\0' && r->nick[0] == '\0' && r->icon[0] == '\0';
+}
+
+/*
+ * The body's nickname and icon over the record's (absent: kept, "": none).
+ * With neither a board nor a pin in the body, only they change.
+ */
+static const char *put_name(int fields, const struct board_req *req, struct board_rec *r)
+{
+	if ((fields & F_NICK) && req->nick[0] != '\0' &&
+	    !made_of(req->nick, NICK_LEN - 1, nick_char)) {
+		return "nick: 1-15 bytes of text, no quote or backslash";
+	}
+	if ((fields & F_ICON) && req->icon[0] != '\0' && !icon_valid(req->icon)) {
+		return "icon: arduino, nordic, st, rpi, espressif, nxp, silabs, renesas, adafruit, ti, "
+		       "microchip or infineon";
+	}
+	if (fields & F_NICK) {
+		strcpy(r->nick, req->nick);
+	}
+	if (fields & F_ICON) {
+		strcpy(r->icon, req->icon);
+	}
+
+	return NULL;
+}
+
 const char *boards_put(int port, char *body, size_t len)
 {
 	static struct board_req req;
 	struct board_rec r = {.version = REC_VERSION, .map = 1};
+	struct board_rec old;
+	const char *err;
 	int fields;
-	int n;
 
 	if (port < 1 || port > boards_slots()) {
 		return "no such port";
@@ -371,15 +468,49 @@ const char *boards_put(int port, char *body, size_t len)
 	if (fields < 0) {
 		return "bad JSON";
 	}
+	k_mutex_lock(&lock, K_FOREVER);
+	old = recs[port - 1];
+	k_mutex_unlock(&lock);
+	strcpy(r.nick, old.version ? old.nick : "");
+	strcpy(r.icon, old.version ? old.icon : "");
+	err = put_name(fields, &req, &r);
+	if (err != NULL) {
+		return err;
+	}
 
-	/* No board: the slot has no target any more */
-	if (!(fields & F_BOARD) || req.board[0] == '\0') {
+	/* Only a nickname or an icon: the target stays */
+	if (!(fields & (F_BOARD | F_PIN)) && (fields & (F_NICK | F_ICON))) {
+		if (old.version != 0) {
+			strcpy(old.nick, r.nick);
+			strcpy(old.icon, r.icon);
+			r = old;
+		} else {
+			pin_to_slot(port, &r);
+		}
+		if (rec_empty(&r)) {
+			memset(&r, 0, sizeof(r));
+		}
 		k_mutex_lock(&lock, K_FOREVER);
-		memset(&recs[port - 1], 0, sizeof(recs[port - 1]));
+		recs[port - 1] = r;
 		k_mutex_unlock(&lock);
 		return save(port) == 0 ? NULL : "not saved";
 	}
 
+	/* No board: the slot has no target any more (its nickname and icon stay) */
+	if (!(fields & F_BOARD) || req.board[0] == '\0') {
+		if (r.nick[0] == '\0' && r.icon[0] == '\0') {
+			memset(&r, 0, sizeof(r));
+		} else if (old.version != 0 && old.pinned) {
+			r.pinned = 1;
+			r.vid = old.vid;
+			r.pid = old.pid;
+			strcpy(r.serial, old.serial);
+		}
+		k_mutex_lock(&lock, K_FOREVER);
+		recs[port - 1] = r;
+		k_mutex_unlock(&lock);
+		return save(port) == 0 ? NULL : "not saved";
+	}
 	if (!made_of(req.board, BOARD_LEN - 1, board_char)) {
 		return "board: a Zephyr board target, 1-63 of A-Z a-z 0-9 _ @ . / + -";
 	}
@@ -423,18 +554,7 @@ const char *boards_put(int port, char *body, size_t len)
 		}
 		r.pinned = 1;
 	} else {
-		const struct usb_dev_info *u;
-
-		n = usb_info_list(devs, ARRAY_SIZE(devs));
-		k_mutex_lock(&lock, K_FOREVER);
-		u = slot_device(port, MAX(n, 0));
-		if (u != NULL) {
-			r.pinned = 1;
-			r.vid = u->vid;
-			r.pid = u->pid;
-			strcpy(r.serial, u->serial);
-		}
-		k_mutex_unlock(&lock);
+		pin_to_slot(port, &r);
 	}
 
 	k_mutex_lock(&lock, K_FOREVER);

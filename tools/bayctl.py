@@ -34,6 +34,8 @@
                                                         the DATA ×4's pin matrix: pins on the buses A-H
     python tools/bayctl.py label B3 [2:P1=D9 2:BOOT=BOOT0 2:P2= ...]
                                                         name what is plugged on each header pin (empty clears)
+    python tools/bayctl.py nick B3.2 ["nRF52 DK"] [--icon nordic]
+                                                        a board's name and icon on the bay page ("" clears)
     python tools/bayctl.py capture B3 [--ch A,B] [--rate 10M] [--duration 20ms] [--trigger A:fall | --reset B3.2]
                            [--decode uart:rx=A,baud=115200 ...] [--timeout 10] [-o run1]
                                                         the DATA ×4's logic analyzer: saves run1.capture.json (the bay
@@ -698,7 +700,7 @@ def api(bay: Bay, path: str, body: dict | None = None, timeout: float = 15.0, ke
         method: str | None = None) -> dict:
     """GET (body None) or POST (or `method`: PUT) a node endpoint; returns the JSON document.  With a key:
     signed (admin)."""
-    data = None if body is None else json.dumps(body).encode()
+    data = None if body is None else json.dumps(body, ensure_ascii=False).encode()
     method = method or ("GET" if body is None else "POST")
     headers = {"Content-Type": "application/json"} if data else {}
     if key is not None:
@@ -1366,19 +1368,42 @@ def label_cli(a: argparse.Namespace, bays: dict[str, Bay]) -> int:
     return 0
 
 
+BOARD_ICONS = ("arduino", "nordic", "st", "rpi", "espressif", "nxp", "silabs", "renesas", "adafruit", "ti",
+               "microchip", "infineon")
+
+
+def nick_cli(a: argparse.Namespace, bays: dict[str, Bay]) -> int:
+    """A board's name and icon (PUT /api/ports/<n>/board {nick, icon}): kept with its board target."""
+    b = get_bay(bays, a.bay)
+    body = {k: v for k, v in (("nick", a.nick), ("icon", a.icon)) if v is not None}
+    doc = api(b, f"/api/ports/{b.slot or 1}/board", body, method="PUT") if body else slot_doc(b)
+    print(f"{b.id}: {doc.get('nick') or '(no name)'}" + (f"  [{doc['icon']}]" if doc.get("icon") else ""))
+    return 0
+
+
+def slot_nicks(node: Bay) -> dict[int, str]:
+    """Port -> the board's name, as the node keeps it ({} if it does not say)."""
+    try:
+        return {s["port"]: s["nick"] for s in api(node, "/api/boards", timeout=NODE_TIMEOUT).get("slots", [])
+                if s.get("nick")}
+    except BayError:
+        return {}
+
+
 def wire_names(d: dict) -> list[str]:
     """What each bus carries: its name, else its pins' names (the node's "wires")."""
     return d.get("wires") or d.get("names") or []
 
 
-def _print_wires(bay_id: str, d: dict) -> None:
+def _print_wires(bay_id: str, d: dict, nicks: dict[int, str] | None = None) -> None:
     held = {p["port"] for p in d["ports"] if p["held"]}
     print(f"{bay_id}: " + ("the matrix answers" if d["matrix"] else "no matrix (DATA ×4 off, or a base board)")
           + (f", {d['error']}" if d.get("error") else ""))
     labels = {(x["port"], x["pin"]): x["name"] for x in d.get("labels") or []}
     eff = wire_names(d)
     for i, bus in enumerate(BUSES):
-        pins = [f"{bay_id}.{p['port']}:P{p['pin']}"
+        pins = [f"{bay_id}.{p['port']}" + (f" {nicks[p['port']]}" if nicks and p["port"] in nicks else "")
+                + f":P{p['pin']}"
                 + (f" {labels[(p['port'], f'P{p["pin"]}')]}" if (p["port"], f"P{p['pin']}") in labels else "")
                 + ("" if p["closed"] else " (held open)")
                 for p in d["pins"] if p["bus"] == bus]
@@ -1398,7 +1423,7 @@ def wire_cli(a: argparse.Namespace, bays: dict[str, Bay]) -> int:
         doc = api(dev, "/api/wires", body)
         if doc.get("changed"):
             print(f"{dev.id}: {doc['changed']} switch{'es' if doc['changed'] > 1 else ''} moved, break-before-make")
-    _print_wires(dev.id, doc)
+    _print_wires(dev.id, doc, slot_nicks(dev))
     return 0
 
 
@@ -1939,6 +1964,10 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("label", help="name what is plugged on each DATA ×4 header pin")
     p.add_argument("bay")
     p.add_argument("set", nargs="*", metavar="PIN=NAME", help="e.g. 2:P1=D9 2:BOOT=BOOT0 (2:P1= clears)")
+    p = sub.add_parser("nick", help="a board's name and icon on the bay page")
+    p.add_argument("bay", help="the board: B3.2, or a one-board bay")
+    p.add_argument("nick", nargs="?", help="up to 15 bytes; \"\" clears (none: show it)")
+    p.add_argument("--icon", choices=[*BOARD_ICONS, ""], help="its maker's icon (\"\": none)")
     p = sub.add_parser("row", help="switch or power-cycle a rack row (A-D) on the power hub")
     p.add_argument("row", choices=list("ABCDabcd"), metavar="ROW")
     p.add_argument("action", choices=["on", "off", "cycle"])
@@ -1993,6 +2022,8 @@ def main(argv: list[str] | None = None) -> int:
                 else:
                     target = b.platform or "(no target)"
                 tags = [] if b.ci or b.vacant else [b.role or "not in CI"]
+                if (b.reported or {}).get("nick"):
+                    tags.insert(0, b.reported["nick"])
                 if b.mismatch:
                     tags.append("not the board its target was saved for")
                 line = (f"{b.id:5} {b.board or '-':19} {target:34} {b.runner or '-':20} "
@@ -2167,6 +2198,8 @@ def main(argv: list[str] | None = None) -> int:
             return wire_cli(a, bays)
         elif a.cmd == "label":
             return label_cli(a, bays)
+        elif a.cmd == "nick":
+            return nick_cli(a, bays)
         elif a.cmd == "capture":
             return capture_cli(a, bays)
     except BayError as e:

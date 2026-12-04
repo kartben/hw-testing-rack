@@ -204,6 +204,27 @@ button.chk { width: 26px; height: 26px; padding: 0; border-radius: 7px; border: 
   & .warn { font-weight: 600; }
   & .chip { font-size: 0.7rem; }
 }
+/* A board's icon (BOARD_ICONS): its maker's colour and initials */
+.bico { display: inline-grid; place-items: center; flex: none; width: 1.35em; height: 1.35em; border-radius: 0.3em;
+        background: var(--bc); color: #fff; font: 700 0.68em/1 system-ui, sans-serif; letter-spacing: -0.02em;
+        vertical-align: -0.2em; }
+.bnick { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; color: var(--text); min-width: 0; }
+button.bnick { border: 0; background: none; padding: 0; font: inherit; font-weight: 600; cursor: pointer; }
+#nick-settings {
+  border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); color: var(--text);
+  padding: 20px; width: min(380px, calc(100vw - 32px)); box-shadow: 0 16px 48px #0004;
+  &::backdrop { background: #0003; }
+  & h3 { margin: 0 0 14px; font-size: 1rem; }
+  & label { display: block; color: var(--muted); margin: 0 0 6px; }
+  & input { font: inherit; padding: 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--soft);
+            color: var(--text); width: 100%; box-sizing: border-box; margin-bottom: 14px; }
+  & .icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 8px; margin-bottom: 6px; }
+  & .icons button { padding: 0; border: 0; background: none; aspect-ratio: 1; border-radius: 9px; font-size: 1.9rem; }
+  & .icons button .bico { width: 100%; height: 100%; border-radius: 9px; }
+  & .icons button[aria-pressed=true] { outline: 2px solid var(--accent, #4c8dff); outline-offset: 2px; }
+  & .icons .none { border: 1px dashed var(--line); color: var(--muted); font-size: 0.8rem; }
+  & small { display: block; color: var(--muted); margin-bottom: 14px; }
+}
 #board-settings {
   border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); color: var(--text);
   padding: 20px; width: min(480px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow-y: auto;
@@ -289,6 +310,10 @@ button.chk { width: 26px; height: 26px; padding: 0; border-radius: 7px; border: 
     & .bpins { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
     & .bpins code { font: 0.74rem var(--mono); padding: 1px 6px; border-radius: 6px; color: var(--c);
                     background: color-mix(in srgb, var(--c) 12%, transparent); }
+    & .bpins code .bico { margin-right: 4px; }
+    & .bpins .join { color: var(--muted); font-size: 0.8rem; }
+    & .port-h .bnick { overflow: hidden; white-space: nowrap; }
+    & .port-h .bnick.unnamed { font-weight: 400; }
     & .bpins code.pending { outline: 1.5px dashed color-mix(in srgb, var(--usbip) 60%, transparent); }
     &.free .bpins { color: var(--muted); font-size: 0.78rem; }
     &.free .bdot { background: color-mix(in srgb, var(--c) 40%, var(--soft)); } }
@@ -677,6 +702,21 @@ button.chk { width: 26px; height: 26px; padding: 0; border-radius: 7px; border: 
   </form>
 </div>
 
+<div id="nick-settings" popover>
+  <h3 id="n-title">Name and icon</h3>
+  <form id="nick-form">
+    <label for="n-nick">Name</label>
+    <input id="n-nick" name="nick" maxlength="12" autocomplete="off" placeholder="nRF52 DK">
+    <label>Icon</label>
+    <div class="icons" id="n-icons"></div>
+    <small id="n-icon-name"></small>
+    <div class="form-actions">
+      <button type="button" popovertarget="nick-settings" popovertargetaction="hide">Cancel</button>
+      <button type="submit" class="primary">Save</button>
+    </div>
+  </form>
+</div>
+
 <div id="board-settings" popover>
   <h3 id="b-title">Board target</h3>
   <form id="board-form">
@@ -986,7 +1026,7 @@ function renderWires(s) {
   $("wire-card").hidden = !x4;
   if (!x4) return;
   wireCard ??= import("/wires-card.mjs").then((m) => m.mount());
-  wireCard.then((card) => card.update(s, host, (slot) => usbDoc?.devices?.find((d) => d.slot === slot)?.name ?? ""))
+  wireCard.then((card) => card.update(s, host, slotBoard))
     .catch((e) => {
       wireCard = null;
       $("wire-meta").textContent = `not loaded: ${e.message}`;
@@ -1314,9 +1354,76 @@ function boardDenied(b) {
   return Boolean((status?.access && !can(status.access, "control")) || (lease?.holder && !lease.yours));
 }
 
+/* --- A board's name and icon: PUT /api/ports/<n>/board {nick, icon} (src/boards.c) -- */
+
+/* id: [maker, initials, colour]; the node takes these ids only */
+const BOARD_ICONS = {
+  arduino: ["Arduino", "∞", "#00979d"], nordic: ["Nordic", "N", "#00a9ce"], st: ["ST", "ST", "#03234b"],
+  rpi: ["Raspberry Pi", "π", "#c51a4a"], espressif: ["Espressif", "E", "#e7352c"], nxp: ["NXP", "NXP", "#7a9b1e"],
+  silabs: ["Silicon Labs", "Si", "#d4145a"], renesas: ["Renesas", "R", "#2a289d"], adafruit: ["Adafruit", "Ad", "#1d1d1b"],
+  ti: ["Texas Instruments", "TI", "#c00"], microchip: ["Microchip", "M", "#ee2223"], infineon: ["Infineon", "If", "#0a8276"],
+};
+const escHtml = (s) => String(s).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+const badge = (id) => (BOARD_ICONS[id]
+  ? `<span class="bico" style="--bc: ${BOARD_ICONS[id][2]}" title="${BOARD_ICONS[id][0]}">${BOARD_ICONS[id][1]}</span>` : "");
+/* What the Wires card shows for a slot: its name and icon, else its USB device's name */
+const slotBoard = (slot) => {
+  const b = boardsDoc?.slots.find((s) => s.slot === slot);
+  return { nick: b?.nick ?? "", badge: badge(b?.icon), port: b?.port,
+           name: usbDoc?.devices?.find((d) => d.slot === slot)?.name ?? "" };
+};
+function nickEl(b) {
+  const n = el("button", "bnick");
+  n.type = "button";
+  n.dataset.nick = b.port;
+  n.innerHTML = `${badge(b.icon)}${escHtml(b.nick ?? "")}`;
+  n.title = "Name and icon";
+  return n;
+}
+
+const nedit = { port: 0, slot: "", icon: "" };
+
+function drawIcons() {
+  $("n-icons").replaceChildren(...[...Object.keys(BOARD_ICONS), ""].map((id) => {
+    const b = el("button", id ? null : "none", id ? null : "none");
+    b.type = "button";
+    b.dataset.icon = id;
+    if (id) b.innerHTML = badge(id);
+    b.setAttribute("aria-label", id ? BOARD_ICONS[id][0] : "No icon");
+    b.setAttribute("aria-pressed", String(id === nedit.icon));
+    return b;
+  }));
+  $("n-icon-name").textContent = nedit.icon ? BOARD_ICONS[nedit.icon][0] : "No icon";
+}
+
+function openNick(port) {
+  const b = boardsDoc?.slots.find((s) => s.port === port);
+  if (!b) return;
+  Object.assign(nedit, { port, slot: b.slot, icon: b.icon ?? "" });
+  $("n-title").textContent = `${b.slot} · name and icon`;
+  $("nick-form").nick.value = b.nick ?? "";
+  drawIcons();
+  $("nick-settings").showPopover();
+  $("nick-form").nick.focus();
+}
+
+async function saveNick(ev) {
+  ev.preventDefault();
+  try {
+    const doc = await api(`/api/ports/${nedit.port}/board`, { nick: $("nick-form").nick.value.trim(), icon: nedit.icon }, {}, "PUT");
+    if (boardsDoc) boardsDoc.slots = boardsDoc.slots.map((s) => (s.port === doc.port ? doc : s));
+    $("nick-settings").hidePopover();
+    if (usbDoc) renderUsb(usbDoc);
+    if (status) renderWires(status);
+  } catch (e) {
+    toast(`Not saved: ${e.message}`);
+  }
+}
+
 /* "nucleo_g474re stm32cubeprogrammer [Edit]", or "No board target [Set board…]" */
 function boardLine(b) {
   const line = el("span", "board");
+  if (b.nick || b.icon) line.append(nickEl(b));
   if (b.board) {
     line.append(el("code", null, b.board));
     const runner = b.runner ?? targetOf(b.board)?.runner;
@@ -2236,7 +2343,12 @@ document.addEventListener("click", async (ev) => {
     $("board-form").board.value = btn.dataset.pick;
     return fillRunners($("board-form").runner, btn.dataset.pick, $("board-form").runner.value || null);
   }
-  if (btn.id === "b-clear") return putBoard({}, "cleared");
+  if (btn.id === "b-clear") return putBoard({ board: "" }, "cleared");
+  if (btn.dataset.nick) return openNick(Number(btn.dataset.nick));
+  if (btn.dataset.icon != null && btn.closest("#n-icons")) {
+    nedit.icon = btn.dataset.icon;
+    return drawIcons();
+  }
   if (btn.dataset.cam === "live") return cam.live ? camStop() : camShow(true);
   if (btn.dataset.cam === "snap") return camShow(false);
   if (btn.dataset.camset === "reset") return camSet({ reset: true });
@@ -2310,6 +2422,7 @@ $("con-form").addEventListener("submit", saveSettings);
 $("cam-settings").addEventListener("toggle", (ev) => ev.newState === "open" && fillCamSettings());
 $("cam-form").addEventListener("submit", (ev) => ev.preventDefault());
 $("board-form").addEventListener("submit", saveBoard);
+$("nick-form").addEventListener("submit", saveNick);
 $("b-board").addEventListener("input", (ev) =>
   fillRunners($("board-form").runner, ev.target.value.trim(), $("board-form").runner.value || null));
 document.addEventListener("visibilitychange", () => {

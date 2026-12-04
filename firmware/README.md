@@ -326,7 +326,7 @@ main actions.
 | `GET /api/usb` | the USB devices: `{"hub": {vid, pid, name, data_x4 (true on a DATA ×4 only)} or null, "devices": [{busid, slot, hub_port, vid, pid, name, name_from (product, table, ids), manufacturer, serial, strings, speed, classes, ttys, usbip: {client, since_s, offered, read_ahead}, ma}]}`; `offered`: the USB/IP service exports it (not a hub, within `USBIP_DEVICES_COUNT`); `ttys`: the interfaces a host makes a tty of, numbered as udev does (`[{"if": "02"}]`, `"port": 0` for a serial bridge's); the strings come from the devices, escaped; the serial numbers are for everyone with the status right (twister hardware maps) |
 | `POST /api/ports/<n>/power`, `/reset`, `/boot` | one port; `boot` takes `{"power_cycle": true}`; 409 when the bay's budget has no room (the message gives the draw, the reserve and the limit, and says when it is the hub's grant; the request is not queued).  `{"action": "on", "when": "available"}` queues it instead: 202 and `power.state` `waiting` until it goes on by itself, in its turn among the ports waiting; `{"action": "cancel"}` (409 when nothing is queued) or an `off` withdraws it.  On a DATA ×4 node `/api/power`, `/reset` and `/boot` need `"port": n` |
 | `GET /api/boards` | each slot's [board target](#board-targets) and the device in the slot now: `{"slots": [{slot, port, board, runner, probe_id, console, map, pinned: {vid, pid, serial}, device: {busid, vid, pid, manufacturer, product, serial, strings, ttys}, mismatch}]}`, `null` where unset or empty |
-| `GET`, `PUT /api/ports/<n>/board` | one slot's (`n` is 1 on a one-board node); `PUT {"board": "nucleo_g474re", "runner": "stm32cubeprogrammer", "probe_id": "…", "console": "usb" \| "usb:02" \| "aux" \| "none", "map": true}` saves it for the device in the slot now, or for `"pin": {"vid", "pid", "serial"}` (a restore); no `board` clears it; control right, and the port's lease |
+| `GET`, `PUT /api/ports/<n>/board` | one slot's (`n` is 1 on a one-board node); `PUT {"board": "nucleo_g474re", "runner": "stm32cubeprogrammer", "probe_id": "…", "console": "usb" \| "usb:02" \| "aux" \| "none", "map": true}` saves it for the device in the slot now, or for `"pin": {"vid", "pid", "serial"}` (a restore); `"board": ""` clears it; `"nick"` (up to 15 bytes) and `"icon"` (`arduino`, `nordic`, `st`, `rpi`, `espressif`, `nxp`, `silabs`, `renesas`, `adafruit`, `ti`, `microchip`, `infineon`) name the board on the page, kept apart from the target; control right, and the port's lease |
 | `GET /board-targets.json` | the targets the page suggests, by USB ID: `mechanical/boards/boards.yaml` at build time (`web/board_targets.py`) |
 | `POST /api/mode` | `{"mode": "usbip" \| "classic"}` (persistent) |
 | `GET /api/aux` | AUX UART settings, consoles connected, byte counters |
@@ -481,7 +481,9 @@ buses A–H, which the analyzer reads as CH1–8.  Changes are staged, then
 it closes any.  **Open all** stages every pin off the buses.  The buses'
 Hold a pin (or tap VREF, BOOT, RST) to name what is plugged on it, such as
 `D9` or `SDA`; names are kept on the node, per port.  A bus without a name
-of its own shows its pins' names, and so does the Logic analyzer.  A port's pins stay open while it is off (striped), or while its
+of its own shows its pins' names, and so does the Logic analyzer.  Tap a
+port's board to give it a name and an icon (`bayctl nick B3.2 "nRF52 DK"
+--icon nordic`): a bus then reads "Uno D2 ↔ nRF52 DK RX".  A port's pins stay open while it is off (striped), or while its
 VREF reads under 0.65 V; on the v1.0 the node has no VREF reading yet
 (`VREF ?`).  A tag marks a bus joining a 1.8 V and a 3.3 V board, a single
 pin (probe only) and two pins of one board.  `bayctl label B3 2:P1=D9` names
