@@ -302,7 +302,7 @@ export function firmwareDialog({ admin, app, force: askForce = async () => false
       <span class="tag warn" data-f="testkey" hidden title="Signed with MCUboot's public test key: any image signed with it boots on this device. Build with your own key (HWTR_SIGNING_KEY) for a rack.">test key</span></div>
     <p class="hint" data-f="last"></p>
     <label class="pick"><input type="file" accept=".bin" data-f="file">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4m0 0-4 4m4-4 4 4"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+      <svg viewBox="0 -960 960 960" aria-hidden="true"><path fill="currentColor" d="M240-160q-33 0-56.5-23.5T160-240v-80q0-17 11.5-28.5T200-360q17 0 28.5 11.5T240-320v80h480v-80q0-17 11.5-28.5T760-360q17 0 28.5 11.5T800-320v80q0 33-23.5 56.5T720-160H240Zm200-486-75 75q-12 12-28.5 11.5T308-572q-11-12-11.5-28t11.5-28l144-144q6-6 13-8.5t15-2.5q8 0 15 2.5t13 8.5l144 144q12 12 11.5 28T652-572q-12 12-28.5 12.5T595-571l-75-75v286q0 17-11.5 28.5T480-320q-17 0-28.5-11.5T440-360v-286Z"/></svg>
       <span class="what"><b data-f="pick">Choose zephyr.signed.bin</b><small data-f="pick-sub">build/${app}/zephyr/zephyr.signed.bin, from <code>west build --sysbuild</code></small></span></label>
     <ol class="steps" data-f="steps" hidden>${STEPS.map(([k, name, what]) =>
       `<li data-step="${k}" data-s="wait"><span class="dot"></span><b>${name}</b><small>${what}</small></li>`).join("")}</ol>

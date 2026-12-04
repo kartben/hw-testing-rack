@@ -33,7 +33,8 @@ firmware/
     include/hwtr/, lib/          rack bus protocol (frames, hub and node state machines), Wi-Fi
     drivers/                     CH224A USB PD sink as a regulator (out of tree)
     web/                         rack.css, rack.mjs, vendor/xterm (xterm.js 6.0.0, MIT),
-                                 devserver.py, shots.py
+                                 devserver.py, shots.py; the pages' icons are Material
+                                 Symbols Rounded (Google, Apache-2.0)
     tests/rack_bus/              the rack bus on a simulated rack (ztest, native_sim)
     tests/usbip/                 the patched USB/IP service on native_sim's virtual USB bus,
                                  a device unplugged mid-session (test_usbip.py)

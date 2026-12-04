@@ -136,10 +136,12 @@ def main() -> None:
         dev_server.ports[3].update(on=False, waiting=True, queued=True)
         # Board targets: two set (B3.3's held by the job), B3.2's serial adapter not yet
         dev_server.boards.clear()
-        dev_server.set_board(1, {"board": "frdm_mcxn947/mcxn947/cpu0"})
-        dev_server.set_board(3, {"board": "rpi_pico2/rp2350a/m33_0"})
+        dev_server.set_board(1, {"board": "frdm_mcxn947/mcxn947/cpu0", "nick": "FRDM-MCXN947", "icon": "nxp"})
+        dev_server.set_board(3, {"board": "rpi_pico2/rp2350a/m33_0", "nick": "Pico 2", "icon": "rpi"})
         dark.set_viewport_size(DESKTOP)
         dark.reload()
+        dark.wait_for_selector("#usb-list [data-fold='B3.1']")
+        dark.click("#usb-list [data-fold='B3.1']")             # B3.1's details unfolded
         # The power card's sparkline: the bay's draw on its DATA lead, a minute of it
         time.sleep(max(POLL_S, min(args.warmup, 60)))
         shoot(dark, "web-ui-ports", "#usb-card")
@@ -151,6 +153,7 @@ def main() -> None:
         light.set_viewport_size({"width": DESKTOP["width"], "height": 900})
         light.reload()
         time.sleep(2 * POLL_S)
+        light.click("#usb-list [data-fold='B3.4']")
         light.click("#usb-list button[data-board='4']")
         light.wait_for_selector("#board-settings:popover-open")
         light.click("#b-sugg button[data-pick='xiao_esp32c6/esp32c6/hpcore']")
