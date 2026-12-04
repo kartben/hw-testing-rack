@@ -518,6 +518,21 @@ class UsbipTest(unittest.TestCase):
         self.assertEqual(missing(data), 0)
         self.assertGreater(len(data), SERIAL_RATE * 1.5, stats)
 
+    def test_8a_read_ahead_by_interface(self):
+        """The read-ahead chosen for the endpoint's interface (the converter's, vendor class)."""
+        s, ep = self.serial_session("stream 0xff", raw=True)
+        replies = self.read_far(s, ep, 1.0, 10)
+        stats = self.emu_stats()
+        self.assertEqual(stats["dropped"], 0, stats)
+        self.assertEqual(missing(b"".join(d for _, d in replies)), 0)
+
+    def test_8b_no_read_ahead_other_interface(self):
+        """None for a device whose read-ahead is for another interface class (CDC data)."""
+        s, ep = self.serial_session("stream 0x0a", raw=True)
+        self.read_far(s, ep, 1.0, 10)
+        stats = self.emu_stats()
+        self.assertGreater(stats["dropped"], 0, stats)
+
     def test_9_read_ahead_idle_unlink_purge(self):
         """Read ahead with no data, a request unlinked while waiting, a purge."""
         s, ep = self.serial_session("ftdi")

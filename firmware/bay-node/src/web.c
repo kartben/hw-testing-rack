@@ -1163,7 +1163,7 @@ static int usb_classes(const struct usb_dev_info *u, const char **out, int max)
 	} else if (u->classes & USB_CLS_PROBE) {
 		out[n++] = "Debug probe";
 	}
-	if (u->read_ahead != 0) {
+	if (u->tty_bridge) {
 		out[n++] = u->vid == 0x0403 ? "Serial (FTDI)" : u->vid == 0x10c4 ? "Serial (CP210x)"
 			 : u->vid == 0x1a86 ? "Serial (CH34x)" : u->vid == 0x067b ? "Serial (PL2303)"
 			 : "Serial";

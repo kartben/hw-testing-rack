@@ -1234,7 +1234,7 @@ function usbRow(d, port = null, slot = null) {
   for (const c of d.classes) kinds.append(el("span", "chip", c));
   if (d.usbip.read_ahead) {
     const ra = el("span", "chip ra", "read-ahead");
-    ra.title = "The node reads this serial adapter ahead of the client: no byte lost over Wi-Fi";
+    ra.title = "The node reads this serial port ahead of the client: no byte lost over Wi-Fi";
     kinds.append(ra);
   }
   kinds.append(el("span", "chip", SPEED[d.speed] ?? d.speed));

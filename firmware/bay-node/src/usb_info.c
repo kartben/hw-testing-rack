@@ -400,7 +400,7 @@ static void iface_ttys(const struct usb_device *d, struct usb_dev_info *u)
 	const uint8_t *p = d->cfg_desc;
 	size_t total;
 
-	u->tty_bridge = u->read_ahead != 0;
+	u->tty_bridge = usb_host_serial_bridge(&d->dev_desc);
 	if (cfg == NULL) {
 		return;
 	}

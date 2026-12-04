@@ -14,6 +14,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+#include <stdlib.h>
 #include <string.h>
 
 #include <zephyr/kernel.h>
@@ -50,17 +51,24 @@ static int cmd_dut(const struct shell *sh, size_t argc, char **argv)
 SHELL_CMD_ARG_REGISTER(dut, NULL, "on|off: plug or unplug the device", cmd_dut, 2, 0);
 
 static enum usbip_read_ahead ra_mode;
+/* Read ahead on the interfaces of this class only, -1: any */
+static int ra_class = -1;
 
-static enum usbip_read_ahead read_ahead(const struct usb_device_descriptor *desc)
+static enum usbip_read_ahead read_ahead(const struct usb_device_descriptor *desc,
+					 const struct usb_if_descriptor *iface)
 {
 	ARG_UNUSED(desc);
+
+	if (ra_class >= 0 && (iface == NULL || iface->bInterfaceClass != ra_class)) {
+		return USBIP_READ_AHEAD_NONE;
+	}
 
 	return ra_mode;
 }
 
 static int cmd_ra(const struct shell *sh, size_t argc, char **argv)
 {
-	ARG_UNUSED(argc);
+	ra_class = argc > 2 ? (int)strtol(argv[2], NULL, 0) : -1;
 
 	if (strcmp(argv[1], "none") == 0) {
 		ra_mode = USBIP_READ_AHEAD_NONE;
@@ -69,17 +77,18 @@ static int cmd_ra(const struct shell *sh, size_t argc, char **argv)
 	} else if (strcmp(argv[1], "ftdi") == 0) {
 		ra_mode = USBIP_READ_AHEAD_FTDI;
 	} else {
-		shell_error(sh, "usage: ra none|stream|ftdi");
+		shell_error(sh, "usage: ra none|stream|ftdi [interface class]");
 		return -EINVAL;
 	}
 
-	shell_print(sh, "SIM: ra %s: 0", argv[1]);
+	shell_print(sh, "SIM: ra %s%s%s: 0", argv[1], argc > 2 ? " " : "", argc > 2 ? argv[2] : "");
 
 	return 0;
 }
 
-SHELL_CMD_ARG_REGISTER(ra, NULL, "none|stream|ftdi: read-ahead of the next session", cmd_ra,
-		       2, 0);
+SHELL_CMD_ARG_REGISTER(ra, NULL,
+		       "none|stream|ftdi [interface class]: read-ahead of the next session", cmd_ra,
+		       2, 1);
 
 static int cmd_sessions(const struct shell *sh, size_t argc, char **argv)
 {

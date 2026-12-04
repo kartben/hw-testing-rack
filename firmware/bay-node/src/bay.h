@@ -189,8 +189,13 @@ int usb_host_release_phy(void);
 int usb_host_claim_phy(void);
 /* The USB/IP client attached to busid: its IPv4 address and for how long */
 int usb_host_usbip_client(const char *busid, uint32_t *ip, uint32_t *since_s);
-/* Whether USB/IP reads the device ahead (enum usbip_read_ahead, 0: no) */
+/*
+ * Whether USB/IP reads the device ahead (enum usbip_read_ahead, 0: no): a
+ * serial converter, or the CDC data interface of a board's own USB serial port
+ */
 int usb_host_read_ahead(const struct usb_device_descriptor *desc);
+/* Whether the device is a USB serial converter (a vendor interface per tty) */
+bool usb_host_serial_bridge(const struct usb_device_descriptor *desc);
 
 /* --- DATA x4 co-processor image (coproc.c) -------------------------------- */
 

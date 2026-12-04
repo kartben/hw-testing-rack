@@ -302,8 +302,11 @@ esptool `read_flash 0 0x20000` at 115200 (128 KB, MD5 checked by esptool), main 
 
 The limit that stays is the client's two reads in flight: about 2 × 512 bytes per round trip,
 roughly 22 KB/s at a 46 ms average.  That is enough for 115200–230400 streams.  A continuous
-921600 stream (92 KB/s) would still overflow over Wi-Fi.  DUTs with native USB (CDC-ACM) are not
-affected: they hold their data until they are polled.
+921600 stream (92 KB/s) would still overflow over Wi-Fi.  Most DUTs with native USB (CDC-ACM) are
+not affected: they hold their data until they are polled.  The ESP32's USB-Serial-JTAG is the
+exception (the console sends each byte in a packet of its own, and drops its output after 50 ms
+unpolled): the node reads it ahead too, on its CDC data interface only
+([bring-up.md › What the bench finds](bring-up.md#what-the-bench-finds), 2026-12-04).
 
 The same work fixed USB/IP's unlink race: the client's unlinks at a port close used to drop the
 whole session ("cannot find a urb" on the client).  The node now answers an unlink only once the

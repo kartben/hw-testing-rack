@@ -148,8 +148,6 @@ int usb_host_usbip_client(const char *busid, uint32_t *ip, uint32_t *since_s)
 	return ret;
 }
 
-#if defined(CONFIG_USBIP_READ_AHEAD)
-
 /*
  * USB serial converters are read ahead: their small receive FIFO overflows
  * while the client's next read crosses the network.  An FTDI converter frames
@@ -180,7 +178,7 @@ static const struct {
 	{0x1a86, 0x55d4, USBIP_READ_AHEAD_STREAM},	/* CH9102 */
 };
 
-static enum usbip_read_ahead read_ahead_policy(const struct usb_device_descriptor *desc)
+static enum usbip_read_ahead serial_bridge(const struct usb_device_descriptor *desc)
 {
 	ARRAY_FOR_EACH_PTR(read_ahead_devices, d) {
 		if (d->vid == desc->idVendor && (d->pid == 0 || d->pid == desc->idProduct)) {
@@ -189,6 +187,52 @@ static enum usbip_read_ahead read_ahead_policy(const struct usb_device_descripto
 	}
 
 	return USBIP_READ_AHEAD_NONE;
+}
+
+bool usb_host_serial_bridge(const struct usb_device_descriptor *desc)
+{
+	return serial_bridge(desc) != USBIP_READ_AHEAD_NONE;
+}
+
+#if defined(CONFIG_USBIP_READ_AHEAD)
+
+/*
+ * Boards with a USB serial port of their own, read ahead on its CDC data
+ * interface only: their other interfaces carry messages (a JTAG probe's).
+ * The ESP32's USB-Serial-JTAG sends each byte the console writes in a packet
+ * of its own, which ends a request of the client: one network round trip per
+ * byte without the read-ahead, and the board drops its output once the host
+ * has not read for 50 ms (Zephyr's serial_esp32_usb.c).
+ */
+static const struct {
+	uint16_t vid;
+	uint16_t pid;
+} read_ahead_cdc[] = {
+	{0x303a, 0x1001},	/* Espressif USB-Serial-JTAG (ESP32-S3, -C3, -C6, -H2) */
+};
+
+static bool cdc_read_ahead(const struct usb_device_descriptor *desc)
+{
+	ARRAY_FOR_EACH_PTR(read_ahead_cdc, d) {
+		if (d->vid == desc->idVendor && d->pid == desc->idProduct) {
+			return true;
+		}
+	}
+
+	return false;
+}
+
+static enum usbip_read_ahead read_ahead_policy(const struct usb_device_descriptor *desc,
+					       const struct usb_if_descriptor *iface)
+{
+	enum usbip_read_ahead mode = serial_bridge(desc);
+
+	if (mode == USBIP_READ_AHEAD_NONE && iface != NULL &&
+	    iface->bInterfaceClass == USB_BCC_CDC_DATA && cdc_read_ahead(desc)) {
+		mode = USBIP_READ_AHEAD_STREAM;
+	}
+
+	return mode;
 }
 
 static int read_ahead_init(void)
@@ -202,7 +246,11 @@ SYS_INIT(read_ahead_init, APPLICATION, 0);
 
 int usb_host_read_ahead(const struct usb_device_descriptor *desc)
 {
-	return read_ahead_policy(desc);
+	enum usbip_read_ahead mode = serial_bridge(desc);
+
+	return mode != USBIP_READ_AHEAD_NONE ? mode
+	       : cdc_read_ahead(desc)        ? USBIP_READ_AHEAD_STREAM
+					     : USBIP_READ_AHEAD_NONE;
 }
 
 #else
@@ -349,6 +397,12 @@ int usb_host_read_ahead(const struct usb_device_descriptor *desc)
 {
 	ARG_UNUSED(desc);
 	return 0;
+}
+
+bool usb_host_serial_bridge(const struct usb_device_descriptor *desc)
+{
+	ARG_UNUSED(desc);
+	return false;
 }
 
 int usb_info_list(struct usb_dev_info *out, int max)
