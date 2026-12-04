@@ -84,6 +84,7 @@
 		compatible = "hwtr,coproc";
 		hub-port = <5>;
 		mark-gpios = <&ports_mx 7 GPIO_ACTIVE_HIGH>;
+		run-gpios = <&ports_mx 5 GPIO_ACTIVE_LOW>;
 	};
 
 	/*

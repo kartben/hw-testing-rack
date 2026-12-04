@@ -1907,6 +1907,10 @@ class Handler(BaseHTTPRequestHandler):
             if not access.admin(self.headers.get("X-Bay-Auth", ""), "POST", path, raw):
                 return self.json(403, {"error": "admin only: unlock with the admin key"})
             return self.json(*coproc.begin(self.client_address[0], body))
+        if path == "/api/coproc/restart":
+            if not access.admin(self.headers.get("X-Bay-Auth", ""), "POST", path, raw):
+                return self.json(403, {"error": "admin only: unlock with the admin key"})
+            return self.json(200, {"restarted": True})
         if path == "/api/update/begin":
             if not access.admin(self.headers.get("X-Bay-Auth", ""), "POST", path, raw):
                 return self.json(403, {"error": "admin only: unlock with the admin key"})

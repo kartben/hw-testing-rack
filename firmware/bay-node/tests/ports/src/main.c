@@ -414,6 +414,31 @@ ZTEST(ports, test_9_vbus)
 	zassert_true(port_on(2));
 }
 
+ZTEST(ports, test_10_coproc_restart)
+{
+	uint8_t log[8];
+	int n;
+
+	/* RUN (the matrix expander's P5): an output, low, for the pulse, then an input again */
+	(void)emul_io_cfg_log(2, log, ARRAY_SIZE(log));
+	zassert_ok(ports_coproc_restart());
+	n = emul_io_cfg_log(2, log, ARRAY_SIZE(log));
+	zassert_equal(n, 2);
+	zassert_equal(log[0] & BIT(5), 0, "RUN driven");
+	zassert_equal(log[1] & BIT(5), BIT(5), "RUN released");
+	zassert_equal(emul_io_reg(2, 1) & BIT(5), 0, "its output register bit stays 0");
+
+	/* The board off: nothing to restart */
+	ports_dut_power(false);
+	dut_on = false;
+	emul_power(false);
+	zassert_equal(ports_coproc_restart(), -ENODEV);
+	emul_power(true);
+	dut_on = true;
+	ports_dut_power(true);
+	k_sleep(K_MSEC(50));
+}
+
 ZTEST_SUITE(ports, NULL, suite_setup, before, NULL, NULL);
 
 /* --- A DATA x6 in the DATA x4's place ------------------------------------------ */

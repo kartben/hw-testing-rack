@@ -14,6 +14,7 @@ description: |
         compatible = "hwtr,coproc";
         hub-port = <5>;
         mark-gpios = <&ports_mx 7 GPIO_ACTIVE_HIGH>;
+        run-gpios = <&ports_mx 5 GPIO_ACTIVE_LOW>;
     };
 
 compatible: "hwtr,coproc"
@@ -33,3 +34,10 @@ properties:
       The node's MARK into the co-processor (DATA x4: the matrix expander's
       P7, U11's GPIO14, the analyzer's CH13): high while the node holds a
       port's RESET or has it off for a power cycle.
+
+  run-gpios:
+    type: phandle-array
+    description: |
+      The co-processor's RUN (DATA x4: the matrix expander's P5), open
+      drain emulated: driven low to restart it, an input otherwise.  It
+      comes back in its bootloader and the node loads the stored image.

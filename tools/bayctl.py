@@ -30,6 +30,7 @@
     python tools/bayctl.py update IMAGE --hub           the power hub itself (BAYCTL_HUB, lab.yaml `hub:`, or rack.local)
     python tools/bayctl.py coproc load B3 FILE.uf2 [--name NAME]   the DATA ×4 co-processor's image (a no_flash UF2)
     python tools/bayctl.py coproc status B3             the co-processor's stored image
+    python tools/bayctl.py coproc restart B3            restart it on its image (admin)
     python tools/bayctl.py wire B3 [A=2:P1,3:P2 ...] [--name A=UART] [--open-all]
                                                         the DATA ×4's pin matrix: pins on the buses A-H
     python tools/bayctl.py label B3 [2:P1=D9 2:BOOT=BOOT0 2:P2= ...]
@@ -1274,7 +1275,7 @@ def coproc_image(addr: int, body: bytes, name: str) -> bytes:
 
 
 def coproc_load(dev: Bay, image: bytes, key: bytes, say=print) -> dict:
-    """Store the image on the node (admin); it loads it at the co-processor's next BOOTSEL."""
+    """Store the image on the node (admin); the node restarts the co-processor on it."""
     t0 = time.monotonic()
     begun = api(dev, "/api/coproc/begin", {"size": len(image), "sha256": hashlib.sha256(image).hexdigest()},
                 key=key)
@@ -1291,6 +1292,10 @@ def coproc_cli(a: argparse.Namespace, bays: dict[str, Bay]) -> int:
         addr, body = uf2_ram_image(a.uf2.read_bytes())
         coproc_load(dev, coproc_image(addr, body, a.name if a.name is not None else a.uf2.stem[:12]),
                     admin_key())
+        return 0
+    if a.coproc_cmd == "restart":
+        api(dev, "/api/coproc/restart", {}, key=admin_key())
+        print(f"{dev.id}: co-processor restarted")
         return 0
     d = api(dev, "/api/coproc")
     im = d.get("image")
@@ -1953,6 +1958,7 @@ def main(argv: list[str] | None = None) -> int:
     q.add_argument("uf2", type=Path)
     q.add_argument("--name", help="what the node shows (12 characters; default: the file's name)")
     cps.add_parser("status").add_argument("bay")
+    cps.add_parser("restart", help="restart the co-processor on its stored image (admin)").add_argument("bay")
     p = sub.add_parser("capture", help="the DATA ×4's logic analyzer: one capture, saved and decoded, no browser")
     p.add_argument("bay")
     p.add_argument("--ch", help="channels: buses A-H, mark, CH1-CH24 (default A-H; what the trigger and decoders read is added)")

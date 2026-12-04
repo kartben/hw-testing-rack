@@ -152,6 +152,8 @@ int ports_power_wait(int slot);
 /* A queued request withdrawn (the port stays off); -EALREADY: none waits */
 int ports_power_cancel(int slot);
 int ports_power_cycle(int slot, k_timeout_t off_time, int32_t *others);
+/* DATA x4: the co-processor restarted by its RUN, back in its bootloader; -ENODEV without the matrix */
+int ports_coproc_restart(void);
 int ports_reset_pulse(int slot, k_timeout_t width);
 /* BOOT held across a RESET pulse, or across a power cycle of the port */
 int ports_boot(int slot, bool power_cycle, int32_t *others);

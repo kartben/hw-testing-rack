@@ -122,6 +122,16 @@ static int marks; /* actions holding MARK high (lock held) */
 #endif
 
 /*
+ * DATA x4: U11's RUN, the matrix expander's P5, open drain emulated (the
+ * output register's 0, the pin switched to an output while held)
+ */
+#define HAS_RUN DT_NODE_HAS_PROP(DT_NODELABEL(coproc), run_gpios)
+#define RUN_MS  10
+#if HAS_RUN
+static const struct gpio_dt_spec run_line = GPIO_DT_SPEC_GET(DT_NODELABEL(coproc), run_gpios);
+#endif
+
+/*
  * The node's own INA226 (dut_port's power-monitor) on DUT_5V, or DATA_VIN on
  * node v1.0: what the whole bay draws.  Its driver sets it up (dut.c reads
  * it); this file reads its shunt and bus voltage and sets its ALERT for the
@@ -1173,6 +1183,32 @@ int ports_power(int slot, bool on, int32_t *others)
 
 	LOG_INF("port %d off%s", slot, queued ? ": its queued request cancelled" : "");
 	return ret;
+}
+
+int ports_coproc_restart(void)
+{
+#if HAS_RUN
+	int ret;
+
+	k_mutex_lock(&lock, K_FOREVER);
+	ret = chips_up && brd->logic && device_is_ready(run_line.port) ? 0 : -ENODEV;
+	if (ret == 0) {
+		ret = gpio_pin_configure_dt(&run_line, GPIO_OUTPUT_ACTIVE);
+	}
+	k_mutex_unlock(&lock);
+	if (ret != 0) {
+		return ret;
+	}
+	k_msleep(RUN_MS);
+	k_mutex_lock(&lock, K_FOREVER);
+	ret = gpio_pin_configure_dt(&run_line, GPIO_INPUT);
+	k_mutex_unlock(&lock);
+	LOG_INF("co-processor restarted (RUN)");
+
+	return ret;
+#else
+	return -ENOTSUP;
+#endif
 }
 
 #if HAS_MARK

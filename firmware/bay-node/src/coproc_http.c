@@ -7,7 +7,10 @@
  *   POST /api/coproc?ticket=...  the image as bayctl coproc load makes it (a
  *                                64-byte header, then the bytes for SRAM),
  *                                written to the coproc partition as it
- *                                streams in -> {"state": "stored", ...}
+ *                                streams in -> {"state": "stored", ...};
+ *                                the co-processor restarts on it (RUN)
+ *   POST /api/coproc/restart     admin: {} restarts the co-processor (RUN):
+ *                                back in its bootloader, the image loaded
  *
  * As the firmware updates (common/web/update_http.c): the begin request
  * carries the admin signature and the hash, the upload only the ticket.
@@ -134,6 +137,50 @@ static int begin_handler(struct http_client_ctx *client, enum http_transaction_s
 	return 0;
 }
 
+/* --- POST /api/coproc/restart ----------------------------------------------- */
+
+static int restart_handler(struct http_client_ctx *client, enum http_transaction_status status,
+			   const struct http_request_ctx *req, struct http_response_ctx *rsp,
+			   void *user_data)
+{
+	static uint8_t body[32];
+	static size_t len;
+	static char auth[HWTR_WEB_AUTH_LEN + 8];
+	int ret;
+
+	ARG_UNUSED(client);
+	ARG_UNUSED(user_data);
+
+	if (status == HTTP_SERVER_TRANSACTION_ABORTED ||
+	    status == HTTP_SERVER_TRANSACTION_COMPLETE) {
+		len = 0;
+		auth[0] = '\0';
+		return 0;
+	}
+	hwtr_web_capture_auth(req, auth, sizeof(auth));
+	if (len + req->data_len <= sizeof(body)) {
+		memcpy(body + len, req->data, req->data_len);
+		len += req->data_len;
+	}
+	if (status != HTTP_SERVER_REQUEST_DATA_FINAL) {
+		return 0;
+	}
+	if (!hwtr_admin_check(auth, "POST", "/api/coproc/restart", body, len)) {
+		reply(rsp, HTTP_403_FORBIDDEN, "{\"error\":\"admin only: %s\"}",
+		      hwtr_admin_claimed() ? "unlock with the admin key" : "claim the device first");
+		return 0;
+	}
+	ret = ports_coproc_restart();
+	if (ret != 0) {
+		reply(rsp, HTTP_409_CONFLICT, "{\"error\":\"%s\"}",
+		      ret == -ENOTSUP ? "no RUN line on this board" : "the board is off or has no matrix");
+		return 0;
+	}
+	reply(rsp, HTTP_200_OK, "{\"restarted\":true}");
+
+	return 0;
+}
+
 /* --- GET /api/coproc, POST /api/coproc?ticket=... --------------------------------- */
 
 /* The ticket from the request's query string */
@@ -193,6 +240,8 @@ static int upload_handler(struct http_client_ctx *client, enum http_transaction_
 		reply(rsp, HTTP_400_BAD_REQUEST, "{\"error\":\"%s\"}", why);
 		return 0;
 	}
+	/* The new image runs now, not at the next power-up */
+	(void)ports_coproc_restart();
 	n = coproc_json(resp, sizeof(resp));
 	rsp->status = HTTP_200_OK;
 	rsp->body = resp;
@@ -233,6 +282,15 @@ static struct http_resource_detail_dynamic begin_detail = {
 	.cb = begin_handler,
 };
 
+static struct http_resource_detail_dynamic restart_detail = {
+	.common = {
+		.type = HTTP_RESOURCE_TYPE_DYNAMIC,
+		.bitmask_of_supported_http_methods = BIT(HTTP_POST),
+		.content_type = "application/json",
+	},
+	.cb = restart_handler,
+};
+
 static struct http_resource_detail_dynamic coproc_detail = {
 	.common = {
 		.type = HTTP_RESOURCE_TYPE_DYNAMIC,
@@ -244,3 +302,4 @@ static struct http_resource_detail_dynamic coproc_detail = {
 
 HWTR_HTTP_RESOURCE_DEFINE(bay_coproc_res, bay_http, "/api/coproc", &coproc_detail);
 HWTR_HTTP_RESOURCE_DEFINE(bay_coproc_begin_res, bay_http, "/api/coproc/begin", &begin_detail);
+HWTR_HTTP_RESOURCE_DEFINE(bay_coproc_restart_res, bay_http, "/api/coproc/restart", &restart_detail);
