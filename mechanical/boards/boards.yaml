@@ -219,8 +219,7 @@ boards:
                          xiao_esp32c3: { runner: esp32, usb: ["303a:1001"] },
                          xiao_esp32c6/esp32c6/hpcore: { runner: esp32, usb: ["303a:1001"] },
                          xiao_esp32s3/esp32s3/procpu: { runner: esp32, usb: ["303a:1001"] },
-                         xiao_rp2040: { runner: uf2, usb: ["2e8a:0003"] } },
-              note: "pick the runner with the platform (esp32, uf2, ...)" }
+                         xiao_rp2040: { runner: uf2, usb: ["2e8a:0003"] } } }
 
   arduino-nano-matter:
     name: Arduino Nano Matter (Silicon Labs MGM240S)
