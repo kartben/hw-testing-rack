@@ -378,7 +378,7 @@ installed Chrome or Edge) regenerates `docs/img/web-ui-*.png`.
 Each slot (the bay, or a DATA board's A1.1–A1.4 or A1.1–A1.6) keeps the Zephyr board in it,
 in NVS (`src/boards.c`): its target, west runner, probe id, the console
 twister reads, and whether it goes in the hardware map.  The USB devices
-card shows it under the device, with Edit (control right); the dialog
+card shows it in the port's row once unfolded, with Edit (control right); the dialog
 suggests the targets `mechanical/boards/boards.yaml` lists for the
 device's USB ID (`usb:`, per board and per target).
 

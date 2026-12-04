@@ -141,7 +141,7 @@ busid) and the USB/IP client attached.  `dut.c` stays the bay's DUT_5V;
 `ports.c` adds the DATA board's ports, and a one-port node answers
 `/api/ports` with its one DUT as port 1.
 
-![USB devices card on a DATA ×4 bay (B3.1–B3.4): per-port power, reset, bootloader, current, lease state and board target; B3.4 queued until the bay has room](img/web-ui-ports.png)
+![USB devices card on a DATA ×4 bay (B3.1–B3.4): a row per port with its board's name, state and current; B3.1 unfolded shows its board target, USB info and the port's power, reset and bootloader buttons](img/web-ui-ports.png)
 
 ## Power budget
 
