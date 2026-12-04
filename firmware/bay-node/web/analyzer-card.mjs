@@ -7,14 +7,15 @@
  * as /analyzer/card.mjs, beside those shared modules.
  *
  * The page holds the analyzer only while it captures: another address can
- * use it in between.  Bus names, settings and decoders stay in this browser.
+ * use it in between.  Settings and decoders stay in this browser; the buses'
+ * names are the node's (the Wires card's).
  *
  * SPDX-License-Identifier: Apache-2.0
  */
 
 import { $, api, toast } from "/rack.mjs";
 import { esc } from "./decoding.mjs";
-import { Panel, sorted } from "./panel.mjs";
+import { Panel, icon, sorted } from "./panel.mjs";
 import { Analyzer, TRIGGER } from "./protocol.mjs";
 import { openRelay } from "./relay.mjs";
 import { fmtTime } from "./viewer.mjs";
@@ -22,28 +23,40 @@ import { fmtTime } from "./viewer.mjs";
 const BUSES = [..."ABCDEFGH"]; /* CH1-8: the buses, the co-processor's GPIO2-9 */
 const MARK = 12;               /* CH13: the node's MARK, GPIO14 */
 let panel = null, settings = null, status = null, host = location.hostname;
-/* The buses' names on the node (the Wires card's, /api/wires): a bus this browser has not named takes its */
+/* The buses' names on the node (the Wires card's, /api/wires) */
 let wireNames = [];
 let capReset = null, capAt = null;
+/* The names changed during a capture: its lanes take them once it ends */
+let namesStale = false;
 /* How the last capture went, [text, colour]: the state line keeps it while the analyzer is usable */
 let outcome = null;
 
-const busName = (c) => settings.names[c] || wireNames[c] || "";
+const busName = (c) => wireNames[c] || "";
 const chName = (c) => (c === MARK ? "Mark" : busName(c) ? `${BUSES[c]} · ${busName(c)}` : BUSES[c]);
+const chTag = (c) => (c === MARK ? "M" : BUSES[c]);
 const laneColor = (c) => (c === MARK ? "--mark" : `--lane-${c % 8}`);
 
 /* --- Settings ------------------------------------------------------------------ */
 
+/* A chip per channel: its bus's letter and name; a tap takes it in or out of the capture */
 function renderChannels() {
-  const chip = (c, label, extra) => `
-    <label style="--c: var(${laneColor(c)})"${c === MARK
-      ? ' title="CH13: high while the node holds a board\'s RESET or has it off for a power cycle"' : ""}>
-      <input type="checkbox" data-ch="${c}" ${settings.on.includes(c) ? "checked" : ""} aria-label="${label}">
-      <b>${label}</b>${extra}</label>`;
-  $("la-chans").innerHTML = BUSES.map((b, c) => chip(c, b,
-    `<input type="text" data-name="${c}" value="${esc(settings.names[c] ?? "")}" placeholder="${esc(wireNames[c] || "name")}"
-            aria-label="Bus ${b}: what it carries" maxlength="24">`)).join("") +
-    chip(MARK, "Mark", "<small>node events</small>");
+  $("la-chans").innerHTML = [...BUSES.keys(), MARK].map((c) => `
+    <label${c === MARK ? ' title="CH13: high while the node holds a board\'s RESET or has it off for a power cycle"' : ""}>
+      <input type="checkbox" data-ch="${c}" ${settings.on.includes(c) ? "checked" : ""} aria-label="${esc(chName(c))}">
+      <span class="la-tag" style="--c: var(${laneColor(c)})">${chTag(c)}</span>
+      <span class="nm">${esc(c === MARK ? "Mark" : busName(c) || "–")}</span></label>`).join("");
+}
+
+/* The settings as chips on the capture bar: each opens them all */
+function renderSummary(t, on) {
+  const [tc, te] = settings.trig.split(":");
+  const chip = (html, title) => `<button popovertarget="la-settings" title="${esc(title)}">${html}</button>`;
+  $("la-sum").innerHTML = on.length ? [
+    chip(`<b>${settings.rate / 1e6} MS/s</b>`, "Sample rate"),
+    chip(`<b>${fmtTime(t.seconds).replace(/\.0+ /, " ")}</b>`, "Duration"),
+    chip(`Trigger <b>${chTag(Number(tc))} ${te === "fall" ? "↓" : "↑"}</b>`, `Trigger: ${chName(Number(tc))}`),
+    chip(`<b>${on.length}</b> channel${on.length === 1 ? "" : "s"}`, "Channels"),
+  ].join("") : chip("Pick the channels", "Channels");
 }
 
 function renderSettings() {
@@ -55,9 +68,7 @@ function renderSettings() {
   $("la-trig").innerHTML = on.flatMap((c) => ["fall", "rise"].map((e) =>
     `<option value="${c}:${e}" ${`${c}:${e}` === settings.trig ? "selected" : ""}>${esc(chName(c))} ${e === "fall" ? "↓" : "↑"}${
       c === MARK ? (e === "fall" ? " (a board starts)" : " (the node acts)") : ""}</option>`)).join("");
-  const [tc, te] = settings.trig.split(":");
-  panel.summary([`${settings.rate / 1e6} MS/s`, fmtTime(t.seconds), `trigger ${chName(Number(tc))} ${te === "fall" ? "↓" : "↑"}`,
-                 `${on.length} channel${on.length === 1 ? "" : "s"}`]);
+  renderSummary(t, on);
   panel.save();
   renderAvailability();
 }
@@ -68,8 +79,10 @@ function renderAvailability() {
   const usable = a?.owner === "page" && a.present && !panel.busy;
   $("la-cap").disabled = !usable || !settings.on.length;
   /* MARK is the DATA x4's: a one-board node (a stand-in) has nothing to trigger on */
-  $("la-cap-reset").hidden = !(status?.ports?.length > 1);
-  $("la-cap-reset").disabled = !usable || !status.ports?.some((p) => p.power.on);
+  $("la-reset-sec").hidden = !(status?.ports?.length > 1);
+  for (const b of $("la-reset-ports").querySelectorAll("button[data-port]")) {
+    b.disabled = !usable || b.dataset.on !== "true";
+  }
   $("la-cancel").hidden = !panel.busy;
   for (const r of document.querySelectorAll("input[name=la-owner]")) {
     r.disabled = !!panel.busy;
@@ -99,7 +112,10 @@ function update(s, pageHost) {
       r.checked = r.value === a.owner;
     }
   }
+  /* The analyzer's image: on the owner switch's hover once loaded, in sight while it is not */
   $("la-coproc").innerHTML = coprocLine(s.coproc);
+  $("la-coproc").hidden = s.coproc?.load?.state === "loaded";
+  $("la-owner").title = `Who uses the analyzer · ${$("la-coproc").textContent}`;
 
   const other = a.page && a.page.ip !== s.access?.you;
   const note = !a.present
@@ -117,8 +133,7 @@ function update(s, pageHost) {
   }
   $("la-usbip").hidden = a.owner !== "usbip" || !a.present;
   $("la-usbip-cmd").textContent = `sudo usbip attach -r ${host} -b ${a.busid}`;
-  $("la-meta").textContent = panel.busy ? "capturing" : !a.present ? "not there" : a.owner === "usbip" ? "USB/IP"
-                           : capAt ? `last capture ${capAt}` : "ready";
+  $("la-meta").textContent = panel.busy ? "capturing" : !a.present ? "not there" : "";
   if (!panel.busy) {
     panel.setState(...(a.owner === "page" && a.present ? outcome ?? ["Ready", "var(--ok)"] : ["–"]));
   }
@@ -173,7 +188,7 @@ async function capture(reset) {
       settings.on = [...settings.on, MARK];
       renderChannels();
     }
-    outcome = [`Captured at ${capAt}`, "var(--ok)"];
+    outcome = [`Captured ${capAt}`, "var(--ok)"];
     panel.captured(cap);
   } catch (e) {
     const cancelled = e.name === "AbortError";
@@ -181,6 +196,10 @@ async function capture(reset) {
   } finally {
     await t?.close();
     panel.end();
+    if (namesStale && panel.cap) {
+      namesStale = false;
+      panel.show();
+    }
     panel.setState(...outcome);
     renderSettings();
     if (status) {
@@ -215,8 +234,9 @@ function markRow(cap) {
 export function mount() {
   panel = new Panel({
     store: "hwtr-bay-analyzer",
-    defaults: { on: [0, 1, 2, 3, 4, 5, 6, 7], names: {}, rate: 10e6, pre: 0.2, trig: "0:fall", decoders: [] },
+    defaults: { on: [0, 1, 2, 3, 4, 5, 6, 7], rate: 10e6, pre: 0.2, trig: "0:fall", decoders: [] },
     chName,
+    chTag,
     laneName: (k) => chName(panel.cap.channels[k]),
     laneColor,
     moreRows: (cap, rows) => {
@@ -240,12 +260,12 @@ export function mount() {
     },
   });
   settings = panel.settings;
-  /* The Wires card read the node's names: placeholders here, nothing re-drawn under the typing */
+  /* The Wires card read the node's names, maybe before this card loaded */
+  wireNames = window.hwtrWires?.wires ?? [];
   document.addEventListener("hwtr-wires", (e) => {
     wireNames = e.detail.wires ?? e.detail.names ?? [];
-    for (const input of $("la-chans").querySelectorAll("input[data-name]")) {
-      input.placeholder = wireNames[Number(input.dataset.name)] || "name";
-    }
+    renderChannels();
+    namesStale = !!panel.busy;
     if (!panel.busy) {
       renderSettings();
       if (panel.cap) {
@@ -274,14 +294,18 @@ export function mount() {
     });
   }
 
+  $("la-more").innerHTML = icon("expand_more");
   $("la-cap").addEventListener("click", () => capture());
+  /* A file picked from the capture menu: the menu goes */
+  $("la-open-at").addEventListener("change", () => $("la-reset").hidePopover());
   $("la-reset").addEventListener("beforetoggle", (e) => {
     if (e.newState !== "open") {
       return;
     }
     $("la-reset-ports").innerHTML = (status?.ports ?? []).map((p) =>
-      `<button class="small" data-port="${p.port}" data-slot="${esc(p.slot)}" ${p.power.on ? "" : "disabled"}
+      `<button class="small" data-port="${p.port}" data-slot="${esc(p.slot)}" data-on="${p.power.on}"
                title="${p.power.on ? `Reset ${esc(p.slot)} and capture its start` : `${esc(p.slot)} is off`}">${esc(p.slot)}</button>`).join("");
+    renderAvailability();
   });
   $("la-reset-ports").addEventListener("click", (e) => {
     const b = e.target.closest("button[data-port]");

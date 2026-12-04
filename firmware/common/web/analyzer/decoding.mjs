@@ -126,6 +126,13 @@ export function decoderLabel(d, chName) {
     (d.type === "spi" ? ` · mode ${d.mode ?? 0}` : "");
 }
 
+/* A decoder in a word or two, as HTML, for its chip: "<b>UART</b> 115200", "<b>SPI</b> mode 1" */
+export function decoderShort(d) {
+  const speed = d.type === "can" ? `${(d.baud ?? 500000) / 1e3}k`
+    : d.baud ? (d.baud >= 1e6 ? `${d.baud / 1e6}M` : String(d.baud)) : "";
+  return `<b>${DECODERS[d.type].name}</b>${speed ? ` ${speed}` : ""}${d.type === "spi" && d.mode ? ` mode ${d.mode}` : ""}`;
+}
+
 export const decoderTypes = () =>
   Object.entries(DECODERS).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join("");
 

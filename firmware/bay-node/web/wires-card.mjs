@@ -75,7 +75,9 @@ function tell() {
   const now = JSON.stringify(wires);
   if (now !== sent) {
     sent = now;
-    document.dispatchEvent(new CustomEvent("hwtr-wires", { detail: { ...doc, wires } }));
+    /* Kept for a card that loads later (the analyzer's) */
+    window.hwtrWires = { ...doc, wires };
+    document.dispatchEvent(new CustomEvent("hwtr-wires", { detail: window.hwtrWires }));
   }
 }
 

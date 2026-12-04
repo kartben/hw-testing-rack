@@ -365,41 +365,54 @@ button.bnick { border: 0; background: none; padding: 0; font: inherit; font-weig
   --dec-text: light-dark(#1f2937, #e5e7eb);
   --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   & [hidden] { display: none !important; }
-  & .la-top { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
-  & .la-coproc { font-size: 0.84rem; color: var(--muted); }
-  & .la-set { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: end;
-    & label { display: grid; gap: 4px; font-size: 0.78rem; color: var(--muted); font-weight: 550; }
-    & .la-depth { margin-left: auto; align-self: center; font-size: 0.82rem; color: var(--muted);
-                  font-variant-numeric: tabular-nums; } }
-  & select { font: inherit; font-size: 0.88rem; padding: 6px 8px; border-radius: 8px;
-             border: 1px solid var(--line); background: var(--soft); color: var(--text); }
-  & .la-chans { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 6px;
-    & label { display: flex; align-items: center; gap: 6px; padding: 4px 6px 4px 8px; border-radius: 9px;
-              min-width: 0; border: 1px solid var(--line); background: var(--soft); }
-    & label:has(:checked) { border-color: color-mix(in srgb, var(--c) 55%, transparent);
-                            background: color-mix(in srgb, var(--c) 10%, var(--soft)); }
-    & input[type=checkbox] { margin: 0; accent-color: var(--c); }
-    & b { font: 600 0.8rem var(--mono); }
-    & small { font-size: 0.75rem; color: var(--muted); }
-    & input[type=text] { font: inherit; font-size: 0.82rem; border: 0; background: transparent; color: var(--text);
-                         padding: 2px 4px; width: 100%; min-width: 0; border-radius: 6px; }
-    & input[type=text]:focus { background: var(--card); outline: 1px solid var(--line); } }
-  & .la-actions { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
-  & .la-state { font-size: 0.88rem; display: inline-flex; align-items: center; gap: 8px; min-width: 0;
+  & h2 .la-head { display: inline-flex; align-items: center; gap: 10px; }
+  & .seg.mini { padding: 2px; border-radius: 9px; & label { padding: 3px 10px; font-size: 0.8rem; border-radius: 7px; } }
+  & .la-coproc { margin: 0; font-size: 0.84rem; color: var(--muted); }
+  & .la-bar { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; }
+  & .la-split { display: inline-flex; flex: none;
+    & button:first-child { border-radius: 10px 0 0 10px; }
+    & button:last-child { border-radius: 0 10px 10px 0; padding: 8px 8px;
+                          border-left: 1px solid color-mix(in srgb, var(--card) 35%, transparent); } }
+  & .la-sum { display: inline-flex; flex-wrap: wrap; gap: 6px;
+    & button { font-size: 0.82rem; font-weight: 500; padding: 4px 11px; border-radius: 999px; }
+    & b { font-weight: 650; } }
+  & .la-state { margin-left: auto; font-size: 0.85rem; color: var(--muted); display: inline-flex; align-items: center;
+                gap: 7px; min-width: 0;
     & i { width: 8px; height: 8px; border-radius: 50%; background: var(--c, var(--muted)); flex: none; } }
-  & progress { width: 140px; height: 6px; accent-color: var(--accent); }
-  & .la-decs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-  & .dec-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 4px 3px 10px; border-radius: 9px;
-    font-size: 0.82rem; border: 1px solid var(--line); background: var(--soft);
-    & b { font-weight: 600; } & button { padding: 1px 7px; } }
+  & progress { width: 120px; height: 6px; accent-color: var(--accent); }
 }
-@media (max-width: 560px) { #la-card .la-set .la-depth { margin-left: 0; flex-basis: 100%; } }
+/* The analyzer's settings and its capture menu, under the chips and the split button */
+.la-pop {
+  --accent: #3b82f6; --mark: light-dark(#d97706, #fbbf24);
+  border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--text);
+  padding: 14px; width: min(460px, calc(100vw - 24px)); box-shadow: 0 12px 32px #0006; font-size: 0.85rem;
+  & h3 { margin: 0 0 6px; font-size: 0.95rem; }
+  & p { margin: 0 0 10px; color: var(--muted); font-size: 0.84rem; }
+  & select { font: inherit; font-size: 0.86rem; padding: 5px 8px; border-radius: 8px;
+             border: 1px solid var(--line); background: var(--soft); color: var(--text); }
+}
+@supports (position-area: bottom) {
+  .la-pop { inset: auto; margin: 6px 0; position-area: bottom span-right; position-try-fallbacks: flip-block, flip-inline; }
+}
+#la-settings {
+  display: none; gap: 12px;
+  &:popover-open { display: grid; }
+  & .la-set { display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+    & label { display: grid; gap: 4px; font-size: 0.78rem; color: var(--muted); font-weight: 550; } }
+  & .la-chans { display: flex; flex-wrap: wrap; gap: 6px;
+    & label { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 4px; border-radius: 999px;
+              border: 1px solid var(--line); cursor: pointer; font-size: 0.8rem; min-width: 0; }
+    & label:not(:has(:checked)) { opacity: 0.45; }
+    & label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
+    & input { position: absolute; opacity: 0; pointer-events: none; }
+    & .nm { color: var(--muted); max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
+  & .la-depth { color: var(--muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+}
 #la-reset {
-  border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); color: var(--text);
-  padding: 20px; width: min(380px, calc(100vw - 32px)); box-shadow: 0 16px 48px #0004;
-  &::backdrop { background: #0003; }
-  & h3 { margin: 0 0 8px; font-size: 1rem; }
-  & p { margin: 0 0 14px; color: var(--muted); font-size: 0.88rem; }
+  width: min(380px, calc(100vw - 24px));
+  & #la-reset-sec { padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid var(--line); }
+  & #la-reset-sec[hidden] { display: none; }
+  & #la-reset-sec[hidden] + #la-open-at { margin: 0; }
 }
 #la-dec-dlg .la-dec-lines { display: grid; gap: 10px; margin-top: 10px;
   & label { display: grid; gap: 4px; font-size: 0.82rem; color: var(--muted); font-weight: 550; } }
@@ -598,41 +611,28 @@ button.bnick { border: 0; background: none; padding: 0; font: inherit; font-weig
     </section>
 
     <section class="card" id="la-card" hidden>
-      <h2>Logic analyzer <span id="la-meta">–</span></h2>
-      <div class="la-top">
-        <div class="seg" role="radiogroup" aria-label="Who uses the analyzer">
+      <h2>Logic analyzer <span class="la-head"><span id="la-meta"></span>
+        <span class="seg mini" id="la-owner" role="radiogroup" aria-label="Who uses the analyzer">
           <label><input type="radio" name="la-owner" value="page">This page</label>
           <label><input type="radio" name="la-owner" value="usbip">USB/IP</label>
-        </div>
-        <span class="la-coproc" id="la-coproc"></span>
-      </div>
+        </span></span></h2>
+      <p class="la-coproc" id="la-coproc" hidden></p>
       <div class="notice" id="la-note" hidden><span id="la-note-text"></span></div>
       <div class="cmd" id="la-usbip" hidden><code id="la-usbip-cmd">sudo usbip attach -r … -b 1-1.5</code><button data-copy="la-usbip-cmd">Copy</button></div>
-      <details id="la-fold" open>
-      <summary id="la-sum">–</summary>
-      <div>
-      <div class="la-set">
-        <label>Sample rate <select id="la-rate"></select></label>
-        <label>Duration <select id="la-dur"></select></label>
-        <label>Trigger <select id="la-trig"></select></label>
-        <label>Before trigger <select id="la-pre">
-          <option value="0.1">10 %</option><option value="0.2">20 %</option><option value="0.5">50 %</option>
-        </select></label>
-        <span class="la-depth" id="la-depth">–</span>
-      </div>
-      <div class="la-chans" id="la-chans" aria-label="Channels: the buses, and the node's mark"></div>
-      </div>
-      </details>
-      <div class="la-actions">
-        <button class="primary" id="la-cap" disabled>Capture</button>
-        <button popovertarget="la-reset" id="la-cap-reset" disabled>Capture and reset…</button>
+      <div class="la-bar">
+        <span class="la-split">
+          <button class="primary" id="la-cap" disabled>Capture</button>
+          <button class="primary" id="la-more" popovertarget="la-reset" aria-label="Capture and reset, open a capture"
+                  title="Capture and reset, open a capture"></button>
+        </span>
         <button id="la-cancel" hidden>Cancel</button>
+        <span class="la-sum" id="la-sum" aria-label="Capture settings"></span>
         <span class="la-state" id="la-state"><i></i><span>–</span></span>
         <progress id="la-prog" max="1" value="0" hidden></progress>
       </div>
+      <div id="la-warn" hidden></div>
       <div class="la-decs" id="la-decs" aria-label="Decoders"></div>
-      <p class="hint" id="la-empty">No capture yet.  The buses are what the Wires card joins to the boards'
-        pins; this page holds the analyzer only while it captures.</p>
+      <p class="hint" id="la-empty">No capture yet. The buses and their names come from the Wires card.</p>
       <div id="la-view" hidden></div>
     </section>
   </main>
@@ -886,11 +886,27 @@ button.bnick { border: 0; background: none; padding: 0; font: inherit; font-weig
     translate, up to about 1–2 MHz.</p>
 </div>
 
-<div id="la-reset" popover>
-  <h3>Capture and reset</h3>
-  <p>Arms the analyzer, then pulses a board's RESET.  The capture starts as the board leaves reset; the
-    Mark lane shows the pulse.</p>
-  <div class="row" id="la-reset-ports"></div>
+<div id="la-settings" class="la-pop" popover>
+  <div class="la-set">
+    <label>Sample rate <select id="la-rate"></select></label>
+    <label>Duration <select id="la-dur"></select></label>
+    <label>Trigger <select id="la-trig"></select></label>
+    <label>Before trigger <select id="la-pre">
+      <option value="0.1">10 %</option><option value="0.2">20 %</option><option value="0.5">50 %</option>
+    </select></label>
+  </div>
+  <div class="la-chans" id="la-chans" aria-label="Channels: the buses, and the node's mark"></div>
+  <small class="la-depth" id="la-depth">–</small>
+</div>
+
+<div id="la-reset" class="la-pop" popover>
+  <div id="la-reset-sec">
+    <h3>Capture and reset</h3>
+    <p>Pulses a board's RESET once the analyzer is armed: the capture starts as the board leaves reset.</p>
+    <div class="row" id="la-reset-ports"></div>
+  </div>
+  <div id="la-open-at"></div>
+</div>
 </div>
 
 <dialog id="la-dec-dlg" class="small-dlg">

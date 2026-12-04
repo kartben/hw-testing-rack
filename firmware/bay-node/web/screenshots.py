@@ -190,8 +190,6 @@ def shoot_wires(page, shoot) -> None:
 # What the buses carry in the simulated bay, and the decoders on them (the card keeps both in the browser)
 ANALYZER_SETTINGS = {
     "on": [0, 1, 2, 3, 4, 5, 6, 7], "rate": 10e6, "pre": 0.2, "trig": "0:fall",
-    "names": {"0": "B3.2 TX", "1": "B3.3 TX", "2": "SDA", "3": "SCL", "4": "CS", "5": "SCK", "6": "MOSI",
-              "7": "MISO"},
     "decoders": [{"type": "uart", "lines": {"rx": 0}, "baud": 115200},
                  {"type": "i2c", "lines": {"sda": 2, "scl": 3}},
                  {"type": "spi", "lines": {"cs": 4, "sck": 5, "mosi": 6, "miso": 7}, "mode": 0}],
@@ -207,7 +205,7 @@ def shoot_analyzer(page, shoot) -> None:
     page.evaluate(f"localStorage.setItem('hwtr-bay-analyzer', '{json.dumps(ANALYZER_SETTINGS)}')")
     page.reload()
     time.sleep(2 * POLL_S)
-    page.click("#la-cap-reset")
+    page.click("#la-more")
     page.click("#la-reset-ports button[data-port='2']")
     page.wait_for_function("document.getElementById('la-state').textContent.includes('Captured')",
                            timeout=30000)

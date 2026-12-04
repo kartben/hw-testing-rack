@@ -493,7 +493,7 @@ hardware yet.
 
 ### Logic analyzer
 
-![Logic analyzer card of a DATA ×4 bay (simulated) after Capture and reset on B3.2: the settings folded to one line, the buses A–H named with the Mark lane, the decoded rows under them, and the decoded table with its search](../docs/img/web-ui-analyzer.png)
+![Logic analyzer card of a DATA ×4 bay (simulated) after Capture and reset on B3.2: the settings as chips beside Capture, the decoders as chips, the buses A–H named with the Mark lane, the decoded rows under them, and the decoded table with its search](../docs/img/web-ui-analyzer.png)
 
 On a DATA ×4 bay the co-processor runs gusmanb's LogicAnalyzer, and the
 bay page has a card for it (`web/analyzer-card.mjs`, served as
@@ -502,15 +502,18 @@ Its channels are the buses A–H, which the Wires card joins to the boards'
 pins, and the node's MARK on CH13.  The card captures through the node's
 relay (`src/analyzer.c`, `/analyzer/ws`) with the analyzer page's own
 modules (the protocol, the viewer, the decoders), and holds the analyzer
-only while it captures.  **Capture and reset** turns the Mark lane on, arms
+only while it captures.  **Capture and reset**, under the arrow beside
+Capture, turns the Mark lane on, arms
 the analyzer on MARK's fall and pulses a board's RESET: the capture starts
 as the board leaves reset.  **USB/IP** hands the analyzer to gusmanb's
 desktop app or PulseView (`usbip attach` on the busid it shows) until it is
-switched back.  Bus names, settings and decoders stay in the browser.
+switched back.  The channels take the buses' names from the Wires card;
+settings and decoders stay in the browser.
 
-The card and the standalone analyzer page are one UI (`panel.mjs`).  After a
-capture the settings fold to one line and the viewer takes the room; **Full
-screen** gives it the window.  The decoded data is also a table: search it,
+The card and the standalone analyzer page are one UI (`panel.mjs`).  On the
+card the settings are chips beside Capture, each opening them all; the viewer's
+toolbar zooms, fits, saves, goes full screen, and its **?** lists the mouse and
+keys.  The decoded data is also a table: search it,
 click a row or walk it with the arrows, and the viewer jumps there.  A UART's
 bytes make one row per line of text, or per burst of a binary protocol, so a
 search finds a whole word.  **PWM / clock** gives a signal's frequency and duty
@@ -532,9 +535,9 @@ decoder (under ten samples a bit for a UART, 10 MS/s for WS2812B; for I²C and
 SPI, once a capture shows clock pulses 1 or 2 samples wide), with a button for
 a rate that does.
 
-**Save capture** writes a JSON file with the samples, the names and the
-decoders; **Open a capture…** reads it back on either page, with no analyzer
-there.  `format`, `version`, `channels`, `names`, `rate`, `pre`, `post`,
+**Save capture** (the viewer's download button) writes a JSON file with the
+samples, the names and the decoders; **Open a capture…** (on the card, under the
+arrow beside Capture) reads it back on either page, with no analyzer there.  `format`, `version`, `channels`, `names`, `rate`, `pre`, `post`,
 `decoders`, `bytesPerSample` and `samples` (base64 of little-endian words, bit
 *i* = `channels[i]`, sample `pre` the trigger) are all a script needs to read it.
 **Download .vcd** stays for PulseView and GTKWave.
