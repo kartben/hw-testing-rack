@@ -1742,18 +1742,22 @@ def export_lab(bays: dict[str, Bay]) -> dict:
 
 def board_body(entry: dict, where: str) -> dict:
     """PUT /api/ports/<n>/board's body from a lab entry (export lab's form).  Without a `pin` the node pins the
-    target to the device in the slot now."""
+    target to the device in the slot now.  Unset fields are left out: the node's JSON parser refuses null."""
     if not entry.get("platform"):
         raise BayError(f"{where}: no platform: nothing to put on the node")
-    body = {"board": str(entry["platform"]), "runner": entry.get("runner") or None,
-            "probe_id": str(entry["id"]) if entry.get("id") is not None else None,
-            "console": str(entry.get("console") or "usb"), "map": bool(entry.get("ci", True))}
+    body = {"board": str(entry["platform"]), "console": str(entry.get("console") or "usb"),
+            "map": bool(entry.get("ci", True))}
+    if entry.get("runner"):
+        body["runner"] = str(entry["runner"])
+    if entry.get("id") is not None:
+        body["probe_id"] = str(entry["id"])
     pin = entry.get("pin")
     if pin:
         if not isinstance(pin, dict) or not pin.get("vid") or not pin.get("pid"):
             raise BayError(f"{where}.pin: {{vid: \"0483\", pid: \"374b\", serial: ...}} (quote the ids)")
-        body["pin"] = {"vid": _hex4(pin["vid"]), "pid": _hex4(pin["pid"]),
-                       "serial": str(pin["serial"]) if pin.get("serial") is not None else None}
+        body["pin"] = {"vid": _hex4(pin["vid"]), "pid": _hex4(pin["pid"])}
+        if pin.get("serial") is not None:
+            body["pin"]["serial"] = str(pin["serial"])
     return body
 
 

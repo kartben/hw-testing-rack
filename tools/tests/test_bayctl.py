@@ -1002,7 +1002,7 @@ class LiveRack(unittest.TestCase):
         self.assertEqual(yaml.safe_load(backup.read_text(encoding="utf-8")), doc)
         try:
             for n in (1, 2, 3):
-                self.put(n, {"board": None})                           # wiped (a node replaced, NVS erased)
+                self.put(n, {})                                        # wiped (a node replaced, NVS erased)
             self.dev("/dev/usb?preset=xiao&port=1")                    # and another board in port 1 meanwhile
             r = self.cli(lab, "import", "lab", str(backup), "B3.2")    # one slot
             self.assertEqual(r.returncode, 0, r.stderr)

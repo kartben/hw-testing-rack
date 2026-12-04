@@ -387,7 +387,10 @@ def boards_doc() -> dict:
 def set_board(n: int, body: dict) -> str | None:
     """PUT /api/ports/<n>/board: an error, or None once saved.  The record is pinned to the device in the
     slot now (or to the body's `pin`, for a restore); no board clears the target.  `nick` and `icon`: absent
-    kept, "" none; with neither `board` nor `pin` in the body, only they change."""
+    kept, "" none; with neither `board` nor `pin` in the body, only they change.  A null anywhere is refused,
+    as the node's JSON parser does."""
+    if None in body.values() or (isinstance(body.get("pin"), dict) and None in body["pin"].values()):
+        return "bad JSON"
     old = boards.get(n) or {}
     name = {k: old.get(k) for k in ("nick", "icon")}
     for k in ("nick", "icon"):
@@ -431,7 +434,7 @@ def set_board(n: int, body: dict) -> str | None:
         return "console: a DATA x4 port has no AUX UART: its board's USB, or none"
     if not isinstance(in_map, bool):
         return "map: true or false"
-    if body.get("pin") is not None:            # null, as absent (the node's JSON parser skips nulls)
+    if "pin" in body:
         pin = body["pin"]
         if not (isinstance(pin, dict) and all(
                 isinstance(pin.get(k), str) and re.fullmatch(r"[0-9a-f]{4}", pin[k]) for k in ("vid", "pid"))
