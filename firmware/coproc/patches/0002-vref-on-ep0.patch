@@ -12,11 +12,14 @@ uint16, the VREFs in mV.  EP0 leaves the CDC port and its protocol alone.
 The SDK's MS OS 2.0 descriptor, the other vendor request, is turned off:
 it only serves Windows.
 
+clk_adc runs at 1 MHz (XOSC / 12): each VREF / 2 reaches its pin through
+105k, and the sample window of a 48 MHz conversion read 3.29 V as 3.11 V.
+
 Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
 ---
  Firmware/LogicAnalyzer_V2/CMakeLists.txt  |  4 ++
- Firmware/LogicAnalyzer_V2/LogicAnalyzer.c | 48 +++++++++++++++++++++++
- 2 files changed, 52 insertions(+)
+ Firmware/LogicAnalyzer_V2/LogicAnalyzer.c | 53 +++++++++++++++++++++++
+ 2 files changed, 57 insertions(+)
 
 diff --git a/Firmware/LogicAnalyzer_V2/CMakeLists.txt b/Firmware/LogicAnalyzer_V2/CMakeLists.txt
 index 655778a..901240a 100644
@@ -34,10 +37,10 @@ index 655778a..901240a 100644
  pico_generate_pio_header(${PROJECT_NAME}  
          ${CMAKE_CURRENT_LIST_DIR}/LogicAnalyzer.pio
 diff --git a/Firmware/LogicAnalyzer_V2/LogicAnalyzer.c b/Firmware/LogicAnalyzer_V2/LogicAnalyzer.c
-index 5c24c8c..14b6c68 100644
+index 5c24c8c..c91dd4e 100644
 --- a/Firmware/LogicAnalyzer_V2/LogicAnalyzer.c
 +++ b/Firmware/LogicAnalyzer_V2/LogicAnalyzer.c
-@@ -17,6 +17,51 @@
+@@ -17,6 +17,56 @@
  #include "tusb.h"
  #include "pico/unique_id.h"
  #include "pico/bootrom.h"
@@ -52,10 +55,15 @@ index 5c24c8c..14b6c68 100644
 + * little-endian uint16, the ports' VREF in mV.  EP0 leaves the CDC port and
 + * its protocol alone.  The board is an RP2350B; the build is for the Pico 2's
 + * RP2350A, so the pads are set up here rather than with adc_gpio_init().
++ * Each VREF / 2 reaches its pin through 105k (10k / 10k, then 100k): at 48 MHz
++ * the ADC's sample window is too short for that and reads 4-6 % low.  clk_adc
++ * runs from the XOSC / 12, 1 MHz (96 us a conversion), where it settles; the
++ * ADC serves nothing else.
 + */
 +#define BITBUNK_VREF
 +static void vref_init(void)
 +{
++    clock_configure_int_divider(clk_adc, 0, CLOCKS_CLK_ADC_CTRL_AUXSRC_VALUE_XOSC_CLKSRC, XOSC_HZ, 12);
 +    adc_init();
 +    for (int g = 40; g < 44; g++)
 +    {
@@ -89,7 +97,7 @@ index 5c24c8c..14b6c68 100644
  
  #ifdef WS2812_LED
      #include "LogicAnalyzer_W2812.h"
-@@ -581,6 +626,9 @@ int main()
+@@ -581,6 +631,9 @@ int main()
  
      //Initialize USB stdio
      stdio_init_all();
