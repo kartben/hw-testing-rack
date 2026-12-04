@@ -93,11 +93,14 @@ examples:
             #mux-state-cells = <2>;
     };
 
-    consumer {
-            /* X4, its mask set at run time */
-            mux-controls = <&crosspoint 4>;
-            /* X4 connected to Y0 and Y2 (mask 0x05), as drawn in the binding description */
+    /* X4 connected to Y0 and Y2 (mask 0x05), as drawn in the binding description */
+    consumer-0 {
             mux-states = <&crosspoint 4 0x05>;
+    };
+
+    /* X15, its mask set at run time */
+    consumer-1 {
+            mux-controls = <&crosspoint 15>;
     };
 
   - |
