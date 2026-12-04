@@ -3,7 +3,7 @@
 # below, with patches/*.patch applied in order, built as a no_flash UF2 for
 # bayctl coproc load.  Needs git, cmake, ninja, arm-none-eabi-gcc.
 #
-#   firmware/coproc/build.sh [out-dir]   (default: build/coproc)
+#   firmware/coproc/build.sh [out-dir]   (default: a temporary directory)
 #
 # The patches are GPL-3.0, like the code they change.
 #
@@ -16,7 +16,7 @@ SDK_URL=https://github.com/raspberrypi/pico-sdk.git
 SDK_TAG=2.2.0   # 2.0.0's images do not start on the RP2350 A4
 
 here=$(cd "$(dirname "$0")" && pwd)
-out=$(mkdir -p "${1:-build/coproc}" && cd "${1:-build/coproc}" && pwd)
+out=${1:-$(mktemp -d)}; mkdir -p "$out"; out=$(cd "$out" && pwd)
 src=$out/logicanalyzer
 sdk=${PICO_SDK_PATH:-$out/pico-sdk}
 
