@@ -2436,12 +2436,12 @@ HTTP_RESOURCE_DEFINE(camera_res, bay_http, "/api/camera", &camera_detail);
 
 LISTIFY(CONFIG_BAY_CONSOLE_WEB_CLIENTS, CONSOLE_WS_RESOURCE, (;));
 
-/* /api/ports/<n>/power, /reset, /boot: n = 1..4, a DATA x4's ports */
+/* /api/ports/<n>/power, /reset, /boot: n = 1..6, a DATA board's ports */
 #define PORT_RESOURCES(_i, _)                                                                      	static struct http_resource_detail_dynamic port_power_detail_##_i =                        		ACTION_RESOURCE(PORT_ACTION(API_POWER, _i + 1));                                   	static struct http_resource_detail_dynamic port_reset_detail_##_i =                        		ACTION_RESOURCE(PORT_ACTION(API_RESET, _i + 1));                                   	static struct http_resource_detail_dynamic port_boot_detail_##_i =                         		ACTION_RESOURCE(PORT_ACTION(API_BOOT, _i + 1));                                    	HTTP_RESOURCE_DEFINE(port_power_res_##_i, bay_http,                                        			     "/api/ports/" STRINGIFY(UTIL_INC(_i)) "/power",                       			     &port_power_detail_##_i);                                             	HTTP_RESOURCE_DEFINE(port_reset_res_##_i, bay_http,                                        			     "/api/ports/" STRINGIFY(UTIL_INC(_i)) "/reset",                       			     &port_reset_detail_##_i);                                             	HTTP_RESOURCE_DEFINE(port_boot_res_##_i, bay_http,                                         			     "/api/ports/" STRINGIFY(UTIL_INC(_i)) "/boot", &port_boot_detail_##_i)
 
-LISTIFY(4, PORT_RESOURCES, (;));
+LISTIFY(BOARDS_MAX, PORT_RESOURCES, (;));
 
-/* /api/ports/<n>/board: n = 1..4 (1: a one-board node's DUT) */
+/* /api/ports/<n>/board: n = 1..6 (1: a one-board node's DUT) */
 #define BOARD_RESOURCE_DEFINE(_i, _)                                                               \
 	HTTP_RESOURCE_DEFINE(board_res_##_i, bay_http,                                             \
 			     "/api/ports/" STRINGIFY(UTIL_INC(_i)) "/board", &board_detail_##_i)

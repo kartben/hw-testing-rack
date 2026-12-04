@@ -1,5 +1,5 @@
 /*
- * The Zephyr board target of each slot (the bay's one DUT, or a DATA x4's
+ * The Zephyr board target of each slot (the bay's one DUT, or a DATA board's
  * ports), for the CI host's hardware map: board, west runner, probe id,
  * console, and whether twister uses it; and the board's nickname and icon, for
  * the page.  Set from the page, saved in settings ("brd/<port>") with the USB identity of the device it was set for: another
@@ -62,7 +62,7 @@ static BAY_EXT_RAM struct board_rec recs[BOARDS_MAX];
 static BAY_EXT_RAM struct usb_dev_info devs[USB_INFO_MAX];
 static K_MUTEX_DEFINE(lock);
 
-/* --- Settings: "brd/1" .. "brd/4" ------------------------------------------- */
+/* --- Settings: "brd/1" .. "brd/6" ------------------------------------------- */
 
 static int boards_settings_set(const char *name, size_t len, settings_read_cb read_cb,
 			       void *cb_arg)

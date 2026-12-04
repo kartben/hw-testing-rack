@@ -55,7 +55,7 @@ the meter first: pin n goes to pin 9 − n.
 | `bay usb` | the board's hub |
 | `bay port` | "DATA x6, 6 ports": port 1 on busid 1-1.6, port n on 1-1.(n − 1); each on, one after the other (`CONFIG_BAY_PORTS_ON_AT_BOOT`) |
 | `bay port 1 off` | VBUS1 at 0 V |
-| `bay port 1 on` | VBUS1 at 4.94–5.08 V |
+| `bay port 1 on` | VBUS1 at 4.94–5.22 V, its rail's (+5V_A for ports 1–3, +5V_B for 4–6): no load, no drop |
 | A USB device in port 1, `bay usb` | the device on 1-1.6, behind the hub |
 | `bay port 1`, device plugged | its voltage and current |
 | `bay port 1 reset` | "port 1 has no RESET or BOOT line (a DATA x6)": the board was taken for a DATA ×6 |

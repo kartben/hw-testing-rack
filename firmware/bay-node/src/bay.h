@@ -534,7 +534,8 @@ int access_json(char *buf, size_t size, uint32_t ip, bool admin);
 
 /* --- Board targets, one per slot (boards.c) -------------------------------- */
 
-#define BOARDS_MAX 4
+/* Slots: a DATA x6's six ports at most */
+#define BOARDS_MAX 6
 
 /* The slots: a DATA board's ports, or the bay's one DUT as port 1 */
 int boards_slots(void);

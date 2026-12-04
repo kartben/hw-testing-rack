@@ -187,6 +187,9 @@ static const struct port_cfg cfg_x6[] = {DT_FOREACH_CHILD_STATUS_OKAY(DT_NODELAB
 
 #define MAX_PORTS MAX(ARRAY_SIZE(cfg_x4), X6_PORTS)
 
+/* Each port has its /api/ports/<n> resources and its board target (web.c, boards.c) */
+BUILD_ASSERT(MAX_PORTS <= BOARDS_MAX, "BOARDS_MAX: fewer slots than ports");
+
 #if HAS_X6
 /* Under one node name the two expanders at 0x20 merge, and the DATA x4's becomes the DATA x6's */
 BUILD_ASSERT(!DT_SAME_NODE(DT_NODELABEL(ports_io0), DT_NODELABEL(ports_x6_io)) &&
