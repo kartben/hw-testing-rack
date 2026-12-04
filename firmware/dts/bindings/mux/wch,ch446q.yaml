@@ -98,9 +98,9 @@ examples:
             mux-states = <&crosspoint 4 0x05>;
     };
 
-    /* X15, its mask set at run time */
+    /* X13, its mask set at run time */
     consumer-1 {
-            mux-controls = <&crosspoint 15>;
+            mux-controls = <&crosspoint 13>;
     };
 
   - |
