@@ -182,7 +182,7 @@ busid) and the USB/IP client attached.  `dut.c` stays the bay's DUT_5V;
 > at ≲ 110 mA.  Without a grant (25 W), all four at 500 mA.  Without the node's meter the board counts
 > as `CONFIG_BAY_PORTS_BOARD_MA`, 550 mA on v1.0.
 >
-> ![Power card on a v1.0 bay: DATA_VIN, the bay's draw, the hub's grant and a port waiting for power](img/web-ui-budget.png)
+> ![Power panel on a v1.0 bay: DATA_VIN, the bay's draw, the hub's grant and a port waiting for power](img/web-ui-budget.png)
 
 - **Per port**, a TPS2553-1: limit ≈ 0.48–0.58 A, 7.5 ms deglitch, then
   latched off until EN toggles.  The firmware reports the port's fault and

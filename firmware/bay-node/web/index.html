@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="/xterm.css">
 <style>
 /* The bay page's own components; the shared ones are in /rack.css */
-.cards .actions { gap: 5px; & button { padding: 7px 9px; font-size: 0.85rem; } }
+.card.panel .actions { gap: 5px; & button { padding: 7px 9px; font-size: 0.85rem; } }
 /* The bay's power budget, under the readings */
 .budget { margin: 8px 0 0; font-size: 0.8rem; color: var(--muted);
   &[data-st=wait] { color: var(--service); }
@@ -65,13 +65,31 @@
   & input[type=range]:disabled { opacity: 0.4; }
   & output { min-width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
   & [hidden] { display: none; }
+  & h3 span { margin-left: 8px; font-size: 0.85rem; font-weight: 500; color: var(--muted); }
+  /* What this page asks for (the light), what the camera does, its URL; then the bay's settings */
+  & .cam-light { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--muted); }
+  & .seg label { color: var(--muted); }
+  & .seg label:has(:checked) { color: var(--text); }
+  & .cam-info { margin: 14px 0 10px; font-size: 0.88rem; }
+  & .cmd { margin-bottom: 16px; }
+  & form[inert] { opacity: 0.5; }
 }
-/* Camera */
-.cam-body { display: grid; grid-template-columns: minmax(0, 640px) minmax(240px, 1fr); gap: 16px 24px; align-items: start; }
+/* Camera: a line of buttons; the picture once there is one, live or a snapshot */
+.cam-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  & > button:not(.ib) { display: inline-flex; align-items: center; gap: 7px; }
+  & .i { width: 18px; height: 18px; flex: none; }
+  & a { color: var(--muted); font-size: 0.85rem; }
+  & .cam-idle { margin-left: auto; color: var(--muted); font-size: 0.85rem; }
+  & .ib { margin-left: auto; }
+  & .cam-idle:not(:empty) + .ib { margin-left: 0; }
+}
+.ib { display: inline-grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 8px;
+  background: none; color: var(--muted); cursor: pointer;
+  &:hover { background: var(--soft); color: var(--text); }
+  & .i { width: 20px; height: 20px; } }
 .cam-view {
-  position: relative; aspect-ratio: 4 / 3; border-radius: 10px; overflow: hidden;
-  background: var(--soft); border: 1px dashed color-mix(in srgb, var(--text) 18%, var(--line));
-  &[data-showing] { background: #0b0d11; border-style: solid; }
+  position: relative; aspect-ratio: 4 / 3; max-width: 720px; border-radius: 10px; overflow: hidden; background: #0b0d11;
+  &:not([data-showing]) { display: none; }
   container-type: size;
   & img { width: 100%; height: 100%; object-fit: contain; display: block; }
   & img:not([src]) { visibility: hidden; }
@@ -82,29 +100,45 @@
     transform: translate(-50%, -50%) rotate(var(--turn)); }
   &[data-rot="90"] { --turn: 90deg; }
   &[data-rot="270"] { --turn: 270deg; }
-  & .idle { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center;
-            gap: 12px; padding: 16px; color: var(--muted); font-size: 0.88rem; text-align: center; }
-  &[data-showing] .idle { display: none; }
   & .badge { position: absolute; top: 10px; left: 10px; padding: 2px 8px; border-radius: 6px;
              font-size: 0.72rem; font-weight: 650; letter-spacing: 0.05em; color: #fff;
              background: color-mix(in srgb, var(--fault) 85%, transparent); display: none; }
   &[data-showing=live] .badge { display: block; }
 }
-.cam-side { display: flex; flex-direction: column; gap: 14px; min-width: 0;
-  & .actions { margin-top: 0; }
-  & .actions a { align-self: center; color: var(--muted); font-size: 0.85rem; }
-  & .label { font-size: 0.8rem; color: var(--muted); margin-bottom: 6px; }
-  & dd button { padding: 2px 8px; font-size: 0.82rem; font-weight: 500; }
+/* The header: what is wrong first, then power, USB and access, each opening its card as a panel */
+.wrap > header { display: grid; grid-template-columns: auto minmax(0, 1fr); }
+.wrap > header .chips { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px; }
+.wrap > header .chips .alerts { display: contents; }
+.wrap > header .chip {
+  --c: var(--idle);
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px 4px 10px; border-radius: 999px;
+  font-size: 0.85rem; font-weight: 550; line-height: 1.45; font-variant-numeric: tabular-nums; white-space: nowrap;
+  color: var(--text); background: var(--soft); border: 1px solid var(--line);
+  & .i { width: 16px; height: 16px; flex: none; color: var(--c); }
+  & .chev { width: 14px; height: 14px; color: var(--muted); }
+  &.al { color: var(--c); background: color-mix(in srgb, var(--c) 11%, transparent);
+         border-color: color-mix(in srgb, var(--c) 30%, transparent); }
+  &.al .chev { color: inherit; }
+  &:is(span) { padding-right: 10px; }
+  &[aria-expanded=true] { border-color: color-mix(in srgb, var(--text) 30%, var(--line)); }
+  &[hidden] { display: none; }
 }
-@media (max-width: 760px) { .cam-body { grid-template-columns: 1fr; } }
-/* The DATA board on the lead, beside the state: grey, red when it is one the node does not know */
-.pill.data-board { --state: var(--muted); gap: 7px;
-  & svg { width: 14px; height: 14px; }
-  &[data-st=unknown] { --state: var(--fault); }
-  &[hidden] { display: none; } }
-/* Access */
-.pill.access { border: 0; cursor: pointer; color: var(--c); background: color-mix(in srgb, var(--c) 12%, transparent);
-  & svg { width: 13px; height: 13px; } }
+/* A chip's panel: its card, under the chip (centred where anchors are not supported) */
+.card.panel {
+  width: min(392px, calc(100vw - 16px)); max-height: calc(100vh - 80px); overflow-y: auto;
+  color: var(--text); box-shadow: 0 16px 40px #0005;
+  &:not(:popover-open) { display: none; }
+  & .actions { margin-top: 0; }
+}
+@supports (position-area: bottom) {
+  .card.panel { inset: auto; margin: 8px 0; position-area: bottom span-left;
+                position-try-fallbacks: flip-inline, flip-block; }
+  @media (max-width: 720px) { .card.panel { position-area: bottom span-all; justify-self: center; } }
+}
+@media (max-width: 720px) {
+  .wrap > header { grid-template-columns: minmax(0, 1fr); }
+  .wrap > header .chips { justify-content: flex-start; }
+}
 .lease-ports { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px;
   & label { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; margin: 0; padding: 5px 10px;
             border-radius: 8px; border: 1px solid var(--line); background: var(--soft); color: var(--text); cursor: pointer; }
@@ -331,10 +365,33 @@ button.bnick { border: 0; background: none; padding: 0; font: inherit; font-weig
     & .port-h .bnick.unnamed { font-weight: 400; }
     & .bpins code.pending { outline: 1.5px dashed color-mix(in srgb, var(--usbip) 60%, transparent); }
     &.free .bpins { color: var(--muted); font-size: 0.78rem; }
-    &.free .bdot { background: color-mix(in srgb, var(--c) 40%, var(--soft)); } }
+    &.free .bdot { background: color-mix(in srgb, var(--c) 40%, var(--soft)); }
+    /* The buses with no pin and no name: their letters on one line */
+    &.free-line { display: flex; flex-wrap: wrap; gap: 6px 10px; padding-top: 10px; color: var(--muted); font-size: 0.85rem; }
+    & .dots { display: inline-flex; gap: 3px; }
+    & .dots span { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center;
+                   font: 650 0.66rem/1 system-ui, sans-serif; color: var(--c);
+                   background: color-mix(in srgb, var(--c) 16%, transparent); } }
   & .wire-foot { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center;
-    & .grow { flex: 1 1 auto; } & #wire-pending { font-size: 0.85rem; color: var(--muted); }
-    & #wire-pending.dirty { color: var(--usbip); font-weight: 600; } }
+    &[hidden] { display: none; }
+    & .grow { flex: 1 1 auto; } & #wire-pending { font-size: 0.85rem; color: var(--usbip); font-weight: 600; } }
+  & h2 .h2r { display: inline-flex; align-items: center; gap: 6px; margin: -8px -8px -8px 0; }
+}
+/* A card's ⋮ menu */
+.menu {
+  margin: 0; padding: 6px; min-width: 230px; flex-direction: column;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--text);
+  box-shadow: 0 12px 36px #0004;
+  &:popover-open { display: flex; }
+  & button { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 0; border-radius: 8px;
+             background: none; color: var(--text); font: inherit; font-size: 0.9rem; text-align: left; cursor: pointer; }
+  & button:hover:not(:disabled) { background: var(--soft); }
+  & button:disabled { opacity: 0.45; cursor: default; }
+  & .i { width: 18px; height: 18px; flex: none; color: var(--muted); }
+  & .danger, & .danger .i { color: var(--fault); }
+}
+@supports (position-area: bottom) {
+  .menu { inset: auto; margin: 4px 0; position-area: bottom span-left; position-try-fallbacks: flip-block; }
 }
 @media (max-width: 880px) { #wire-card .wires { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 560px) { #wire-card .ports { grid-template-columns: minmax(0, 1fr); } }
@@ -428,6 +485,15 @@ button.bnick { border: 0; background: none; padding: 0; font: inherit; font-weig
   <symbol id="i-drive" viewBox="0 -960 960 960"><path fill="currentColor" d="M160-280h640v-240H160v240Zm520-60q25 0 42.5-17.5T740-400q0-25-17.5-42.5T680-460q-25 0-42.5 17.5T620-400q0 25 17.5 42.5T680-340Zm200-260H767l-80-80H273l-80 80H80l137-137q11-11 25.5-17t30.5-6h414q16 0 30.5 6t25.5 17l137 137ZM160-200q-33 0-56.5-23.5T80-280v-320h800v320q0 33-23.5 56.5T800-200H160Z"/></symbol>
   <symbol id="i-usb" viewBox="0 -960 960 960"><path fill="currentColor" d="M480-80q-33 0-56.5-23.5T400-160q0-21 11-39t29-29v-92H320q-33 0-56.5-23.5T240-400v-92q-18-9-29-27t-11-41q0-33 23.5-56.5T280-640q33 0 56.5 23.5T360-560q0 23-11 40t-29 28v92h120v-320h-40q-12 0-18-11t2-21l80-107q6-8 16-8t16 8l80 107q8 10 2 21t-18 11h-40v320h120v-80h-20q-8 0-14-6t-6-14v-120q0-8 6-14t14-6h120q8 0 14 6t6 14v120q0 8-6 14t-14 6h-20v80q0 33-23.5 56.5T640-320H520v92q19 10 29.5 28t10.5 40q0 33-23.5 56.5T480-80Z"/></symbol>
   <symbol id="i-board" viewBox="0 -960 960 960"><path fill="currentColor" d="M160-120q-33 0-56.5-23.5T80-200v-560q0-33 23.5-56.5T160-840h560q33 0 56.5 23.5T800-760v80h40q17 0 28.5 11.5T880-640q0 17-11.5 28.5T840-600h-40v80h40q17 0 28.5 11.5T880-480q0 17-11.5 28.5T840-440h-40v80h40q17 0 28.5 11.5T880-320q0 17-11.5 28.5T840-280h-40v80q0 33-23.5 56.5T720-120H160Zm0-80h560v-560H160v560Zm120-80h120q17 0 28.5-11.5T440-320v-80q0-17-11.5-28.5T400-440H280q-17 0-28.5 11.5T240-400v80q0 17 11.5 28.5T280-280Zm240-280h80q17 0 28.5-11.5T640-600v-40q0-17-11.5-28.5T600-680h-80q-17 0-28.5 11.5T480-640v40q0 17 11.5 28.5T520-560Zm-240 80h120q17 0 28.5-11.5T440-520v-120q0-17-11.5-28.5T400-680H280q-17 0-28.5 11.5T240-640v120q0 17 11.5 28.5T280-480Zm240 200h80q17 0 28.5-11.5T640-320v-160q0-17-11.5-28.5T600-520h-80q-17 0-28.5 11.5T480-480v160q0 17 11.5 28.5T520-280ZM160-760v560-560Z"/></symbol>
+  <symbol id="i-bolt" viewBox="0 -960 960 960"><path fill="currentColor" d="m422-232 207-248H469l29-227-185 267h139l-30 208Zm-62-128H236q-24 0-35.5-21.5T203-423l299-430q10-14 26-19.5t33 .5q17 6 25 21t6 32l-32 259h155q26 0 36.5 23t-6.5 43L416-100q-11 13-27 17t-31-3q-15-7-23.5-21.5T328-139l32-221Zm111-110Z"/></symbol>
+  <symbol id="i-chev" viewBox="0 -960 960 960"><path fill="currentColor" d="M480-362q-8 0-15-2.5t-13-8.5L268-557q-11-11-11-28t11-28q11-11 28-11t28 11l156 156 156-156q11-11 28-11t28 11q11 11 11 28t-11 28L508-373q-6 6-13 8.5t-15 2.5Z"/></symbol>
+  <symbol id="i-videocam" viewBox="0 -960 960 960"><path fill="currentColor" d="M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h480q33 0 56.5 23.5T720-720v180l126-126q10-10 22-5t12 19v344q0 14-12 19t-22-5L720-420v180q0 33-23.5 56.5T640-160H160Zm0-80h480v-480H160v480Zm0 0v-480 480Z"/></symbol>
+  <symbol id="i-photo" viewBox="0 -960 960 960"><path fill="currentColor" d="M480-260q75 0 127.5-52.5T660-440q0-75-52.5-127.5T480-620q-75 0-127.5 52.5T300-440q0 75 52.5 127.5T480-260Zm0-80q-42 0-71-29t-29-71q0-42 29-71t71-29q42 0 71 29t29 71q0 42-29 71t-71 29ZM160-120q-33 0-56.5-23.5T80-200v-480q0-33 23.5-56.5T160-760h126l50-54q11-12 26.5-19t32.5-7h170q17 0 32.5 7t26.5 19l50 54h126q33 0 56.5 23.5T880-680v480q0 33-23.5 56.5T800-120H160Zm0-80h640v-480H638l-73-80H395l-73 80H160v480Zm320-240Z"/></symbol>
+  <symbol id="i-tune" viewBox="0 -960 960 960"><path fill="currentColor" d="M480-120q-17 0-28.5-11.5T440-160v-160q0-17 11.5-28.5T480-360q17 0 28.5 11.5T520-320v40h280q17 0 28.5 11.5T840-240q0 17-11.5 28.5T800-200H520v40q0 17-11.5 28.5T480-120Zm-320-80q-17 0-28.5-11.5T120-240q0-17 11.5-28.5T160-280h160q17 0 28.5 11.5T360-240q0 17-11.5 28.5T320-200H160Zm160-160q-17 0-28.5-11.5T280-400v-40H160q-17 0-28.5-11.5T120-480q0-17 11.5-28.5T160-520h120v-40q0-17 11.5-28.5T320-600q17 0 28.5 11.5T360-560v160q0 17-11.5 28.5T320-360Zm160-80q-17 0-28.5-11.5T440-480q0-17 11.5-28.5T480-520h320q17 0 28.5 11.5T840-480q0 17-11.5 28.5T800-440H480Zm160-160q-17 0-28.5-11.5T600-640v-160q0-17 11.5-28.5T640-840q17 0 28.5 11.5T680-800v40h120q17 0 28.5 11.5T840-720q0 17-11.5 28.5T800-680H680v40q0 17-11.5 28.5T640-600Zm-480-80q-17 0-28.5-11.5T120-720q0-17 11.5-28.5T160-760h320q17 0 28.5 11.5T520-720q0 17-11.5 28.5T480-680H160Z"/></symbol>
+  <symbol id="i-more-vert" viewBox="0 -960 960 960"><path fill="currentColor" d="M480-160q-33 0-56.5-23.5T400-240q0-33 23.5-56.5T480-320q33 0 56.5 23.5T560-240q0 33-23.5 56.5T480-160Zm0-240q-33 0-56.5-23.5T400-480q0-33 23.5-56.5T480-560q33 0 56.5 23.5T560-480q0 33-23.5 56.5T480-400Zm0-240q-33 0-56.5-23.5T400-720q0-33 23.5-56.5T480-800q33 0 56.5 23.5T560-720q0 33-23.5 56.5T480-640Z"/></symbol>
+  <symbol id="i-copy" viewBox="0 -960 960 960"><path fill="currentColor" d="M360-240q-33 0-56.5-23.5T280-320v-480q0-33 23.5-56.5T360-880h360q33 0 56.5 23.5T800-800v480q0 33-23.5 56.5T720-240H360Zm0-80h360v-480H360v480ZM200-80q-33 0-56.5-23.5T120-160v-520q0-17 11.5-28.5T160-720q17 0 28.5 11.5T200-680v520h400q17 0 28.5 11.5T640-120q0 17-11.5 28.5T600-80H200Zm160-240v-480 480Z"/></symbol>
+  <symbol id="i-warning" viewBox="0 -960 960 960"><path fill="currentColor" d="M109-120q-11 0-20-5.5T75-140q-5-9-5.5-19.5T75-180l370-640q6-10 15.5-15t19.5-5q10 0 19.5 5t15.5 15l370 640q6 10 5.5 20.5T885-140q-5 9-14 14.5t-20 5.5H109Zm69-80h604L480-720 178-200Zm302-40q17 0 28.5-11.5T520-280q0-17-11.5-28.5T480-320q-17 0-28.5 11.5T440-280q0 17 11.5 28.5T480-240Zm0-120q17 0 28.5-11.5T520-400v-120q0-17-11.5-28.5T480-560q-17 0-28.5 11.5T440-520v120q0 17 11.5 28.5T480-360Zm0-100Z"/></symbol>
+  <symbol id="i-close" viewBox="0 -960 960 960"><path fill="currentColor" d="M480-424 284-228q-11 11-28 11t-28-11q-11-11-11-28t11-28l196-196-196-196q-11-11-11-28t11-28q11-11 28-11t28 11l196 196 196-196q11-11 28-11t28 11q11 11 11 28t-11 28L536-480l196 196q11 11 11 28t-11 28q-11 11-28 11t-28-11L480-424Z"/></symbol>
 </svg>
 <div class="wrap">
   <header>
@@ -438,9 +504,12 @@ button.bnick { border: 0; background: none; padding: 0; font: inherit; font-weig
         <div class="sub" id="where">connecting…</div>
       </div>
     </div>
-    <span class="pill data-board" id="board-pill" hidden></span>
-    <button type="button" class="pill access" id="access-pill" data-acc="admin" title="Manage access" hidden></button>
-    <span class="pill" id="state">offline</span>
+    <div class="chips">
+      <span class="alerts" id="alerts" role="status"></span>
+      <button class="chip" id="chip-power" popovertarget="power-card" title="Power"><svg class="i"><use href="#i-bolt"/></svg><span id="chip-power-text">–</span><svg class="i chev"><use href="#i-chev"/></svg></button>
+      <button class="chip" id="chip-usb" popovertarget="usb-panel" title="USB"><svg class="i"><use href="#i-usb"/></svg><span id="chip-usb-text">–</span><svg class="i chev"><use href="#i-chev"/></svg></button>
+      <button class="chip" id="chip-access" popovertarget="access-card" title="Access" hidden><svg class="i"><use href="#i-open"/></svg><span id="chip-access-text"></span><svg class="i chev"><use href="#i-chev"/></svg></button>
+    </div>
   </header>
 
   <div class="ro-banner" id="ro-banner" hidden>
@@ -454,9 +523,8 @@ button.bnick { border: 0; background: none; padding: 0; font: inherit; font-weig
     <button data-action="power" data-arg="on">Power on</button>
   </div>
 
-  <main>
-    <div class="cards">
-      <section class="card" id="power-card">
+  <!-- The header's chips open these three cards as panels under them -->
+      <section class="card panel" id="power-card" popover>
         <h2>Power <span id="vbus">—</span></h2>
         <div class="readings">
           <div class="reading"><b id="v">–</b><small>volts</small></div>
@@ -476,7 +544,7 @@ button.bnick { border: 0; background: none; padding: 0; font: inherit; font-weig
         </div>
       </section>
 
-      <section class="card">
+      <section class="card panel" id="usb-panel" popover>
         <h2>USB</h2>
         <div class="seg" role="radiogroup" aria-label="Data path">
           <label><input type="radio" name="mode" value="usbip">USB/IP</label>
@@ -491,7 +559,7 @@ button.bnick { border: 0; background: none; padding: 0; font: inherit; font-weig
         <div class="cmd"><code id="usbip-cmd">usbip attach -r … -b 1-1</code><button data-copy="usbip-cmd">Copy</button></div>
       </section>
 
-      <section class="card" id="access-card">
+      <section class="card panel" id="access-card" popover>
         <h2>Access <span id="access-state">—</span></h2>
         <div class="notice" id="access-open" hidden>
           <svg viewBox="0 0 16 16"><use href="#i-open"/></svg>
@@ -510,8 +578,8 @@ button.bnick { border: 0; background: none; padding: 0; font: inherit; font-weig
           <button class="primary" data-acc="admin" id="btn-admin">Manage access…</button>
         </div>
       </section>
-    </div>
 
+  <main>
     <section class="card" id="usb-card">
       <h2>USB devices <span id="usb-meta">—</span></h2>
       <ul class="usbdev" id="usb-list"><li><span class="none">Looking…</span></li></ul>
@@ -519,37 +587,16 @@ button.bnick { border: 0; background: none; padding: 0; font: inherit; font-weig
 
     <section class="card camera" id="cam-card" hidden>
       <h2>Camera <span id="cam-meta"></span></h2>
-      <div class="cam-body">
-        <div class="cam-view" id="cam-view">
-          <img id="cam-img" alt="The bay, seen by its camera">
-          <span class="badge">LIVE</span>
-          <div class="idle">
-            <span id="cam-idle-text">Live view off</span>
-            <button class="primary" data-cam="live">Start live view</button>
-          </div>
-        </div>
-        <div class="cam-side">
-          <div class="actions">
-            <button data-cam="live" id="cam-live" aria-pressed="false">Live view</button>
-            <button data-cam="snap">Snapshot</button>
-            <a id="cam-open" target="_blank" rel="noopener" hidden>Open picture ↗</a>
-          </div>
-          <div>
-            <div class="label">Light</div>
-            <div class="seg" role="radiogroup" aria-label="Light">
-              <label title="The bay's setting"><input type="radio" name="cam-light" value="auto" checked><span id="cam-auto">Auto</span></label>
-              <label><input type="radio" name="cam-light" value="on">On</label>
-              <label><input type="radio" name="cam-light" value="off">Off</label>
-            </div>
-          </div>
-          <dl>
-            <dt>Camera</dt><dd id="cam-model">–</dd>
-            <dt>Picture</dt><dd><button popovertarget="cam-settings" id="cam-fmt" title="Resolution, quality, light">–</button></dd>
-            <dt>Last frame</dt><dd id="cam-last">–</dd>
-            <dt>Viewers</dt><dd id="cam-viewers">–</dd>
-          </dl>
-          <div class="cmd"><code id="cam-cmd">curl -o bay.jpg http://…:8081/snapshot.jpg</code><button data-copy="cam-cmd">Copy</button></div>
-        </div>
+      <div class="cam-bar">
+        <button data-cam="live" id="cam-live" aria-pressed="false"><svg class="i"><use href="#i-videocam"/></svg><span>Live view</span></button>
+        <button data-cam="snap"><svg class="i"><use href="#i-photo"/></svg>Snapshot</button>
+        <a id="cam-open" target="_blank" rel="noopener" hidden>Open picture ↗</a>
+        <span class="cam-idle" id="cam-idle-text"></span>
+        <button class="ib" popovertarget="cam-settings" title="Camera settings" aria-label="Camera settings"><svg class="i"><use href="#i-tune"/></svg></button>
+      </div>
+      <div class="cam-view" id="cam-view">
+        <img id="cam-img" alt="The bay, seen by its camera">
+        <span class="badge">LIVE</span>
       </div>
     </section>
 
@@ -581,21 +628,18 @@ button.bnick { border: 0; background: none; padding: 0; font: inherit; font-weig
     </section>
 
     <section class="card" id="wire-card" hidden>
-      <h2>Wires <span id="wire-meta">–</span></h2>
+      <h2>Wires <span class="h2r"><span id="wire-meta">–</span><button class="ib" popovertarget="wire-menu"
+        title="More" aria-label="More"><svg class="i"><use href="#i-more-vert"/></svg></button></span></h2>
       <div class="notice" id="wire-note" hidden><span id="wire-note-text"></span></div>
       <div class="wires">
-        <div>
-          <div class="ports" id="wire-ports"></div>
-          <p class="hint" style="margin-top:10px">Tap a pin to put it on a bus. Hold it to name it.</p>
-        </div>
+        <div class="ports" id="wire-ports"></div>
         <ul class="buses" id="wire-buses"></ul>
       </div>
-      <div class="wire-foot">
+      <div class="wire-foot" id="wire-foot" hidden>
         <span class="grow"></span>
-        <span id="wire-pending">All applied</span>
-        <button id="wire-discard" disabled>Discard</button>
-        <button class="primary" id="wire-apply" disabled>Apply</button>
-        <button class="danger" id="wire-open-all" title="Every pin off the buses (then Apply)">Open all</button>
+        <span id="wire-pending"></span>
+        <button id="wire-discard">Discard</button>
+        <button class="primary" id="wire-apply">Apply</button>
       </div>
       <details class="hint limits"><summary>Limits</summary>
         <ul>
@@ -606,7 +650,12 @@ button.bnick { border: 0; background: none; padding: 0; font: inherit; font-weig
           <li><b>Safety:</b> a port's pins stay disconnected while its board is off or its VREF is under 0.65 V,
             so nothing drives an unpowered board.</li>
         </ul></details>
-      <div class="cmd"><code id="wire-cli">bayctl wire B3 …</code><button data-copy="wire-cli">Copy</button></div>
+      <div class="menu" id="wire-menu" popover>
+        <button data-copy="wire-cli" id="wire-copy"><svg class="i"><use href="#i-copy"/></svg>Copy the bayctl command</button>
+        <button class="danger" id="wire-open-all" title="Every pin off the buses, then Apply">
+          <svg class="i"><use href="#i-close"/></svg>Take every pin off</button>
+        <code id="wire-cli" hidden>bayctl wire B3 …</code>
+      </div>
     </section>
 
     <section class="card" id="la-card" hidden>
@@ -678,7 +727,20 @@ button.bnick { border: 0; background: none; padding: 0; font: inherit; font-weig
 </div>
 
 <div id="cam-settings" popover>
-  <h3>Camera</h3>
+  <h3>Camera <span id="cam-model">–</span></h3>
+  <div class="cam-light">
+    <span>Light</span>
+    <div class="seg" role="radiogroup" aria-label="Light">
+      <label title="The bay's setting"><input type="radio" name="cam-light" value="auto" checked><span id="cam-auto">Auto</span></label>
+      <label><input type="radio" name="cam-light" value="on">On</label>
+      <label><input type="radio" name="cam-light" value="off">Off</label>
+    </div>
+  </div>
+  <dl class="cam-info">
+    <dt>Last frame</dt><dd id="cam-last">–</dd>
+    <dt>Viewers</dt><dd id="cam-viewers">–</dd>
+  </dl>
+  <div class="cmd"><code id="cam-cmd">curl -o bay.jpg http://…:8081/snapshot.jpg</code><button data-copy="cam-cmd">Copy</button></div>
   <form id="cam-form">
     <label for="c-res">Resolution</label>
     <select id="c-res" name="resolution"></select>
@@ -960,26 +1022,44 @@ const COLOR = { attached: "--attached", enumerated: "--usbip", usbip: "--usbip",
 function setState(state) {
   document.body.dataset.state = state;
   document.documentElement.style.setProperty("--state", `var(${COLOR[state]})`);
-  $("state").textContent = LABEL[state];
+  if (state === "offline") showAlerts([["The node does not answer", "offline"]]);
 }
 
-/* /api/status's data_board as the header's badge: none without a board */
-const BOARD = {
-  x4: ["DATA ×4", "A DATA ×4 on the DATA lead: four ports, their RESET and BOOT, the pin matrix and the logic analyzer"],
-  x6: ["DATA ×6", "A DATA ×6 on the DATA lead: six ports, power only"],
-  unknown: ["Unknown DATA board",
-    "Something answers at 0x20 on the DATA lead, but neither as a DATA ×4 nor as a DATA ×6: the node leaves it alone, its ports off"],
-};
+/* What is wrong, as chips before the others: [title, text] */
+function alertsOf(s) {
+  const out = [];
+  const slots = (s.ports ?? []).filter((p) => p.fault).map((p) => p.slot);
+  if (slots.length) out.push(["The port's 5 V was switched off", `${slots.join(", ")} over-current`]);
+  else if (s.dut.latched) out.push(["The board's 5 V was switched off", "Over-current"]);
+  else if (s.dut.fault) out.push(["VBUS in current limit", "Current limit"]);
+  if (s.budget?.lead_off) out.push([s.budget.lead_off, "DATA lead off"]);
+  if (s.data_board === "unknown") {
+    out.push(["Something answers at 0x20 on the DATA lead, but neither as a DATA ×4 nor as a DATA ×6: "
+      + "the node leaves it alone, its ports off", "Unknown DATA board"]);
+  }
+  return out;
+}
 
-function renderBoard(kind) {
-  const pill = $("board-pill");
-  const [text, title] = BOARD[kind] ?? [];
-  pill.hidden = !text;
-  if (!text || pill.dataset.st === kind) return;
-  pill.dataset.st = kind;
-  pill.title = title;
-  pill.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><use href="#i-board"/></svg>';
-  pill.append(text);
+/* Replaced only when they change: the region is announced */
+let alertsHtml = "";
+function showAlerts(list) {
+  const html = list.map(([title, text]) => `<span class="chip al" style="--c: var(--fault)" title="${escHtml(title)}">`
+    + `<svg class="i"><use href="#i-warning"/></svg>${escHtml(text)}</span>`).join("");
+  if (html !== alertsHtml) $("alerts").innerHTML = alertsHtml = html;
+}
+
+const PATH = { usbip: "USB/IP", classic: "Classic", service: "Service" };
+
+/* The power and USB chips: what their panels hold, in a word */
+function renderChips(s, multi) {
+  showAlerts(alertsOf(s));
+  const on = multi ? s.ports.some((p) => p.power.on) : s.dut.on;
+  $("chip-power").style.setProperty("--c", `var(${on ? "--ok" : "--idle"})`);
+  $("chip-power-text").textContent = !on ? "off" : s.dut.meter ? `${fix(s.dut.mw, 1)} W` : "on";
+  $("chip-power").title = `Power: ${$("vbus").textContent}`;
+  $("chip-usb").style.setProperty("--c", `var(${s.usb.sessions ? "--attached" : COLOR[s.path] ?? "--usbip"})`);
+  $("chip-usb-text").textContent = [PATH[s.path], s.usb.sessions ? plural(s.usb.sessions, "client") : ""]
+    .filter(Boolean).join(" · ");
 }
 
 function render(s) {
@@ -987,7 +1067,6 @@ function render(s) {
   host = s.hostname ? `${s.hostname}.local` : location.hostname;
   const state = stateOf(s);
   setState(state);
-  renderBoard(s.data_board);
   const bayId = (s.id || s.rack?.pos || "").toUpperCase();
   const rackPos = s.rack?.pos && s.rack.pos.toUpperCase() !== bayId ? `slot ${s.rack.pos.toUpperCase()}` : "";
   document.title = `${bayId ? `Bay ${bayId}` : "Bay node"} · ${LABEL[state]}`;
@@ -998,6 +1077,7 @@ function render(s) {
   const onCount = multi ? s.ports.filter((p) => p.power.on).length : 0;
   $("vbus").textContent = multi ? `${onCount} / ${s.ports.length} on` : s.dut.on ? "VBUS on" : "VBUS off";
   renderBudget(s.budget, multi);
+  renderChips(s, multi);
   document.querySelector(".card.console").hidden = multi;
   document.querySelectorAll("[data-single-only]").forEach((b) => (b.hidden = multi));
   if (multi && con.ws) con.ws.close();
@@ -1376,8 +1456,9 @@ function renderUsb(doc) {
   const n = doc.devices.length;
   const board = { x4: "DATA ×4", x6: "DATA ×6" }[status?.data_board];
   $("usb-meta").textContent = !doc.hub && !multi ? plural(n, "device")
-    : board || multi ? `${board ?? "DATA board"} hub${doc.hub ? ` (${doc.hub.name})` : ""} · ${n} of ${status?.ports?.length} ports in use`
+    : board || multi ? `${board ?? "DATA board"} · ${n} of ${status?.ports?.length} in use`
     : `${plural(n, "device")} behind ${doc.hub.name}`;
+  $("usb-meta").title = doc.hub ? `Behind ${doc.hub.name}` : "";
 }
 
 async function refreshUsb() {
@@ -1608,14 +1689,15 @@ const can = (a, svc) => a.allow.includes(svc);
 /* From /api/status every 2 s: what this address may do now */
 function renderRights(a) {
   const lease = a.lease.holder ? a.lease : null;
-  const pill = $("access-pill");
+  const chip = $("chip-access");
   const [color, icon, text] = lease
     ? ["--lease", "i-lock", lease.yours ? "reserved by you" : `reserved · ${lease.note || lease.holder}`]
     : !a.claimed || !a.enabled ? ["--service", "i-open", "open"] : ["--ok", "i-lock", "protected"];
-  pill.hidden = false;
-  pill.style.setProperty("--c", `var(${color})`);
-  pill.innerHTML = `<svg viewBox="0 0 16 16"><use href="#${icon}"/></svg>`;
-  pill.append(text);
+  chip.hidden = false;
+  chip.style.setProperty("--c", `var(${color})`);
+  chip.classList.toggle("al", !lease && (!a.claimed || !a.enabled));
+  chip.querySelector("use").setAttribute("href", `#${icon}`);
+  $("chip-access-text").textContent = text;
 
   const control = can(a, "control"), console_ = can(a, "console");
   document.querySelectorAll("button[data-action]").forEach((b) => {
@@ -2278,15 +2360,15 @@ function renderCamera(s) {
   }
   const allowed = !s.access || can(s.access, "camera");
   const snaps = c.clients - c.streams;
-  $("cam-meta").textContent = [cam.live && c.streams ? `${c.fps} fps` : "", c.lit ? "light on" : ""]
+  const res = c.resolution.replace("x", " × ");
+  $("cam-meta").textContent = [cam.live && c.streams ? `${c.fps} fps` : c.model, res, c.lit ? "light on" : ""]
     .filter(Boolean).join(" · ");
   $("cam-model").textContent = c.model;
-  $("cam-fmt").textContent = `${c.resolution.replace("x", " × ")} · ${c.quality}`;
   const [w, h] = c.resolution.split("x");
   const turned = c.rotation === 90 || c.rotation === 270;
   $("cam-view").style.aspectRatio = turned ? `${h} / ${w}` : `${w} / ${h}`;
   $("cam-view").dataset.rot = c.rotation ?? 0;
-  $("cam-fmt").disabled = s.access && !can(s.access, "control");
+  $("cam-form").inert = Boolean(s.access && !can(s.access, "control"));
   $("cam-last").textContent = c.frames ? `${Math.max(1, Math.round(c.last_bytes / 1024))} KB · ${c.last_ms} ms` : "none yet";
   $("cam-viewers").textContent = [c.streams && plural(c.streams, "stream"), snaps && plural(snaps, "snapshot")]
     .filter(Boolean).join(" · ") || "none";
@@ -2296,7 +2378,7 @@ function renderCamera(s) {
   if (!allowed && cam.shown) camStop();
   if (!cam.shown) {
     $("cam-idle-text").textContent = !allowed ? `${s.access.you} may not use the camera`
-      : cam.error || (c.clients >= c.slots ? `Camera busy: ${plural(c.clients, "viewer")}` : "Live view off");
+      : cam.error || (c.clients >= c.slots ? `Camera busy: ${plural(c.clients, "viewer")}` : "");
   }
 }
 
@@ -2308,7 +2390,8 @@ function camShow(live) {
   $("cam-img").src = url;
   $("cam-view").dataset.showing = live ? "live" : "still";
   $("cam-live").setAttribute("aria-pressed", live);
-  $("cam-live").textContent = live ? "Stop live view" : "Live view";
+  $("cam-live").lastChild.textContent = live ? "Stop live view" : "Live view";
+  $("cam-idle-text").textContent = "";
   $("cam-open").hidden = live;
   $("cam-open").href = url;
 }
@@ -2320,7 +2403,7 @@ function camStop() {
   $("cam-img").removeAttribute("src");
   delete $("cam-view").dataset.showing;
   $("cam-live").setAttribute("aria-pressed", false);
-  $("cam-live").textContent = "Live view";
+  $("cam-live").lastChild.textContent = "Live view";
   $("cam-open").hidden = true;
 }
 
@@ -2380,6 +2463,15 @@ $("cam-img").addEventListener("error", () => {
 /* --- Events ------------------------------------------------------------- */
 
 copyButtons();
+
+/* A chip looks pressed while its panel is open */
+for (const panel of document.querySelectorAll(".card.panel")) {
+  panel.addEventListener("toggle", (ev) => {
+    for (const chip of document.querySelectorAll(`header [popovertarget="${panel.id}"]`)) {
+      chip.setAttribute("aria-expanded", String(ev.newState === "open"));
+    }
+  });
+}
 
 /* A USB devices row folds out on a click or Enter, not on its buttons */
 function fold(sum) {

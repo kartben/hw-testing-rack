@@ -309,11 +309,14 @@ associated: the session that runs the test keeps its link.
 an ES module, no framework or CDN, about 25 KB gzipped in flash (plus
 xterm.js for the console, below).  It follows the browser's light/dark
 theme, polls `/api/status` every 2 s while visible, and offers the shell's
-main actions.
+main actions.  The header's chips open the Power, USB and Access cards
+under them; a red chip first says what is wrong (an over-current, the node
+offline).  The page itself is the bay's boards: USB devices, camera,
+console or wires and logic analyzer.
 
-![Status page of bay B2, dark theme: VBUS on with live V/I/P and a current sparkline, a USB/IP client attached](../docs/img/web-ui-dark.png)
+![Status page of bay B2, dark theme: the power, USB and access chips, the USB device with a USB/IP client attached, the camera, the console](../docs/img/web-ui-dark.png)
 
-| ![Status page, light theme: the DUT is enumerated and ready to be attached](../docs/img/web-ui-light.png) | ![Status page after an over-current trip: red banner with a Power on button, VBUS off](../docs/img/web-ui-fault.png) |
+| ![Status page, light theme: the DUT is enumerated and ready to be attached](../docs/img/web-ui-light.png) | ![Status page after an over-current trip: a red chip, a red banner with a Power on button, power off](../docs/img/web-ui-fault.png) |
 |---|---|
 | Light theme, DUT enumerated and ready to attach | Over-current: VBUS cut by the firmware |
 
@@ -400,7 +403,7 @@ device's USB ID (`usb:`, per board and per target).
 
 ### Camera
 
-![Camera card of bay B2: the live view of its GIGA R1 and the board's screen (simulated: as the 3D viewer renders them), the light switch (auto, on, off), the camera's model, its picture settings, the last frame's size and time, one stream watching](../docs/img/web-ui-camera.png)
+![Camera card of bay B2: Live view and Snapshot, the settings button, and the live view of its GIGA R1 and the board's screen (simulated: as the 3D viewer renders them)](../docs/img/web-ui-camera.png)
 
 Each bay may have its own camera: an Arducam Mega (3 or 5 MP, JPEG made in
 the camera) on a PH 8 lead to J6, and white LEDs beside it, switched by the
@@ -430,8 +433,10 @@ Without a camera, its driver does not start: the port
 answers 503, `present` is false and the rest of the node runs as before.
 The hub shows which bays have one (rack bus STATUS byte 6).
 
-**Settings**, saved per bay and applied between two frames (the page's
-picture button, `POST /api/camera`, `bay camera set`):
+**Settings**, saved per bay and applied between two frames (the camera
+card's settings button, `POST /api/camera`, `bay camera set`).  The same
+panel has this page's light (auto, on, off), the last frame, the viewers
+and the snapshot's `curl` line:
 
 <img src="../docs/img/web-ui-camera-settings.png" width="440" alt="The camera settings of bay B2: resolution, JPEG quality, rotation, the light, then the image: white balance cloudy, exposure and gain automatic, brightness +1, contrast 0, saturation -1, sharpness automatic, and a Reset image to auto button">
 
@@ -461,7 +466,7 @@ focused once, by hand, at the real distance (lens tip to board ≈ 75–80 mm).
 
 1. Pod mounted, drawer in, a board on the plate (or a printed target:
    small text, a ruler) at its working height.
-2. Bay page › Camera: resolution 1600 × 1200 (the Picture button), light on,
+2. Bay page › Camera: resolution 1600 × 1200 (the settings button), light on,
    **Live view**.  Each frame takes about half a second at 4 MHz.
 3. Loosen the lock nut on the lens barrel and turn the lens in small steps,
    waiting a frame each time, until the silkscreen text is sharpest.  Take a
@@ -472,15 +477,16 @@ focused once, by hand, at the real distance (lens tip to board ≈ 75–80 mm).
 
 ### Wires
 
-![Wires card of a DATA ×4 bay (simulated): each port's 2 × 6 header as printed, its board and VREF; the buses A–H named, each with its pins: a UART each way between B3.2 and B3.3, I²C from B3.1 to the 1.8 V board in B3.4 (tagged 1.8 ↔ 3.3 V), SPI; one pin moved and not applied yet](../docs/img/web-ui-wires.png)
+![Wires card of a DATA ×4 bay (simulated): each port's 2 × 6 header as printed, its board and VREF; the buses A–H named, each with its pins: a UART each way between B3.2 and B3.3, I²C from B3.1 to the 1.8 V board in B3.4 (tagged 1.8 ↔ 3.3 V), SPI; one pin moved and not applied yet, with Discard and Apply](../docs/img/web-ui-wires.png)
 
 On a DATA ×4 bay the page has a card for the pin matrix (`web/wires-card.mjs`,
 served as `/wires-card.mjs`; `/api/wires`, `src/wires.c`).  Each port's
 header is drawn as printed on the board; a P pin tapped goes on one of the
-buses A–H, which the analyzer reads as CH1–8.  Changes are staged, then
-**Apply** sends them together: the node opens every switch that moves before
-it closes any.  **Open all** stages every pin off the buses.  The buses'
-Hold a pin (or tap VREF, BOOT, RST) to name what is plugged on it, such as
+buses A–H, which the analyzer reads as CH1–8.  The card lists the buses in
+use; the free ones wait on one line.  Changes are staged, then **Apply**
+sends them together: the node opens every switch that moves before it
+closes any.  The card's ⋮ menu copies the `bayctl wire` line, or stages
+every pin off the buses.  Hold a pin (or tap VREF, BOOT, RST) to name what is plugged on it, such as
 `D9` or `SDA`; names are kept on the node, per port.  A bus without a name
 of its own shows its pins' names, and so does the Logic analyzer.  Tap a
 port's board to give it a name and an icon (`bayctl nick B3.2 "nRF52 DK"
@@ -488,7 +494,7 @@ port's board to give it a name and an icon (`bayctl nick B3.2 "nRF52 DK"
 VREF reads under 0.65 V; on the v1.0 the node has no VREF reading yet
 (`VREF ?`).  A tag marks a bus joining a 1.8 V and a 3.3 V board, a single
 pin (probe only) and two pins of one board.  `bayctl label B3 2:P1=D9` names
-a pin and `bayctl wire B3 A=2:P1,3:P2` routes it from a terminal; the card shows the line.  Not tried on
+a pin and `bayctl wire B3 A=2:P1,3:P2` routes it from a terminal.  Not tried on
 hardware yet.
 
 ### Logic analyzer
@@ -590,7 +596,7 @@ redrawn in 15 ms, a status refresh with nothing changed in 0.1 ms.
 
 ## Access control
 
-![Access card of bay B2 seen by its admin while a CI job holds the bay: the lease with its note and time left, the job's USB/IP and RFC 2217 connections with Kick buttons, the count of refused attempts](../docs/img/web-ui-access.png)
+![Access panel of bay B2, under its chip, seen by its admin while a CI job holds the bay: the lease with its note and time left, the job's USB/IP and RFC 2217 connections with Kick buttons, the count of refused attempts](../docs/img/web-ui-access.png)
 
 | ![Manage access dialog: sources ben-laptop (everything), ci-runners 192.168.1.40/30 (status, control, console, USB/IP) and prometheus (status), everyone else status only, and the refused connections](../docs/img/web-ui-access-rules.png) | ![The same bay from 192.168.1.77, light theme: read-only banner, power buttons greyed out, Unlock button](../docs/img/web-ui-access-readonly.png) |
 |---|---|
@@ -633,7 +639,7 @@ on an open node too, so CI jobs keep out of each other's way before any
 rule exists.  The holder renews or releases it; it lapses by itself when a
 job dies; an admin can break it.  It lives in RAM: a reboot ends it.
 
-**Connections, kicks, refusals.**  The Access card lists who holds the
+**Connections, kicks, refusals.**  The Access panel lists who holds the
 console, USB/IP and the shell; an admin's *Kick* closes a connection and
 refuses its address that service for `CONFIG_BAY_ACCESS_KICK_S` (60 s).
 The node keeps the last 16 kinds of refusal (address, service, reason,

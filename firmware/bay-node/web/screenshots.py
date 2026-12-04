@@ -66,7 +66,7 @@ def main() -> None:
         # Its settings, tuned a little (a cloudy-day white balance, brighter), then back to auto
         dev_server.camera.configure({"white_balance": "cloudy", "brightness": 1, "saturation": -1})
         dark.set_viewport_size({"width": DESKTOP["width"], "height": 1000})   # the whole popover
-        dark.click("#cam-fmt")
+        dark.click("#cam-card [popovertarget=cam-settings]")
         dark.wait_for_selector("#cam-settings:popover-open")
         time.sleep(1.5)
         shoot(dark, "web-ui-camera-settings", "#cam-settings")
@@ -104,10 +104,12 @@ def main() -> None:
             page.reload()
         time.sleep(3 * POLL_S)
 
-        def shoot_top(page, name: str) -> None:
-            s.shoot_span(page, name, ".wrap > header", ".cards")
+        def shoot_top(page, name: str, bottom: str) -> None:
+            s.shoot_span(page, name, ".wrap > header", bottom)
 
-        shoot_top(dark, "web-ui-access")
+        dark.click("#chip-access")                              # the Access panel, under its chip
+        dark.wait_for_selector("#access-card:popover-open")
+        shoot_top(dark, "web-ui-access", "#access-card")
         dark.set_viewport_size({"width": DESKTOP["width"], "height": 760})
         dark.click("#btn-admin")
         dark.wait_for_selector("#dlg-access[open]")
@@ -118,7 +120,7 @@ def main() -> None:
         light.evaluate("localStorage.removeItem('bay-admin-key')")
         light.reload()
         time.sleep(3 * POLL_S)
-        shoot_top(light, "web-ui-access-readonly")
+        shoot_top(light, "web-ui-access-readonly", "#ro-banner")
 
         # DATA x4: four sub-slots (B3.1-B3.4) with per-port controls
         dev_server.PEER_OVERRIDE["127.0.0.1"] = "192.168.1.23"
@@ -145,7 +147,10 @@ def main() -> None:
         # The power card's sparkline: the bay's draw on its DATA lead, a minute of it
         time.sleep(max(POLL_S, min(args.warmup, 60)))
         shoot(dark, "web-ui-ports", "#usb-card")
+        dark.click("#chip-power")                               # the Power panel, under its chip
+        dark.wait_for_selector("#power-card:popover-open")
         shoot(dark, "web-ui-budget", "#power-card")
+        dark.keyboard.press("Escape")
 
         # A XIAO ESP32-C6 in B3.4: its board target, picked from the suggestions for 303a:1001
         poke("/dev/usb?preset=xiao&port=4", wait=0)

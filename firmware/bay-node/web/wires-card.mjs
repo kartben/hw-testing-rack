@@ -140,8 +140,12 @@ function renderPorts() {
   }).join("");
 }
 
+/* The buses with a pin or a name, one row each; the others as letters on one line */
 function renderBuses() {
+  const used = (b, i) => pinsOn(staged, b).length || pinsOn(applied, b).length || stagedNames[i]?.trim();
+  const free = BUSES.filter((b, i) => !used(b, i));
   $("wire-buses").innerHTML = BUSES.map((b, i) => {
+    if (!used(b, i)) return "";
     const on = pinsOn(staged, b), was = new Set(pinsOn(applied, b));
     const levels = new Set(on.map((k) => level(portOf(k))).filter(Boolean));
     const ports = new Set(on.map(portOf));
@@ -162,14 +166,15 @@ function renderBuses() {
              placeholder="${esc(carries(b) || (on.length ? "name this wire" : "free"))}" aria-label="Bus ${b}: what it carries">
       <span class="ch" title="The analyzer's channel">CH${i + 1}</span>
       <div class="bpins">${pins || "no pin"}${tags}</div></li>`;
-  }).join("");
+  }).join("") + (free.length ? `<li class="free-line" title="Tap a pin to put it on a bus, hold it to name it"><span class="dots">${free.map((b) =>
+    `<span style="--c: ${lane(b)}">${b}</span>`).join("")}</span>free: tap a pin to put it on a bus</li>` : "");
 }
 
 function renderFoot() {
   const n = changes(), pins = Object.keys(applied).length, buses = new Set(Object.values(applied)).size;
   const control = !status?.access || status.access.allow?.includes("control");
-  $("wire-pending").textContent = busy ? "Applying…" : n ? `${n} change${n > 1 ? "s" : ""} not applied` : "All applied";
-  $("wire-pending").classList.toggle("dirty", n > 0);
+  $("wire-foot").hidden = !busy && !n;
+  $("wire-pending").textContent = busy ? "Applying…" : `${n} change${n > 1 ? "s" : ""} not applied`;
   $("wire-apply").disabled = busy || !n || !control;
   $("wire-discard").disabled = busy || !n;
   $("wire-open-all").disabled = busy || !control || !Object.keys(staged).length;
@@ -181,6 +186,7 @@ function renderFoot() {
   const parts = BUSES.map((b) => [b, pinsOn(staged, b)]).filter(([, on]) => on.length)
     .map(([b, on]) => `${b}=${on.map((k) => `${portOf(k)}:P${k.split("/")[1]}`).join(",")}`);
   $("wire-cli").textContent = `bayctl wire ${bay} ${parts.join(" ") || "--open-all"}`;
+  $("wire-copy").title = $("wire-cli").textContent;
 }
 
 function render() {
@@ -331,6 +337,7 @@ export function mount() {
     render();
   });
   $("wire-open-all").addEventListener("click", () => {
+    $("wire-menu").hidePopover();
     staged = {};
     dirty = true;
     render();
