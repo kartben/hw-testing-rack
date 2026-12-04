@@ -493,7 +493,7 @@ hardware yet.
 
 ### Logic analyzer
 
-![Logic analyzer card of a DATA ×4 bay (simulated) after Capture and reset on B3.2: the settings as chips beside Capture, the decoders as chips, the buses A–H named with the Mark lane, the decoded rows under them, and the decoded table with its search](../docs/img/web-ui-analyzer.png)
+![Logic analyzer card of a DATA ×4 bay (simulated) after Capture and reset on B3.2: Capture and Settings with the settings in one line, the decoders as chips, the buses A–H named with the Mark lane, the decoded rows under them, and the decoded table with its search](../docs/img/web-ui-analyzer.png)
 
 On a DATA ×4 bay the co-processor runs gusmanb's LogicAnalyzer, and the
 bay page has a card for it (`web/analyzer-card.mjs`, served as
@@ -511,7 +511,7 @@ switched back.  The channels take the buses' names from the Wires card;
 settings and decoders stay in the browser.
 
 The card and the standalone analyzer page are one UI (`panel.mjs`).  On the
-card the settings are chips beside Capture, each opening them all; the viewer's
+card, **Settings** beside Capture opens them, and a line sums them up; the viewer's
 toolbar zooms, fits, saves, goes full screen, and its **?** lists the mouse and
 keys.  The decoded data is also a table: search it,
 click a row or walk it with the arrows, and the viewer jumps there.  A UART's

@@ -47,16 +47,12 @@ function renderChannels() {
       <span class="nm">${esc(c === MARK ? "Mark" : busName(c) || "–")}</span></label>`).join("");
 }
 
-/* The settings as chips on the capture bar: each opens them all */
+/* The settings in one line, beside the button that opens them */
 function renderSummary(t, on) {
   const [tc, te] = settings.trig.split(":");
-  const chip = (html, title) => `<button popovertarget="la-settings" title="${esc(title)}">${html}</button>`;
-  $("la-sum").innerHTML = on.length ? [
-    chip(`<b>${settings.rate / 1e6} MS/s</b>`, "Sample rate"),
-    chip(`<b>${fmtTime(t.seconds).replace(/\.0+ /, " ")}</b>`, "Duration"),
-    chip(`Trigger <b>${chTag(Number(tc))} ${te === "fall" ? "↓" : "↑"}</b>`, `Trigger: ${chName(Number(tc))}`),
-    chip(`<b>${on.length}</b> channel${on.length === 1 ? "" : "s"}`, "Channels"),
-  ].join("") : chip("Pick the channels", "Channels");
+  $("la-sum").textContent = on.length ? [`${settings.rate / 1e6} MS/s`, fmtTime(t.seconds).replace(/\.0+ /, " "),
+    `trigger ${chTag(Number(tc))} ${te === "fall" ? "↓" : "↑"}`, `${on.length} channel${on.length === 1 ? "" : "s"}`].join(" · ")
+    : "no channel picked";
 }
 
 function renderSettings() {
@@ -295,6 +291,7 @@ export function mount() {
   }
 
   $("la-more").innerHTML = icon("expand_more");
+  $("la-set-btn").insertAdjacentHTML("afterbegin", icon("tune"));
   $("la-cap").addEventListener("click", () => capture());
   /* A file picked from the capture menu: the menu goes */
   $("la-open-at").addEventListener("change", () => $("la-reset").hidePopover());

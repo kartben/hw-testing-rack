@@ -373,9 +373,8 @@ button.bnick { border: 0; background: none; padding: 0; font: inherit; font-weig
     & button:first-child { border-radius: 10px 0 0 10px; }
     & button:last-child { border-radius: 0 10px 10px 0; padding: 8px 8px;
                           border-left: 1px solid color-mix(in srgb, var(--card) 35%, transparent); } }
-  & .la-sum { display: inline-flex; flex-wrap: wrap; gap: 6px;
-    & button { font-size: 0.82rem; font-weight: 500; padding: 4px 11px; border-radius: 999px; }
-    & b { font-weight: 650; } }
+  & #la-set-btn { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px 7px 10px; }
+  & .la-sum { font-size: 0.85rem; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 0; }
   & .la-state { margin-left: auto; font-size: 0.85rem; color: var(--muted); display: inline-flex; align-items: center;
                 gap: 7px; min-width: 0;
     & i { width: 8px; height: 8px; border-radius: 50%; background: var(--c, var(--muted)); flex: none; } }
@@ -626,7 +625,8 @@ button.bnick { border: 0; background: none; padding: 0; font: inherit; font-weig
                   title="Capture and reset, open a capture"></button>
         </span>
         <button id="la-cancel" hidden>Cancel</button>
-        <span class="la-sum" id="la-sum" aria-label="Capture settings"></span>
+        <button id="la-set-btn" popovertarget="la-settings">Settings</button>
+        <span class="la-sum" id="la-sum"></span>
         <span class="la-state" id="la-state"><i></i><span>–</span></span>
         <progress id="la-prog" max="1" value="0" hidden></progress>
       </div>
