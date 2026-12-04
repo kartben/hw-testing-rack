@@ -145,6 +145,12 @@ table.matrix { border-collapse: collapse; width: 100%; font-size: 0.9rem; min-wi
 button.chk { width: 26px; height: 26px; padding: 0; border-radius: 7px; border: 1.5px solid var(--line); background: transparent; color: transparent; font-size: 0.85rem; line-height: 1;
   &[aria-pressed=true] { background: var(--ok); border-color: var(--ok); color: #fff; }
 }
+/* The Wires card's folded limits */
+.hint.limits {
+  & summary { cursor: pointer; }
+  & ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; }
+  & b { font-weight: 600; color: var(--text); }
+}
 /* USB devices: a row per port, its details folded */
 .usbdev { list-style: none; margin: 0; padding: 0;
   & > li + li { border-top: 1px solid var(--line); }
@@ -579,9 +585,15 @@ button.bnick { border: 0; background: none; padding: 0; font: inherit; font-weig
         <button class="primary" id="wire-apply" disabled>Apply</button>
         <button class="danger" id="wire-open-all" title="Every pin off the buses (then Apply)">Open all</button>
       </div>
-      <details class="hint"><summary>Limits</summary>
-        About 5 MHz SPI or SWD, 400 kHz I²C, 3 Mbd UART (estimates). Idle buses read 1 (10 kΩ pull-up to 3.3 V).
-        A port's pins stay open while its board is off or its VREF is under 0.65 V.</details>
+      <details class="hint limits"><summary>Limits</summary>
+        <ul>
+          <li><b>Speed:</b> up to about 5 MHz for SPI and SWD, 400 kHz for I²C, 3 Mbaud for UART; 1–2 MHz between
+            a 1.8 V and a 3.3 V board. Each wire goes through a switch, a resistor and a level shifter, which
+            slow its edges. These figures are estimates.
+          <li><b>Idle buses</b> read 1: a 10 kΩ pull-up to 3.3 V.</li>
+          <li><b>Safety:</b> a port's pins stay disconnected while its board is off or its VREF is under 0.65 V,
+            so nothing drives an unpowered board.</li>
+        </ul></details>
       <div class="cmd"><code id="wire-cli">bayctl wire B3 …</code><button data-copy="wire-cli">Copy</button></div>
     </section>
 
