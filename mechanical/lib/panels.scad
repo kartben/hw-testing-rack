@@ -50,10 +50,12 @@ module grooves_both(x0, len) for (f = [0, 1]) {
 }
 GROOVE_END = CARRIER_D - 2;              // closed rear end = the tray's insertion stop
 
-// tray latch: flex arm in the side wall; barb into a window through the groove core
+// tray latch: flex arm in the side wall; barb into a window through the groove core.  The arm is the wall
+// from the bed up to the runner's top, so it prints on the bed: 0.9 % at the root for the barb's 1.2
 LATCH_Y = [110, 70];                     // barb catch face (row y): left wall, right wall
-LATCH_ARM = 32;                          // 0.75 % at the root for the barb's 1.2 (docs/printed-parts-review.md)
-LATCH_SLOT = 1.0;
+LATCH_ARM = 32;
+LATCH_SLOT = 1.0;                        // in front of the arm, and over it at the root
+LATCH_FLOOR = 2.0;                       // the slit in the floor along the arm's inner face (1.2 of travel)
 BARB = 1.2;
 LATCH_WIN = 6;
 

@@ -4532,7 +4532,7 @@
 "supplier": "printed",
 "qty": 12,
 "unit_eur": 0,
-"notes": "one per bay: cover_box4 over the standing DATA board; ≈373 g more PETG, not in the filament line",
+"notes": "one per bay: cover_box4 over the standing DATA board; ≈374 g more PETG, not in the filament line",
 "unit": "pcs",
 "ext_eur": 0.0
 },
@@ -5099,8 +5099,8 @@
 {
 "part": "cap_plate",
 "qty": 4,
-"grams_each": 39.9,
-"grams_total": 159.7,
+"grams_each": 39.8,
+"grams_total": 159.1,
 "stl": "mechanical/stl/cap_plate.stl"
 },
 {
@@ -5148,8 +5148,8 @@
 {
 "part": "floor_plate",
 "qty": 4,
-"grams_each": 38.8,
-"grams_total": 155.2,
+"grams_each": 38.6,
+"grams_total": 154.5,
 "stl": "mechanical/stl/floor_plate.stl"
 },
 {
@@ -5316,8 +5316,8 @@
 {
 "part": "tray",
 "qty": 12,
-"grams_each": 82.0,
-"grams_total": 984.2,
+"grams_each": 81.5,
+"grams_total": 977.7,
 "stl": "mechanical/stl/tray.stl"
 },
 {
@@ -5338,7 +5338,7 @@
 "part": "cover_box4",
 "qty": 12,
 "grams_each": 31.1,
-"grams_total": 373.5,
+"grams_total": 373.8,
 "stl": "mechanical/stl/cover_box4.stl",
 "optional": true
 }

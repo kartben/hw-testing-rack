@@ -13,7 +13,8 @@
 // To remove a tray: pull the drawer out, press both arms inwards, slide the tray forwards.
 // Print: bottom down, PETG, 3 walls, 15 % infill, no supports (each ledge sits on its side wall,
 // its inner edge on 45° gussets with short bridges between them; over the row cable's window it bridges
-// from the fascia to the wall behind; the lips' undersides rise at 45° from the guide walls).
+// from the fascia to the wall behind, and over each latch arm's window; the lips' undersides rise at 45°
+// from the guide walls; the latch arms stand on the bed).
 include <../lib/panels.scad>
 // fascia_cutouts(): lib/carrier.scad
 
@@ -57,38 +58,52 @@ CHAIN_RAILS = [[CHAIN_FIXED_RUN_X - CHAIN_H / 2 - 1.6, ANCHOR_Y0 + ANCHOR[1] + 1
                [CHAIN_MOVING_X + CHAIN_H / 2 + 0.4, CHAIN_FIXED[1], CARRIER_D - 30]];
 
 // ------------------------------------------------------------------ shell (shared with the plates)
-// Left side wall with its runner, latch arm and barb (x <= WALL); `ly` = barb catch face.
-// a slot through the wall (along x, from x0, `len` long) between (y, z) centres a and b, its ends round
-module wall_slot(x0, len, a, b) hull() for (c = [a, b])
-    translate([x0, c[0], c[1]]) rotate([0, 90, 0]) cylinder(d = LATCH_SLOT, h = len, $fn = 24);
-
+// Left side wall with its runner and barb (x <= WALL); `ly` = barb catch face.  latch_cuts() frees the arm.
 module side_wall(d, h, ly, runner_end) {
     rh = RUNNER_Z[1] - RUNNER_Z[0];
-    sz = [RUNNER_Z[0] - LATCH_SLOT / 2, RUNNER_Z[1] + LATCH_SLOT / 2];   // the two long slots' centre lines
-    sy = ly - LATCH_SLOT / 2;
-    difference() {
-        union() {
-            cube([WALL, d, h]);
-            translate([-RUNNER_OUT, RUNNER_Y0, RUNNER_Z[0]]) cube([RUNNER_OUT + EPS, runner_end - RUNNER_Y0, rh]);
-            // its underside at 45° from the tip down to the wall: nothing overhangs as printed (the ladders'
-            // grooves take the same chamfer, lib/panels.scad › GROOVE_LIP)
-            translate([0, runner_end, 0]) rotate([90, 0, 0]) linear_extrude(runner_end - RUNNER_Y0)
-                polygon([[-RUNNER_OUT, RUNNER_Z[0] + EPS], [EPS, RUNNER_Z[0] + EPS], [EPS, RUNNER_Z[0] - RUNNER_OUT]]);
-            translate([-RUNNER_OUT, ly, RUNNER_Z[0]]) hull() {      // barb: square catch face, ramp behind
-                translate([-EPS, 0, 0]) cube([EPS, 4, rh]);
-                translate([-BARB, 0, 0]) cube([BARB, 1.5, rh]);
-            }
-        }
-        // flex arm: wall + runner between two slots, free at the front end (the barb); the slots' ends round
-        // (the root's two are the arm's stress raisers)
-        wall_slot(-RUNNER_OUT - BARB - 1, WALL + RUNNER_OUT + BARB + 2, [sy, sz[0]], [sy, sz[1]]);
-        for (z = sz) wall_slot(-RUNNER_OUT - 1, WALL + RUNNER_OUT + 2, [sy, z], [ly + LATCH_ARM - LATCH_SLOT / 2, z]);
+    cube([WALL, d, h]);
+    translate([-RUNNER_OUT, RUNNER_Y0, RUNNER_Z[0]]) cube([RUNNER_OUT + EPS, runner_end - RUNNER_Y0, rh]);
+    // its underside at 45° from the tip down to the wall: nothing overhangs as printed (the ladders'
+    // grooves take the same chamfer, lib/panels.scad › GROOVE_LIP)
+    translate([0, runner_end, 0]) rotate([90, 0, 0]) linear_extrude(runner_end - RUNNER_Y0)
+        polygon([[-RUNNER_OUT, RUNNER_Z[0] + EPS], [EPS, RUNNER_Z[0] + EPS], [EPS, RUNNER_Z[0] - RUNNER_OUT]]);
+    translate([-RUNNER_OUT, ly, RUNNER_Z[0]]) hull() {      // barb: square catch face, ramp behind
+        translate([-EPS, 0, 0]) cube([EPS, 4, rh]);
+        translate([-BARB, 0, 0]) cube([BARB, 1.5, rh]);
     }
 }
 
 module both_sides(d, h, runner_end) {
     side_wall(d, h, LATCH_Y[0], runner_end);
     translate([CARRIER_W, 0, 0]) mirror([1, 0, 0]) side_wall(d, h, LATCH_Y[1], runner_end);
+}
+
+// The flex arm: the wall (and its runner) from the bed up to the runner's top, LATCH_ARM long, free at its
+// front end (the barb).  Cut free by a slot in front of it, a slit in the floor along its inner face, and a
+// window over it up to `top`.  The window's ends rise at 45° (the wall over the arm's two ends grows from the
+// wall beside it) and over the root it starts LATCH_SLOT above the arm: nothing floats as printed, and the
+// one bridge left is the ledge over the window's top.  Left side; `ly` = barb catch face.
+module latch_cut(ly, top) {
+    s = LATCH_SLOT;
+    zr = RUNNER_Z[1];
+    root = ly + LATCH_ARM;
+    x0 = -RUNNER_OUT - BARB - 1;
+    x1 = WALL + LATCH_FLOOR;
+    translate([x0, ly - s, -1]) cube([x1 - x0, s, zr + 1 + EPS]);                   // in front of the arm
+    hull() {                                                                         // floor slit, round at the root
+        translate([WALL, ly - s, -1]) cube([LATCH_FLOOR, EPS, zr + 1]);
+        translate([WALL + LATCH_FLOOR / 2, root - LATCH_FLOOR / 2, -1]) cylinder(d = LATCH_FLOOR, h = zr + 1, $fn = 24);
+    }
+    translate([x0, 0, 0]) rotate([90, 0, 90]) linear_extrude(x1 - x0) {             // window: y, z
+        polygon([[ly - s, zr], [root - s / 2, zr], [root - s / 2, zr + s], [root - s / 2 - (top - zr - s), top],
+                 [ly - s + (top - zr), top]]);
+        translate([root - s / 2, zr + s / 2]) circle(d = s, $fn = 24);
+    }
+}
+
+module latch_cuts(top) {
+    latch_cut(LATCH_Y[0], top);
+    translate([CARRIER_W, 0, 0]) mirror([1, 0, 0]) latch_cut(LATCH_Y[1], top);
 }
 
 // hexagon relief, kept clear of `keep` (list of [x, y, r]) and of a margin along the edges
@@ -224,6 +239,7 @@ module tray() {
         for (c = cam_inserts()) translate([c[0], c[1], 0]) mirror([0, 0, 1]) insert_hole(INSERT_M3, runout = CARRIER_BOTTOM + 4 - INSERT_M3[1] + 1);
         for (b = ANCHOR_BOSSES) translate(concat(b, [ANCHOR_Z0])) insert_hole(INSERT_M3);
         fascia_cutouts();
+        latch_cuts(LEDGE_Z - LEDGE_T);
         // the visual language: R3 on the fascia's two outer vertical corners (with the ledges' front ends), a 0.5
         // chamfer on its bed edge, a 0.8 round on its top front edge between the raised ends
         for (m = [0, 1]) translate([m * CARRIER_W, 0, -EPS]) mirror([m, 0, 0])
@@ -303,6 +319,7 @@ module tie_plate(d, runner_end) {
             for (p = pegs) translate([p[0], p[1], 0]) cylinder(d = 7.5, h = CARRIER_BOTTOM + 4);
         }
         for (p = pegs) translate([p[0], p[1], -EPS]) cylinder(d = INSERT_M3[0], h = CARRIER_BOTTOM + 5);
+        latch_cuts(PLATE_WALL_H + 1);
     }
 }
 
