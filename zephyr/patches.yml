@@ -91,8 +91,10 @@ patches:
       port, where a channel never runs and never halts; a hub back at the
       same address found its interrupt IN busy for good, and nothing behind
       it was enumerated after a DATA_VIN cycle (`bayctl hub node B1
-      power-cycle`).  Nothing starts now while the port is empty.  The
-      others are not proposed upstream (the user's call).
+      power-cycle`).  Nothing starts now while the port is empty.  The same
+      commit, on main, is the user's draft PR 128318 (2026-12-04): drop it
+      when it lands.  The others are not proposed upstream (the user's
+      call).
 
   # USB host hub class: the connection is debounced before a port reset, the
   # end of the reset is polled, and a port whose resets all failed is reset
