@@ -29,7 +29,8 @@
 //   between each two (no room outside the end ports).  The comb keeps 2.1 mm off the board's face (the parts
 //   under each receptacle); the T-heads' bars reach into it, 4.7 mm wide, 1.1 mm off the USB-C left of each
 //   notch.  No port numbers: on either board port 1 is the leftmost seen from the DUT's side (docs/mechanical.md).
-// Print: as installed (bottom down), PETG, no supports; the base bridges ≤ 16 mm between its feet.
+// Print: as installed (bottom down), PETG, no supports: the base stands on a skirt round its edges, its feet and
+// posts, and bridges between them.
 include <../lib/carrier.scad>
 
 PART = "cradle";
@@ -159,6 +160,27 @@ module strip() difference() {
     translate([STRIP_X[0] - 0.1, COMB_Y[1], STRIP_TOP]) mirror([0, 1, 0]) mirror([0, 0, 1]) edge_round(STRIP_X[1] - STRIP_X[0] + 0.2);
 }
 
+// the base's skirt: walls from the floor up to the base round its outline, so that as printed its first layer bridges
+// between them, the feet and the posts (hanging off the feet alone, its free edges fell: a print of 2026-12-04).  Its
+// front wall stands LEG_RELIEF[1] behind the board's rear face, clear of the receptacles' lower stakes (4.5 mm up the
+// board).  Round each boss it keeps the feet's 0.4 mm; a ring round the third one, cut where the base stops short of
+// the cable window.  Nothing thinner than two lines
+SKIRT = 1.6;
+module skirt() {
+    o = [[X_L, Y_R + LEG_RELIEF[1]], [2 * X_MID - X_L, Y_R + LEG_RELIEF[1]], [2 * X_MID - X_L, WIN_Y - 1],
+         [WIN_X - 1, WIN_Y - 1], [WIN_X - 1, BASE_Y1], [X_L, BASE_Y1]];
+    offset(delta = 0.4) offset(delta = -0.4) difference() {
+        intersection() {
+            polygon(o);
+            union() {
+                difference() { polygon(o); offset(delta = -SKIRT) polygon(o); }
+                translate(BOSSES[2]) circle(d = BOSS_D + 4);
+            }
+        }
+        for (b = BOSSES) translate(b) circle(d = BOSS_D + 0.8);
+    }
+}
+
 module cradle() {
     difference() {
         union() {
@@ -170,6 +192,8 @@ module cradle() {
                 cube([2 * X_MID - 2 * X_L, BASE_Y1 - Y_R, BASE[1]]);
                 translate([WIN_X - 1 - X_L, WIN_Y - 1 - Y_R, -EPS]) cube([100, 100, BASE[1] + 2 * EPS]);
             }
+            // the skirt under the base's edges, from the floor
+            translate([0, 0, V2_Z0]) linear_extrude(BASE[0] - V2_Z0 + EPS) skirt();
             // feet round the bosses (the base's supports while printing; clear of the bosses in the drawer)
             for (b = [BOSSES[0], BOSSES[1]]) translate([b[0], b[1], V2_Z0]) difference() {
                 cylinder(d = BOSS_D + 4, h = BASE[0] - V2_Z0 + EPS);
