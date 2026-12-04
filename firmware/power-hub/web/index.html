@@ -79,22 +79,70 @@ button.bay {
   &[data-state=lost], &[data-state=failed], &[data-state=incompatible] { --c: var(--lost); border-style: dashed;
     & .pos { color: var(--muted); } }
 }
+/* The header: what is wrong first, then the contract and the rack bus, each opening its panel;
+   the chips wrap between the name and the access pill */
+header { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; }
+header .chips { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px; }
+.chips .alerts { display: contents; }
+.chip {
+  --c: var(--idle);
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px 4px 10px; border-radius: 999px;
+  font-size: 0.85rem; font-weight: 550; line-height: 1.45; font-variant-numeric: tabular-nums; white-space: nowrap;
+  color: var(--text); background: var(--soft); border: 1px solid var(--line);
+  & .i { color: var(--c); }
+  & .chev { width: 14px; height: 14px; color: var(--muted); }
+  &.al { --c: var(--service); color: var(--c); padding-right: 10px;
+         background: color-mix(in srgb, var(--c) 11%, transparent); border-color: color-mix(in srgb, var(--c) 30%, transparent); }
+  &.al.bad { --c: var(--fault); }
+  &.al .chev { color: inherit; }
+  &[aria-expanded=true] { border-color: color-mix(in srgb, var(--text) 30%, var(--line)); }
+  &[hidden] { display: none; }
+}
+/* A chip's panel: the whole card, under the chip (centred where anchors are not supported) */
+.panel {
+  width: min(392px, calc(100vw - 16px)); padding: 16px 18px 18px; flex-direction: column; gap: 14px;
+  border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); color: var(--text);
+  box-shadow: 0 16px 40px #0005;
+  &:popover-open { display: flex; }
+  & > h2 { margin: 0; font-size: 0.8rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em;
+           color: var(--muted); display: flex; justify-content: space-between; gap: 12px; }
+  & > h2 span { text-transform: none; letter-spacing: 0; font-weight: 500; }
+}
+@supports (position-area: bottom) {
+  .panel { inset: auto; margin: 8px 0; position-area: bottom span-left; position-try-fallbacks: flip-inline, flip-block; }
+  @media (max-width: 720px) { .panel { position-area: bottom span-all; justify-self: center; } }
+}
+/* A bay's popup: its state and links, its details folded, the actions; the ones that cut power apart */
 #node-menu {
-  margin: 0; inset: auto; position: fixed; min-width: 240px; padding: 6px;
+  margin: 0; inset: auto; position: absolute; width: 236px; padding: 6px;
   border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--text);
   box-shadow: 0 12px 36px #0004;
-  & header { display: block; padding: 6px 10px 8px; margin: 0 0 4px; border-bottom: 1px solid var(--line); }
-  & header b { font-size: 1rem; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-  & header b span { font-size: 0.78rem; font-weight: 550; color: var(--muted); }
-  & header small { display: block; color: var(--muted); font: 0.75rem/1.4 var(--mono); margin-top: 2px; white-space: pre-line; }
+  & .hd { --c: var(--idle); display: flex; align-items: center; gap: 8px; padding: 4px 2px 2px 10px; }
+  & .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c); flex: none;
+           box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 18%, transparent); }
+  & .hd b { font-size: 1rem; font-weight: 650; }
+  & .hd .st { flex: 1; color: var(--c); font-size: 0.84rem; font-weight: 550; white-space: nowrap; }
+  & .ib { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; color: var(--muted); }
+  & .ib:hover { background: var(--soft); color: var(--text); }
+  & .ib[data-camera=active] { color: var(--fault); }
+  & .meta { display: flex; align-items: center; gap: 4px; width: 100%; padding: 2px 8px 6px 28px; border: 0; border-radius: 6px;
+            background: none; font: 0.75rem/1.4 var(--mono); color: var(--muted); text-align: left; }
+  & .meta:hover { color: var(--text); }
+  & .meta .i { width: 14px; height: 14px; transition: rotate 0.2s; }
+  & .meta[aria-expanded=true] .i { rotate: 180deg; }
+  & .kv { grid-template-columns: auto 1fr; gap: 3px 12px; margin: 0 8px 6px 28px; font-size: 0.78rem; }
+  & .kv > div:not([hidden]) { display: contents; }
+  & .kv dt { white-space: nowrap; }
+  & .kv dd { text-align: left; font: 0.76rem/1.5 var(--mono); user-select: all; white-space: nowrap; }
   & hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
-  & button, & a { display: block; width: 100%; text-align: left; padding: 7px 10px; border: 0; border-radius: 8px;
-                  background: none; font: inherit; font-weight: 500; color: inherit; text-decoration: none; cursor: pointer; }
-  & button:hover, & a:hover { background: var(--soft); }
-  & .danger { color: var(--fault); }
+  & .act { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 10px; border: 0; border-radius: 8px;
+           background: none; font-size: 0.92rem; font-weight: 500; color: inherit; text-align: left; }
+  & .act .i { width: 18px; height: 18px; color: var(--muted); }
+  & .act:hover { background: var(--soft); }
+  & .act.danger, & .act.danger .i { color: var(--fault); }
+  & .act.danger:hover { background: color-mix(in srgb, var(--fault) 10%, transparent); }
   & [hidden] { display: none; }
 }
-.banner[data-show] { display: flex; }
 .actions[hidden] { display: none; }
 .pill.access {
   --c: var(--idle);
@@ -111,6 +159,8 @@ body:not([data-admin]) [data-admin-only] { opacity: 0.55; }
            & .acts { grid-column: 3; } }
   .bays { display: grid; grid-template-columns: 1fr 1fr; } button.bay { width: 100%; }
   button.bay .w { display: none; }
+  header { grid-template-columns: minmax(0, 1fr) auto; }
+  header .chips { grid-column: 1 / -1; grid-row: 2; justify-content: flex-start; }
 }
 </style>
 </head>
@@ -124,53 +174,16 @@ body:not([data-admin]) [data-admin-only] { opacity: 0.55; }
         <div class="sub" id="where">connecting…</div>
       </div>
     </div>
+    <div class="chips">
+      <span class="alerts" id="alerts" role="status"></span>
+      <button class="chip" id="chip-pd" popovertarget="panel-pd" title="USB-C PD"><svg class="i" data-i="bolt"></svg><span id="chip-pd-text">–</span><svg class="i chev" data-i="expand_more"></svg></button>
+      <button class="chip" id="chip-bus" popovertarget="panel-bus" title="Rack bus"><svg class="i" data-i="lan"></svg><span id="chip-bus-text">–</span><svg class="i chev" data-i="expand_more"></svg></button>
+      <button class="chip al" id="chip-fw" popovertarget="panel-bus" title="The hub's firmware" hidden><svg class="i" data-i="memory"></svg><span id="chip-fw-text"></span></button>
+    </div>
     <button class="pill access" id="access-pill" hidden></button>
-    <span class="pill" id="state">offline</span>
   </header>
 
-  <div class="banner" role="alert"><span id="fault-text"></span></div>
-
   <main>
-    <div class="cards">
-      <section class="card">
-        <h2>USB-C PD <span id="contract">—</span></h2>
-        <div class="readings">
-          <div class="reading"><b id="v">–</b><small>volts</small></div>
-          <div class="reading"><b id="a">–</b><small>amps, rows</small></div>
-          <div class="reading"><b id="w">–</b><small>watts, rows</small></div>
-        </div>
-        <svg class="spark" id="pd-spark" viewBox="0 0 120 40" preserveAspectRatio="none" aria-label="The rows' power, last two minutes">
-          <polygon points=""/><polyline points=""/>
-        </svg>
-        <div class="pdos" id="pdos" aria-label="What the charger offers"></div>
-        <div class="actions">
-          <div class="seg" role="radiogroup" aria-label="Contract to ask for" data-admin-only>
-            <label><input type="radio" name="pref" value="epr">28 V EPR when offered</label>
-            <label><input type="radio" name="pref" value="20v">20 V</label>
-          </div>
-        </div>
-      </section>
-
-      <section class="card">
-        <h2>Rack bus <span id="bus">—</span></h2>
-        <div class="readings">
-          <div class="reading"><b id="n-nodes">–</b><small>nodes</small></div>
-          <div class="reading"><b id="n-fps">–</b><small>frames / s</small></div>
-          <div class="reading"><b id="n-err">–</b><small>errors</small></div>
-        </div>
-        <dl>
-          <dt>Bus</dt><dd id="can-state">–</dd>
-          <dt>Enumerated</dt><dd id="enum">–</dd>
-          <dt>PD sink</dt><dd id="sink">–</dd>
-          <dt>Firmware</dt><dd id="fw">–</dd>
-        </dl>
-        <div class="actions">
-          <button id="btn-enum" data-admin-only>Re-enumerate</button>
-          <button id="btn-fw" data-admin-only hidden>Update firmware…</button>
-        </div>
-      </section>
-    </div>
-
     <section class="card rows">
       <h2>Rows <span id="rows-meta">—</span></h2>
       <div class="budget"><div class="bar" id="budget-bar"></div></div>
@@ -187,6 +200,43 @@ body:not([data-admin]) [data-admin-only] { opacity: 0.55; }
   </main>
 
   <footer><span id="uptime"></span><span id="foot-faults"></span><a href="/api/status">/api/status</a><a href="/metrics">/metrics</a></footer>
+</div>
+
+<div class="panel" id="panel-pd" popover>
+  <h2>USB-C PD <span id="contract">—</span></h2>
+  <div class="readings">
+    <div class="reading"><b id="v">–</b><small>volts</small></div>
+    <div class="reading"><b id="a">–</b><small>amps, rows</small></div>
+    <div class="reading"><b id="w">–</b><small>watts, rows</small></div>
+  </div>
+  <svg class="spark" id="pd-spark" viewBox="0 0 120 40" preserveAspectRatio="none" aria-label="The rows' power, last two minutes">
+    <polygon points=""/><polyline points=""/>
+  </svg>
+  <div class="pdos" id="pdos" aria-label="What the charger offers"></div>
+  <div class="actions">
+    <div class="seg" role="radiogroup" aria-label="Contract to ask for" data-admin-only>
+      <label><input type="radio" name="pref" value="epr">28 V EPR when offered</label>
+      <label><input type="radio" name="pref" value="20v">20 V</label>
+    </div>
+  </div>
+</div>
+<div class="panel" id="panel-bus" popover>
+  <h2>Rack bus <span id="bus">—</span></h2>
+  <div class="readings">
+    <div class="reading"><b id="n-nodes">–</b><small>nodes</small></div>
+    <div class="reading"><b id="n-fps">–</b><small>frames / s</small></div>
+    <div class="reading"><b id="n-err">–</b><small>errors</small></div>
+  </div>
+  <dl>
+    <dt>Bus</dt><dd id="can-state">–</dd>
+    <dt>Enumerated</dt><dd id="enum">–</dd>
+    <dt>PD sink</dt><dd id="sink">–</dd>
+    <dt>Firmware</dt><dd id="fw">–</dd>
+  </dl>
+  <div class="actions">
+    <button id="btn-enum" data-admin-only>Re-enumerate</button>
+    <button id="btn-fw" data-admin-only hidden>Update firmware…</button>
+  </div>
 </div>
 
 <dialog id="confirm">
@@ -233,16 +283,24 @@ body:not([data-admin]) [data-admin-only] { opacity: 0.55; }
   </form>
 </dialog>
 <div id="node-menu" popover>
-  <header><b id="nm-pos"></b><small id="nm-meta"></small></header>
-  <a id="nm-open" target="_blank" rel="noopener">Open the bay's page ↗</a>
-  <a id="nm-cam" target="_blank" rel="noopener" hidden>Camera: live view ↗</a>
-  <hr id="nm-sep">
-  <button data-node-act="identify" data-admin-only>Identify: blink its LED</button>
-  <button data-node-act="reset" data-admin-only>Reset the board</button>
-  <button data-node-act="bootloader" data-admin-only>Board into its bootloader</button>
-  <button id="nm-power" data-node-act="power-on" data-admin-only>Power on the board</button>
-  <button data-node-act="power-cycle" class="danger" data-admin-only>Power-cycle the board</button>
-  <button data-node-act="reboot" class="danger" data-admin-only>Reboot the bay node</button>
+  <div class="hd"><span class="dot"></span><b id="nm-pos"></b><span class="st" id="nm-state"></span>
+    <a class="ib" id="nm-cam" target="_blank" rel="noopener" aria-label="Camera: live view"><svg class="i" data-i="videocam"></svg></a>
+    <a class="ib" id="nm-open" target="_blank" rel="noopener" aria-label="Open the bay's page"><svg class="i" data-i="open_in_new"></svg></a></div>
+  <button class="meta" id="nm-meta" aria-expanded="false" aria-controls="nm-details" title="Details"><span id="nm-line"></span><svg class="i" data-i="expand_more"></svg></button>
+  <dl class="kv" id="nm-details" hidden>
+    <div><dt>Node</dt><dd id="nm-id"></dd></div>
+    <div><dt>MAC</dt><dd id="nm-mac"></dd></div>
+    <div><dt>DATA lead</dt><dd id="nm-lead"></dd></div>
+    <div><dt>Granted</dt><dd id="nm-grant"></dd></div>
+  </dl>
+  <hr>
+  <button class="act" data-node-act="identify" data-admin-only title="Blink its LED"><svg class="i" data-i="lightbulb"></svg>Identify</button>
+  <button class="act" data-node-act="reset" data-admin-only title="Reset the board"><svg class="i" data-i="restart_alt"></svg>Reset</button>
+  <button class="act" data-node-act="bootloader" data-admin-only title="The board into its bootloader"><svg class="i" data-i="system_update_alt"></svg>Bootloader</button>
+  <hr>
+  <button class="act danger" id="nm-power" data-node-act="power-off" data-admin-only><svg class="i" data-i="power_settings_new"></svg><span>Power off</span></button>
+  <button class="act danger" data-node-act="power-cycle" data-admin-only title="Power-cycle the board"><svg class="i" data-i="refresh"></svg>Power cycle</button>
+  <button class="act danger" data-node-act="reboot" data-admin-only title="Reboot the bay node"><svg class="i" data-i="router"></svg>Reboot node</button>
 </div>
 
 <template id="t-row">
@@ -251,7 +309,7 @@ body:not([data-admin]) [data-admin-only] { opacity: 0.55; }
     <div class="head"><span class="st"></span><span class="note"></span></div>
     <div class="bays-cell"></div>
     <div class="acts" data-admin-only>
-      <button class="icon" data-row-act="cycle"><svg class="i" viewBox="0 -960 960 960" aria-hidden="true"><path d="M480-160q-134 0-227-93t-93-227q0-134 93-227t227-93q69 0 132 28.5T720-690v-70q0-17 11.5-28.5T760-800q17 0 28.5 11.5T800-760v200q0 17-11.5 28.5T760-520H560q-17 0-28.5-11.5T520-560q0-17 11.5-28.5T560-600h128q-32-56-87.5-88T480-720q-100 0-170 70t-70 170q0 100 70 170t170 70q68 0 124.5-34.5T692-367q8-14 22.5-19.5t29.5-.5q16 5 23 21t-1 30q-41 80-117 128t-169 48Z"/></svg></button>
+      <button class="icon" data-row-act="cycle"><svg class="i" data-i="refresh"></svg></button>
       <button data-row-act="toggle"></button>
     </div>
   </li>
@@ -310,10 +368,37 @@ function renderPd(pd) {
 /* STATUS byte 6 of the bay (docs/rack-protocol.md); its camera serves on 8081 */
 const CAM_LABEL = { ready: "camera", active: "camera in use" };
 const CAM_PORT = 8081;
+const NODE_COLOR = { attached: "--attached", enumerated: "--usbip", usbip: "--usbip", classic: "--classic",
+  service: "--service", fault: "--fault", lost: "--lost", failed: "--lost", incompatible: "--lost", off: "--idle" };
 
-/* Material Symbols Rounded (Google, Apache-2.0) */
-const ICON_CAM = `<svg class="i cam" viewBox="0 -960 960 960"><path d="M480-260q75 0 127.5-52.5T660-440q0-75-52.5-127.5T480-620q-75 0-127.5 52.5T300-440q0 75 52.5 127.5T480-260Zm0-80q-42 0-71-29t-29-71q0-42 29-71t71-29q42 0 71 29t29 71q0 42-29 71t-71 29ZM160-120q-33 0-56.5-23.5T80-200v-480q0-33 23.5-56.5T160-760h126l50-54q11-12 26.5-19t32.5-7h170q17 0 32.5 7t26.5 19l50 54h126q33 0 56.5 23.5T880-680v480q0 33-23.5 56.5T800-120H160Zm0-80h640v-480H638l-73-80H395l-73 80H160v480Zm320-240Z"/></svg>`;
-const ICON_WARN = `<svg class="i" viewBox="0 -960 960 960" aria-hidden="true"><path d="M109-120q-11 0-20-5.5T75-140q-5-9-5.5-19.5T75-180l370-640q6-10 15.5-15t19.5-5q10 0 19.5 5t15.5 15l370 640q6 10 5.5 20.5T885-140q-5 9-14 14.5t-20 5.5H109Zm69-80h604L480-720 178-200Zm302-40q17 0 28.5-11.5T520-280q0-17-11.5-28.5T480-320q-17 0-28.5 11.5T440-280q0 17 11.5 28.5T480-240Zm0-120q17 0 28.5-11.5T520-400v-120q0-17-11.5-28.5T480-560q-17 0-28.5 11.5T440-520v120q0 17 11.5 28.5T480-360Zm0-100Z"/></svg>`;
+/* Material Symbols Rounded (Google, Apache-2.0), on their 960 grid: <svg data-i="name"> in the markup */
+const ICON = {
+  bolt: "m422-232 207-248H469l29-227-185 267h139l-30 208Zm-62-128H236q-24 0-35.5-21.5T203-423l299-430q10-14 26-19.5t33 .5q17 6 25 21t6 32l-32 259h155q26 0 36.5 23t-6.5 43L416-100q-11 13-27 17t-31-3q-15-7-23.5-21.5T328-139l32-221Zm111-110Z",
+  lan: "M120-160v-120q0-33 23.5-56.5T200-360h40v-80q0-33 23.5-56.5T320-520h120v-80h-40q-33 0-56.5-23.5T320-680v-120q0-33 23.5-56.5T400-880h160q33 0 56.5 23.5T640-800v120q0 33-23.5 56.5T560-600h-40v80h120q33 0 56.5 23.5T720-440v80h40q33 0 56.5 23.5T840-280v120q0 33-23.5 56.5T760-80H600q-33 0-56.5-23.5T520-160v-120q0-33 23.5-56.5T600-360h40v-80H320v80h40q33 0 56.5 23.5T440-280v120q0 33-23.5 56.5T360-80H200q-33 0-56.5-23.5T120-160Zm280-520h160v-120H400v120ZM200-160h160v-120H200v120Zm400 0h160v-120H600v120ZM480-680ZM360-280Zm240 0Z",
+  memory: "M360-400v-160q0-17 11.5-28.5T400-600h160q17 0 28.5 11.5T600-560v160q0 17-11.5 28.5T560-360H400q-17 0-28.5-11.5T360-400Zm80-40h80v-80h-80v80Zm-80 280v-40h-80q-33 0-56.5-23.5T200-280v-80h-40q-17 0-28.5-11.5T120-400q0-17 11.5-28.5T160-440h40v-80h-40q-17 0-28.5-11.5T120-560q0-17 11.5-28.5T160-600h40v-80q0-33 23.5-56.5T280-760h80v-40q0-17 11.5-28.5T400-840q17 0 28.5 11.5T440-800v40h80v-40q0-17 11.5-28.5T560-840q17 0 28.5 11.5T600-800v40h80q33 0 56.5 23.5T760-680v80h40q17 0 28.5 11.5T840-560q0 17-11.5 28.5T800-520h-40v80h40q17 0 28.5 11.5T840-400q0 17-11.5 28.5T800-360h-40v80q0 33-23.5 56.5T680-200h-80v40q0 17-11.5 28.5T560-120q-17 0-28.5-11.5T520-160v-40h-80v40q0 17-11.5 28.5T400-120q-17 0-28.5-11.5T360-160Zm320-120v-400H280v400h400ZM480-480Z",
+  expand_more: "M480-362q-8 0-15-2.5t-13-8.5L268-557q-11-11-11-28t11-28q11-11 28-11t28 11l156 156 156-156q11-11 28-11t28 11q11 11 11 28t-11 28L508-373q-6 6-13 8.5t-15 2.5Z",
+  warning: "M109-120q-11 0-20-5.5T75-140q-5-9-5.5-19.5T75-180l370-640q6-10 15.5-15t19.5-5q10 0 19.5 5t15.5 15l370 640q6 10 5.5 20.5T885-140q-5 9-14 14.5t-20 5.5H109Zm69-80h604L480-720 178-200Zm302-40q17 0 28.5-11.5T520-280q0-17-11.5-28.5T480-320q-17 0-28.5 11.5T440-280q0 17 11.5 28.5T480-240Zm0-120q17 0 28.5-11.5T520-400v-120q0-17-11.5-28.5T480-560q-17 0-28.5 11.5T440-520v120q0 17 11.5 28.5T480-360Zm0-100Z",
+  error: "M480-280q17 0 28.5-11.5T520-320q0-17-11.5-28.5T480-360q-17 0-28.5 11.5T440-320q0 17 11.5 28.5T480-280Zm0-160q17 0 28.5-11.5T520-480v-160q0-17-11.5-28.5T480-680q-17 0-28.5 11.5T440-640v160q0 17 11.5 28.5T480-440Zm0 360q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Zm0-80q134 0 227-93t93-227q0-134-93-227t-227-93q-134 0-227 93t-93 227q0 134 93 227t227 93Zm0-320Z",
+  videocam: "M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h480q33 0 56.5 23.5T720-720v180l126-126q10-10 22-5t12 19v344q0 14-12 19t-22-5L720-420v180q0 33-23.5 56.5T640-160H160Zm0-80h480v-480H160v480Zm0 0v-480 480Z",
+  open_in_new: "M200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h240q17 0 28.5 11.5T480-800q0 17-11.5 28.5T440-760H200v560h560v-240q0-17 11.5-28.5T800-480q17 0 28.5 11.5T840-440v240q0 33-23.5 56.5T760-120H200Zm560-584L416-360q-11 11-28 11t-28-11q-11-11-11-28t11-28l344-344H600q-17 0-28.5-11.5T560-800q0-17 11.5-28.5T600-840h200q17 0 28.5 11.5T840-800v200q0 17-11.5 28.5T800-560q-17 0-28.5-11.5T760-600v-104Z",
+  lightbulb: "M480-80q-33 0-56.5-23.5T400-160h160q0 33-23.5 56.5T480-80ZM360-200q-17 0-28.5-11.5T320-240q0-17 11.5-28.5T360-280h240q17 0 28.5 11.5T640-240q0 17-11.5 28.5T600-200H360Zm-30-120q-69-41-109.5-110T180-580q0-125 87.5-212.5T480-880q125 0 212.5 87.5T780-580q0 81-40.5 150T630-320H330Zm24-80h252q45-32 69.5-79T700-580q0-92-64-156t-156-64q-92 0-156 64t-64 156q0 54 24.5 101t69.5 79Zm126 0Z",
+  restart_alt: "M393-132q-103-29-168-113.5T160-440q0-57 19-108.5t54-94.5q11-12 27-12.5t29 12.5q11 11 11.5 27T290-586q-24 31-37 68t-13 78q0 81 47.5 144.5T410-209q13 4 21.5 15t8.5 24q0 20-14 31.5t-33 6.5Zm174 0q-19 5-33-7t-14-32q0-12 8.5-23t21.5-15q75-24 122.5-87T720-440q0-100-70-170t-170-70h-3l16 16q11 11 11 28t-11 28q-11 11-28 11t-28-11l-84-84q-6-6-8.5-13t-2.5-15q0-8 2.5-15t8.5-13l84-84q11-11 28-11t28 11q11 11 11 28t-11 28l-16 16h3q134 0 227 93t93 227q0 109-65 194T567-132Z",
+  system_update_alt: "M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h160q17 0 28.5 11.5T360-760q0 17-11.5 28.5T320-720H160v480h640v-480H640q-17 0-28.5-11.5T600-760q0-17 11.5-28.5T640-800h160q33 0 56.5 23.5T880-720v480q0 33-23.5 56.5T800-160H160Zm280-336v-264q0-17 11.5-28.5T480-800q17 0 28.5 11.5T520-760v264l76-76q11-11 28-11t28 11q11 11 11 28t-11 28L508-372q-12 12-28 12t-28-12L308-516q-11-11-11-28t11-28q11-11 28-11t28 11l76 76Z",
+  power_settings_new: "M440-480v-320q0-17 11.5-28.5T480-840q17 0 28.5 11.5T520-800v320q0 17-11.5 28.5T480-440q-17 0-28.5-11.5T440-480Zm40 360q-74 0-139.5-28.5T226-226q-49-49-77.5-114.5T120-480q0-69 25.5-132.5T217-726q11-12 28-12t29 12q11 11 10 27.5T272-669q-34 38-53 86.5T200-480q0 116 82 198t198 82q117 0 198.5-82T760-480q0-54-19-103.5T687-671q-11-12-11.5-28t10.5-27q12-12 29-12t28 12q47 50 72 113.5T840-480q0 74-28.5 139.5t-77 114.5q-48.5 49-114 77.5T480-120Z",
+  refresh: "M480-160q-134 0-227-93t-93-227q0-134 93-227t227-93q69 0 132 28.5T720-690v-70q0-17 11.5-28.5T760-800q17 0 28.5 11.5T800-760v200q0 17-11.5 28.5T760-520H560q-17 0-28.5-11.5T520-560q0-17 11.5-28.5T560-600h128q-32-56-87.5-88T480-720q-100 0-170 70t-70 170q0 100 70 170t170 70q68 0 124.5-34.5T692-367q8-14 22.5-19.5t29.5-.5q16 5 23 21t-1 30q-41 80-117 128t-169 48Z",
+  router: "M200-120q-33 0-56.5-23.5T120-200v-160q0-33 23.5-56.5T200-440h400v-120q0-17 11.5-28.5T640-600q17 0 28.5 11.5T680-560v120h80q33 0 56.5 23.5T840-360v160q0 33-23.5 56.5T760-120H200Zm0-80h560v-160H200v160Zm80-40q17 0 28.5-11.5T320-280q0-17-11.5-28.5T280-320q-17 0-28.5 11.5T240-280q0 17 11.5 28.5T280-240Zm140 0q17 0 28.5-11.5T460-280q0-17-11.5-28.5T420-320q-17 0-28.5 11.5T380-280q0 17 11.5 28.5T420-240Zm140 0q17 0 28.5-11.5T600-280q0-17-11.5-28.5T560-320q-17 0-28.5 11.5T520-280q0 17 11.5 28.5T560-240Zm80-420q-11 0-20 2t-18 6q-16 7-32.5 6T541-659q-12-12-11.5-29t14.5-25q21-13 45.5-20t50.5-7q27 0 51 7t45 20q14 8 14.5 25T739-659q-12 12-29 13t-33-6q-8-4-17.5-6t-19.5-2Zm0-140q-39 0-74.5 11.5T500-755q-14 10-30.5 9T442-758q-12-12-12-28t13-26q41-32 91-50t106-18q56 0 106 18t91 50q13 10 13 26t-12 28q-11 11-27.5 12t-30.5-9q-30-22-65.5-33.5T640-800ZM200-200v-160 160Z",
+};
+const icon = (name, cls = "i") =>
+  `<svg class="${cls}" viewBox="0 -960 960 960" aria-hidden="true"><path d="${ICON[name]}"/></svg>`;
+for (const root of [document, $("t-row").content]) {
+  for (const svg of root.querySelectorAll("svg[data-i]")) {
+    svg.setAttribute("viewBox", "0 -960 960 960");
+    svg.setAttribute("aria-hidden", "true");
+    svg.innerHTML = `<path d="${ICON[svg.dataset.i]}"/>`;
+  }
+}
+const ICON_CAM = icon("videocam", "i cam");
+const ICON_WARN = icon("warning");
 /* The DATA board on a bay's lead (STATUS byte 6) */
 const DATA_LABEL = { x4: ["×4", "DATA ×4"], x6: ["×6", "DATA ×6"], unknown: ["?", "an unknown board on the DATA lead"] };
 
@@ -413,24 +498,57 @@ function renderBus(s) {
   $("btn-fw").hidden = !s.firmware;
 }
 
+/* What is wrong, as chips before the contract's: [icon, text, title, bad] */
+function alertsOf(s) {
+  const out = [], pd = s.pd, c = pd.contract;
+  const rows = (pick) => s.rows.filter(pick).map((r) => r.name);
+  const rowsText = (names, what) => `Row${names.length > 1 ? "s" : ""} ${names.join(", ")} ${what}`;
+  const fault = rows((r) => r.fault), shed = rows((r) => r.state === "shed");
+  const lost = s.rows.flatMap((r) => r.nodes).filter((n) => n.state === "lost").map((n) => n.pos);
+  if (fault.length) out.push(["error", rowsText(fault, "fault"), "eFuse in current limit (1.6 A)", true]);
+  if (shed.length) out.push(["warning", rowsText(shed, "shed"), "Over the PD budget: back on when there is room"]);
+  if (lost.length) out.push(["error", `${lost.join(", ")} no answer`, "Silent on the rack bus", true]);
+  if (s.can.state !== "error-active") out.push(["error", `CAN ${s.can.state}`, "Rack bus", s.can.state !== "error-warning"]);
+  /* No contract at all: the contract's own chip says so */
+  if (c && !pd.pg) out.push(["error", "PD power not good", "The PD sink's PG is high", true]);
+  else if (c && !pd.final) out.push(["warning", "Contract settling", `Asked for ${pd.asked_mv / 1000} V`]);
+  if (pd.epr_refused) out.push(["warning", "28 V refused", "The charger refused 28 V EPR: on 20 V"]);
+  return out;
+}
+
+/* Replaced only when they change: the region is announced */
+let alertsHtml = "";
+function showAlerts(list) {
+  const html = list.map(([i, text, title, bad]) =>
+    `<span class="chip al${bad ? " bad" : ""}" title="${title}">${icon(i)}${text}</span>`).join("");
+  if (html !== alertsHtml) $("alerts").innerHTML = alertsHtml = html;
+}
+
+/* The header's chips: the alerts, the contract, the rack bus, a firmware on trial.  The two
+   chips and the firmware one stay the same elements: their panels hang from them. */
+function renderChips(s) {
+  showAlerts(alertsOf(s));
+  const c = s.pd.contract, shed = Boolean(s.budget.shed), pd = $("chip-pd");
+  pd.style.setProperty("--c", `var(${!c ? "--fault" : shed ? "--service" : c.epr ? "--ok" : "--pd"})`);
+  pd.classList.toggle("al", shed || !c);
+  $("chip-pd-text").textContent = c ? `${c.mv / 1000} V · ${c.ma / 1000} A${c.epr ? " EPR" : ""}` : "No PD charger";
+  const can = s.can;
+  $("chip-bus").style.setProperty("--c", `var(${can.state !== "error-active" ? "--fault"
+    : can.errors || can.lost ? "--service" : "--ok"})`);
+  $("chip-bus-text").textContent = plural(can.nodes, "node");
+  $("chip-fw").hidden = !s.firmware?.trial;
+  $("chip-fw-text").textContent = s.firmware?.trial ? `fw ${s.firmware.version} on trial` : "";
+}
+
 function render(s) {
   last = s;
   const [state, color, label] = hubState(s);
   document.body.dataset.state = state;
   document.documentElement.style.setProperty("--state", `var(${color})`);
-  $("state").textContent = label;
   $("name").textContent = "Rack";
   document.title = `Rack · ${label}`;
-  $("where").textContent = [`${s.hostname}.local`, s.ip, `${s.can.nodes} bays`].join(" · ");
-  const bad = s.rows.filter((r) => r.fault).map((r) => r.name);
-  const lostNodes = s.rows.flatMap((r) => r.nodes).filter((n) => n.state === "lost").map((n) => n.pos);
-  const alerts = [
-    bad.length && `Row ${bad.join(", ")}: eFuse in current limit (1.6 A)`,
-    lostNodes.length && `Bay ${lostNodes.join(", ")}: no answer on rack bus`,
-    s.can.state !== "error-active" && `Rack bus: ${s.can.state}`,
-  ].filter(Boolean);
-  $("fault-text").textContent = alerts.join(" · ");
-  $("fault-text").parentElement.toggleAttribute("data-show", alerts.length > 0);
+  $("where").textContent = [`${s.hostname}.local`, s.ip].join(" · ");
+  renderChips(s);
   renderAccess(s.access);
   renderPd(s.pd);
   renderRows(s);
@@ -439,6 +557,25 @@ function render(s) {
   const totalFaults = s.rows.reduce((sum, r) => sum + (r.faults ?? 0), 0);
   $("foot-faults").textContent = `${plural(totalFaults, "fault")} since boot`
     + (s.budget.sheds ? ` · ${plural(s.budget.sheds, "shed")}` : "");
+  /* An open popup follows its bay; it closes with its row */
+  if (menuId !== null && $("node-menu").matches(":popover-open")) {
+    const n = nodeById(menuId);
+    if (n) fillMenu(n);
+    else $("node-menu").hidePopover();
+  }
+}
+
+/* The chip a panel was opened from looks pressed */
+let opener = null;
+document.querySelector("header .chips").addEventListener("click", (ev) => {
+  opener = ev.target.closest("[popovertarget]") ?? opener;
+});
+for (const panel of document.querySelectorAll(".panel")) {
+  panel.addEventListener("toggle", (ev) => {
+    for (const chip of document.querySelectorAll(`[popovertarget="${panel.id}"]`)) {
+      chip.setAttribute("aria-expanded", String(ev.newState === "open" && chip === opener));
+    }
+  });
 }
 
 /* --- Admin: the page's actions are signed with the hub's admin key ----------- */
@@ -580,56 +717,84 @@ $("btn-events-more").addEventListener("click", () => {
   drawEvents();
 });
 
-let menuNode = null;
+/* A bay's popup: filled from its node at every status, its details folded or not as left */
+let menuId = null;
+const nodeById = (id) => last?.rows.flatMap((r) => r.nodes).find((n) => n.id === id);
+const hasIp = (n) => Boolean(n.ip && n.ip !== "0.0.0.0");
+
+function fillMenu(n) {
+  const ip = hasIp(n);
+  $("node-menu").querySelector(".hd").style.setProperty("--c", `var(${NODE_COLOR[n.state] ?? "--idle"})`);
+  $("nm-pos").textContent = n.pos;
+  $("nm-state").textContent = NODE_LABEL[n.state] ?? n.state;
+  const open = $("nm-open"), cam = $("nm-cam");
+  open.hidden = !ip;
+  open.href = `http://${n.ip}/`;
+  open.title = `Open the bay's page (${n.ip})`;
+  cam.hidden = !ip || !CAM_LABEL[n.camera];
+  cam.href = `http://${n.ip}:${CAM_PORT}/stream.mjpg`;
+  cam.dataset.camera = n.camera;
+  cam.title = n.camera === "active" ? "Camera: live view (in use)" : "Camera: live view";
+  $("nm-line").textContent = [ip ? n.ip : "no IP", n.version && `fw ${n.version}`].filter(Boolean).join(" · ");
+  const row = (id, text) => {
+    $(id).textContent = text ?? "";
+    $(id).parentElement.hidden = text == null;
+  };
+  row("nm-id", `0x${n.id.toString(16).padStart(2, "0")}`);
+  row("nm-mac", n.mac || null);
+  row("nm-lead", n.dut_mv ? `${fix(n.dut_mv, 2)} V · ${fix(n.dut_ma, 2)} A` : null);
+  row("nm-grant", n.grant_mw != null ? `${fix(n.grant_mw, 1)} W` : null);
+  const pwr = $("nm-power"), dutOff = n.state === "off" || n.state === "fault";
+  pwr.dataset.nodeAct = dutOff ? "power-on" : "power-off";
+  pwr.querySelector("span").textContent = dutOff ? "Power on" : "Power off";
+  pwr.title = dutOff ? "Power on the board" : "Power off the board";
+  pwr.classList.toggle("danger", !dutOff);
+}
+
+/* Under its bay, or above it when the window has no room below; it scrolls with the page */
+function placeMenu() {
+  const tile = document.querySelector(`button.bay[data-id="${menuId}"]`);
+  if (!tile) return;
+  const menu = $("node-menu"), box = tile.getBoundingClientRect();
+  const w = document.documentElement.clientWidth, h = innerHeight, mw = menu.offsetWidth, mh = menu.offsetHeight;
+  const top = box.bottom + 6 + mh <= h - 8 ? box.bottom + 6 : Math.max(8, box.top - mh - 6);
+  menu.style.left = `${scrollX + Math.max(8, Math.min(box.left, w - mw - 8))}px`;
+  menu.style.top = `${scrollY + top}px`;
+}
 
 $("rack").addEventListener("click", (ev) => {
   const tile = ev.target.closest("button.bay");
-  if (!tile) return;
-  menuNode = last.rows.flatMap((r) => r.nodes).find((n) => n.id === Number(tile.dataset.id));
-  if (!menuNode) return;
-  const hasIp = Boolean(menuNode.ip && menuNode.ip !== "0.0.0.0");
-  if ((ev.ctrlKey || ev.metaKey) && hasIp) {
-    window.open(`http://${menuNode.ip}/`, "_blank", "noopener");
+  const n = tile && nodeById(Number(tile.dataset.id));
+  if (!n) return;
+  if ((ev.ctrlKey || ev.metaKey) && hasIp(n)) {
+    window.open(`http://${n.ip}/`, "_blank", "noopener");
     return;
   }
-  const posEl = $("nm-pos");
-  posEl.textContent = `Bay ${menuNode.pos} `;
-  const stSpan = document.createElement("span");
-  stSpan.textContent = NODE_LABEL[menuNode.state] ?? menuNode.state;
-  posEl.append(stSpan);
-  const dut = menuNode.dut_mv ? `${fix(menuNode.dut_mv, 2)} V · ${fix(menuNode.dut_ma, 2)} A` : "";
-  $("nm-meta").textContent = [
-    `node 0x${menuNode.id.toString(16).padStart(2, "0")} · ${hasIp ? menuNode.ip : "no IP"}` + (menuNode.version ? ` · fw ${menuNode.version}` : ""),
-    [menuNode.mac, dut].filter(Boolean).join(" · "),
-  ].filter(Boolean).join("\n");
-  $("nm-open").hidden = !hasIp;
-  $("nm-open").href = `http://${menuNode.ip}/`;
-  $("nm-cam").hidden = !hasIp || !CAM_LABEL[menuNode.camera];
-  $("nm-cam").href = `http://${menuNode.ip}:${CAM_PORT}/stream.mjpg`;
-  $("nm-sep").hidden = !hasIp;
-  const pwr = $("nm-power"), dutOff = menuNode.state === "off" || menuNode.state === "fault";
-  pwr.dataset.nodeAct = dutOff ? "power-on" : "power-off";
-  pwr.textContent = dutOff ? "Power on the board" : "Power off the board";
-  pwr.classList.toggle("danger", !dutOff);
-  const menu = $("node-menu");
-  const box = tile.getBoundingClientRect();
-  menu.showPopover();
-  const mw = menu.offsetWidth || 240, mh = menu.offsetHeight || 280;
-  menu.style.left = `${Math.max(8, Math.min(box.left, innerWidth - mw - 8))}px`;
-  menu.style.top = `${box.bottom + 6 + mh <= innerHeight - 8 ? box.bottom + 6 : Math.max(8, box.top - mh - 6)}px`;
+  menuId = n.id;
+  fillMenu(n);
+  $("node-menu").showPopover();
+  placeMenu();
+});
+
+$("nm-meta").addEventListener("click", () => {
+  const open = $("nm-meta").getAttribute("aria-expanded") !== "true";
+  $("nm-meta").setAttribute("aria-expanded", String(open));
+  $("nm-details").hidden = !open;
+  placeMenu();
 });
 
 $("node-menu").addEventListener("click", async (ev) => {
   const btn = ev.target.closest("[data-node-act]");
-  if (!btn || !menuNode) return;
-  const action = btn.dataset.nodeAct, pos = menuNode.pos;
+  const n = btn && nodeById(menuId);
+  if (!n) return;
+  const action = btn.dataset.nodeAct, pos = n.pos;
   $("node-menu").hidePopover();
   const prompt = action === "power-cycle" ? `Power-cycle the board in bay ${pos}?`
     : action === "power-off" ? `Switch off the board in bay ${pos}?`
     : action === "reboot" ? `Reboot bay node ${pos}? Active USB/IP or console sessions will drop.` : "";
   if (prompt && !await confirmed(prompt)) return;
   try {
-    const s = await admin("/api/node", { id: menuNode.id, action });
+    const s = await admin("/api/node", { id: n.id, action });
     if (s?.rows) render(s);
     toast(`${pos}: ${action} sent`);
     setTimeout(renderEvents, 600);
@@ -685,8 +850,10 @@ $("btn-fw").addEventListener("click", () => fwDialog.open(last?.firmware));
 
 poll(async () => render(await api("/api/status")), 2000, () => {
   document.body.dataset.state = "offline";
-  $("state").textContent = "offline";
+  document.documentElement.style.setProperty("--state", "var(--idle)");
+  document.title = "Rack · offline";
   $("where").textContent = "hub unreachable, retrying…";
+  showAlerts([["error", "Offline", "The hub does not answer", true]]);
 });
 poll(renderEvents, 5000);
 </script>

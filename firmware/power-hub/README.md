@@ -12,7 +12,7 @@ and runs the rack bus
 > ([`common/tests/rack_bus`](../common/tests/rack_bus/)).  See
 > [open items](#open-items).
 
-![The hub's status page (simulated hub): the USB-C PD contract and the charger's offers, the rack bus, rows A to C with their bays and row D on with nothing on it, the events](../../docs/img/hub-ui-dark.png)
+![The hub's status page (simulated hub): the contract and the rack bus as chips in the header, rows A to C with their bays, row D on with nothing on it, the events](../../docs/img/hub-ui-dark.png)
 
 ```
 firmware/power-hub/
@@ -129,21 +129,37 @@ the native_sim test drives), wrapped by `src/bus.c`:
 
 ## Web page and API
 
-The page polls `/api/status` every 2 s.  Its row buttons ask for a
-confirmation before switching off or power-cycling a row with bays on it; a
-click on a bay opens its actions (identify: its LED blinks; reset; into the
-bootloader; power-cycle the board; open the bay's own page, and its
-camera's live view when it has one).  A small camera mark follows the bays
+The page polls `/api/status` every 2 s.  Its header says what is wrong
+first (a row's fault, a row shed, a bay not answering, a contract problem),
+then two chips:
+
+- the contract (*20 V · 5 A*) opens the USB-C PD panel: VBUS, the rows'
+  current and power, the charger's offers, the contract to ask for;
+- the node count (*8 nodes*) opens the rack bus panel: the bus, the last
+  enumeration, the firmware, *Re-enumerate* and *Update firmware…*.
+
+A firmware on trial adds a chip of its own.  Below: the rows with their
+bays, then the events.
+
+The row buttons ask for a confirmation before switching off or
+power-cycling a row with bays on it.  A click on a bay opens its popup:
+links to the bay's page and to its camera's live view, its IP and firmware
+(click for the node id, MAC, DATA lead and the power granted), and its
+actions: identify (its LED blinks), reset, bootloader; then power off or
+on, power-cycle, reboot the node.  A small camera mark follows the bays
 that have a camera, red while someone watches (STATUS byte 6).
 
-| ![The hub's page, light theme](../../docs/img/hub-ui-light.png) | ![The charger renegotiated down to 30 W: row C shed](../../docs/img/hub-ui-shed.png) |
+| ![The USB-C PD panel, opened from the contract's chip](../../docs/img/hub-ui-pd.png) | ![A bay's popup, its details unfolded](../../docs/img/hub-ui-bay.png) |
 |---|---|
+| The contract's chip opens the USB-C PD panel | A bay's popup, its details unfolded |
+| ![The hub's page, light theme](../../docs/img/hub-ui-light.png) | ![The charger renegotiated down to 30 W: row C shed](../../docs/img/hub-ui-shed.png) |
 | Light theme | The charger renegotiated down to 30 W: row C shed until there is room again (D, first in the order, is empty) |
 
 ![Row B's eFuse in current limit, node B3 silent](../../docs/img/hub-ui-fault.png)
 
-*Row B's eFuse in current limit (red banner and row), node B3 silent for
-3.5 s (dashed, "no answer"); the events say what happened.*
+*Row B's eFuse in current limit (a red chip, the row in red), node B3
+silent for 3.5 s (a red chip, the bay dashed); the events say what
+happened.*
 
 | Endpoint | |
 |---|---|
@@ -209,7 +225,7 @@ once Wi-Fi and the rack bus work again (CAN error-active, at least one node
 answering, if there was one before the update); otherwise MCUboot puts the
 previous firmware back.  The rows go off during the restart, so every bay
 restarts too ([Open items](#open-items)).
-The page: *Rack bus › Update firmware…*; the command line:
+The page: its *nodes* chip › *Update firmware…*; the command line:
 `bayctl update build/power-hub/zephyr/zephyr.signed.bin --hub`.  The event
 log keeps "confirmed itself" or "rolled back".  Details, the signing key
 and what is still to be checked on hardware:

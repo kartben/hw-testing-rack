@@ -7,9 +7,9 @@ Runs dev_server.py in-process (a simulated hub: 140 W EPR charger, eight
 bays in rows A to C, row D empty), opens the page in the installed Chrome (--channel
 msedge for Edge), lets it collect samples for the input sparkline, then
 shoots: the claim dialog, then as the admin the rack in dark and light, the
-charger renegotiating down to 30 W with a row shed, an eFuse fault and a
-silent node, and the firmware dialog: an update on trial, then one that
-rolls back.
+contract's panel, a bay's popup, the charger renegotiating down to 30 W with
+a row shed, an eFuse fault and a silent node, and the firmware dialog: an
+update on trial, then one that rolls back.
 """
 
 from __future__ import annotations
@@ -61,6 +61,17 @@ def main() -> None:
         s.shoot(dark, "hub-ui-dark")
         s.shoot(light, "hub-ui-light")
 
+        # The contract's chip opens its panel; a bay opens its popup, details unfolded
+        dark.click("#chip-pd")
+        dark.mouse.move(0, 0)
+        s.shoot_span(dark, "hub-ui-pd", "#chip-pd", "#panel-pd")
+        dark.keyboard.press("Escape")
+        light.click("button.bay[data-id='1']")
+        light.click("#nm-meta")
+        light.mouse.move(0, 0)
+        s.shoot_span(light, "hub-ui-bay", "button.bay[data-id='1']", "#node-menu")
+        light.keyboard.press("Escape")
+
         s.poke("/dev/drop", wait=3 * POLL_S)    # the charger renegotiates to 30 W: row C shed
         s.shoot(dark, "hub-ui-shed")
         s.poke("/dev/restore")
@@ -77,6 +88,7 @@ def main() -> None:
             (images / version).mkdir()
             (images / version / "zephyr.signed.bin").write_bytes(make_image(version, "power-hub/power_hub"))
         dlg = "dialog.fw-dlg"
+        dark.click("#chip-bus")                 # the rack bus panel
         dark.click("#btn-fw")
         dark.wait_for_selector(f"{dlg}[open]")
         dark.set_input_files(f"{dlg} input[type=file]", str(images / "0.6.0" / "zephyr.signed.bin"))
@@ -89,6 +101,7 @@ def main() -> None:
         # ...and the next one does not stay: MCUboot goes back
         s.poke("/dev/rollback", wait=0)
         dark.click(f"{dlg} [data-f=close]")
+        dark.click("#chip-bus")
         dark.click("#btn-fw")
         dark.wait_for_selector(f"{dlg}[open]")
         dark.set_input_files(f"{dlg} input[type=file]", str(images / "0.7.0" / "zephyr.signed.bin"))

@@ -136,7 +136,7 @@ board makes its own 5 V from it.  The eFuse is **off** until the firmware turns 
 | Access | written | reading is open; the page's actions (rows, contract, enumeration, node commands) are admin requests signed with the hub's key, claimed with a press on its BOOT button (`firmware/common/lib/admin.c`, as the bay nodes) |
 | Updates | written, tested on native_sim, not on hardware | as the bay nodes (same code, `firmware/common/lib/update.c`): [Programming › Over the network](#over-the-network); the console USB-C otherwise |
 
-![The hub's status page (simulated hub): the PD contract and the charger's offers, the rack bus, rows A to C with their bays and row D on with nothing on it](img/hub-ui-dark.png)
+![The hub's status page (simulated hub): the contract and the rack bus as chips in the header, rows A to C with their bays, row D on with nothing on it](img/hub-ui-dark.png)
 
 *The hub's page at `http://rack-<id>.local/`; the rows and the bays link
 to each bay's own page.  More in
@@ -236,9 +236,10 @@ the firmware refuses an image built for another application or board, so
 a hub image cannot land on a bay.  An image flashed over USB has no trial:
 it is confirmed as it is.
 
-**From a browser.**  The hub's page: *Rack bus › Update firmware…*; a bay's
-page: *Manage access › Firmware › Update…* (admin).  The page reads the
-image before sending it (version, image id) and follows the four steps.
+**From a browser.**  The hub's page: its *nodes* chip › *Update
+firmware…*; a bay's page: *Manage access › Firmware › Update…* (admin).
+The page reads the image before sending it (version, image id) and follows
+the four steps.
 
 ![The firmware dialog on the hub's page: 0.5.0 → 0.6.0 sent, the hub back after a restart, on trial until the rack bus answers](img/hub-ui-update.png)
 
