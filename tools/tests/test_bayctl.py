@@ -1489,6 +1489,27 @@ class Wires(unittest.TestCase):
         self.assertIn("free", self.cli("--open-all"))
         self.assertEqual(bayctl.api(self.node, "/api/wires")["pins"], [])
 
+    def test_labels_body(self):
+        self.assertEqual(bayctl.labels_body(["2:P1=D9", "B3.4:rst=", "1:boot=BOOT0"]),
+                         {"labels": [{"port": 2, "pin": "P1", "name": "D9"}, {"port": 4, "pin": "RESET", "name": ""},
+                                     {"port": 1, "pin": "BOOT", "name": "BOOT0"}]})
+        for bad in ("2:P9=x", "2:GND=x", "5:P1=x", "2:P1", "2:P1=" + "x" * 16):
+            with self.assertRaises(bayctl.BayError):
+                bayctl.labels_body([bad])
+
+    def test_label(self):
+        r = subprocess.run([sys.executable, str(BAYCTL), "--lab", str(self.lab), "label", "B3", "2:P5=TX", "3:P5=RX",
+                            "2:VREF=3V3"], capture_output=True, text=True, timeout=30)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("B3.2:VREF   3V3", r.stdout)
+        # A bus without a name of its own carries its pins' names, in wire and capture
+        out = self.cli("D=2:P5,3:P5")
+        self.assertIn("  D  TX/RX                    B3.2:P5 TX B3.3:P5 RX", out)
+        self.assertEqual(bayctl.wire_names(bayctl.api(self.node, "/api/wires"))[3], "TX/RX")
+        out = self.cli("--name", "D=UART")
+        self.assertIn("  D  UART ", out)
+        self.cli("--name", "D=", "--open-all")
+
 
 class Update(unittest.TestCase):
     """Firmware updates against the simulated hub (firmware/power-hub/web/dev_server.py)."""

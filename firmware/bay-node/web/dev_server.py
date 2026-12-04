@@ -1175,6 +1175,7 @@ logic = LogicAnalyzer()
 # --- The DATA x4's pin matrix (src/wires.c) -------------------------------------------
 
 WIRE_BUSES = "ABCDEFGH"
+LABEL_PINS = [f"P{i}" for i in range(1, 9)] + ["VREF", "BOOT", "RESET"]
 
 
 class Wires:
@@ -1184,6 +1185,7 @@ class Wires:
     def __init__(self) -> None:
         self.wanted: dict[tuple[int, int], str] = {}
         self.names = [""] * len(WIRE_BUSES)
+        self.labels: dict[tuple[int, str], str] = {}
         self.vref = {1: 3300, 2: 3310, 3: 3290, 4: 1800}
 
     def held(self, port: int) -> bool:
@@ -1194,7 +1196,12 @@ class Wires:
         return {k: b for k, b in self.wanted.items() if not self.held(k[0])}
 
     def doc(self, changed: int | None = None) -> dict:
-        d = {"matrix": True, "error": None, "names": list(self.names),
+        wires = [n or "/".join(self.labels[(p, f"P{k}")] for (p, k), b in sorted(self.wanted.items())
+                               if b == bus and self.labels.get((p, f"P{k}")))[:23]
+                 for n, bus in zip(self.names, WIRE_BUSES)]
+        d = {"matrix": True, "error": None, "names": list(self.names), "wires": wires,
+             "labels": [{"port": p, "pin": n, "name": v} for (p, n), v in sorted(self.labels.items(), key=lambda x: (
+                 x[0][0], LABEL_PINS.index(x[0][1])))],
              "pins": [{"port": p, "pin": n, "bus": b, "closed": not self.held(p)}
                       for (p, n), b in sorted(self.wanted.items())],
              "ports": [{"port": pt["port"], "on": pt["on"], "vref_mv": self.vref.get(pt["port"]),
@@ -1221,6 +1228,12 @@ class Wires:
         if names is not None and any(not isinstance(x, str) or len(x) >= 24 or re.search(r'["\\<>]|[\x00-\x1f]', x)
                                      for x in names):
             return 400, {"error": "a name: under 24 characters, no quotes, backslashes or angle brackets"}
+        labels = body.get("labels") or []
+        for e in labels:
+            if not isinstance(e, dict) or e.get("port") not in range(1, 5) or e.get("pin") not in LABEL_PINS:
+                return 400, {"error": "a label: port 1-4, pin P1-P8, VREF, BOOT or RESET"}
+            if not isinstance(e.get("name"), str) or len(e["name"]) >= 16 or re.search(r'["\\<>]|[\x00-\x1f]', e["name"]):
+                return 400, {"error": "a label: under 16 characters, no quotes, backslashes or angle brackets"}
         if wanted is not None:
             for pt in ports:
                 mine = lambda w: {k: b for k, b in w.items() if k[0] == pt["port"]}  # noqa: E731
@@ -1228,6 +1241,11 @@ class Wires:
                     return 423, {"error": f"{slot_name(pt['port'])} is reserved by another address"}
         if names is not None:
             self.names = list(names)
+        for e in labels:
+            if e["name"]:
+                self.labels[(e["port"], e["pin"])] = e["name"]
+            else:
+                self.labels.pop((e["port"], e["pin"]), None)
         changed = 0
         if wanted is not None:
             before = self.closed()

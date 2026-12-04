@@ -4,9 +4,14 @@
  *   GET  /api/wires    the buses' names, the pins asked for (each with whether
  *                      its switch is closed now), each port's state
  *   POST /api/wires    {"pins": [{"port": 2, "pin": 1, "bus": "A"}, ...],
- *                       "names": ["UART", "", ...]}: the pins from now on
+ *                       "names": ["UART", "", ...],
+ *                       "labels": [{"port": 2, "pin": "P1", "name": "D9"}]}:
+ *                      the pins from now on
  *                      (every pin left out off the buses; "pins": [] opens
- *                      them all), the names if given.  Control right; a port
+ *                      them all), the names if given, each label given (what is plugged on a
+ *                      header pin: P1-P8, VREF, BOOT, RESET; "" clears it;
+ *                      kept on the node).  "wires": each bus's name, else
+ *                      its pins' labels.  Control right; a port
  *                      whose pins change must not be leased to another
  *                      address.  -> the same as GET, and "changed": the
  *                      switches moved.
@@ -29,9 +34,10 @@
 #include "bay.h"
 
 /* One request at a time (the server's thread); CPU only: PSRAM */
-static BAY_EXT_RAM char resp[2048];
-static BAY_EXT_RAM char body[1536];
+static BAY_EXT_RAM char resp[4096];
+static BAY_EXT_RAM char body[4096];
 static BAY_EXT_RAM char names[WIRES_BUSES][WIRES_NAME_LEN];
+static BAY_EXT_RAM struct wires_label_req labels[WIRES_PORTS * WIRES_LABEL_PINS];
 
 static void reply(struct http_response_ctx *rsp, enum http_status status, int n)
 {
@@ -74,6 +80,7 @@ static int wires_handler(struct http_client_ctx *client, enum http_transaction_s
 	const uint32_t ip = access_peer(client->fd);
 	int8_t wanted[WIRES_PINS];
 	bool has_pins, has_names;
+	size_t n_labels = 0;
 	const char *why = NULL;
 	enum acl_verdict verdict;
 	char slot[24];
@@ -109,7 +116,8 @@ static int wires_handler(struct http_client_ctx *client, enum http_transaction_s
 			error(rsp, HTTP_413_PAYLOAD_TOO_LARGE, "body too large");
 			return 0;
 		}
-		if (wires_parse(body, len, wanted, &has_pins, names, &has_names, &why) != 0) {
+		if (wires_parse(body, len, wanted, &has_pins, names, &has_names, labels,
+				&n_labels, &why) != 0) {
 			error(rsp, HTTP_400_BAD_REQUEST, why);
 			return 0;
 		}
@@ -121,6 +129,12 @@ static int wires_handler(struct http_client_ctx *client, enum http_transaction_s
 		}
 		for (int b = 0; has_names && b < WIRES_BUSES; b++) {
 			wires_name(b, names[b]);
+		}
+		for (size_t i = 0; i < n_labels; i++) {
+			if (wires_label(labels[i].port, labels[i].pin, labels[i].name) != 0) {
+				error(rsp, HTTP_500_INTERNAL_SERVER_ERROR, "a label was not saved");
+				return 0;
+			}
 		}
 		changed = 0;
 		if (has_pins) {

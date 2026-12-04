@@ -479,12 +479,13 @@ header is drawn as printed on the board; a P pin tapped goes on one of the
 buses A–H, which the analyzer reads as CH1–8.  Changes are staged, then
 **Apply** sends them together: the node opens every switch that moves before
 it closes any.  **Open all** stages every pin off the buses.  The buses'
-names are kept on the node, and the Logic analyzer card names its lanes
-with them.  A port's pins stay open while it is off (striped), or while its
+Hold a pin (or tap VREF, BOOT, RST) to name what is plugged on it, such as
+`D9` or `SDA`; names are kept on the node, per port.  A bus without a name
+of its own shows its pins' names, and so does the Logic analyzer.  A port's pins stay open while it is off (striped), or while its
 VREF reads under 0.65 V; on the v1.0 the node has no VREF reading yet
 (`VREF ?`).  A tag marks a bus joining a 1.8 V and a 3.3 V board, a single
-pin (probe only) and two pins of one board.  `bayctl wire B3 A=2:P1,3:P2`
-does the same from a terminal; the card shows the line.  Not tried on
+pin (probe only) and two pins of one board.  `bayctl label B3 2:P1=D9` names
+a pin and `bayctl wire B3 A=2:P1,3:P2` routes it from a terminal; the card shows the line.  Not tried on
 hardware yet.
 
 ### Logic analyzer

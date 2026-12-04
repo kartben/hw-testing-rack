@@ -32,6 +32,8 @@
     python tools/bayctl.py coproc status B3             the co-processor's stored image
     python tools/bayctl.py wire B3 [A=2:P1,3:P2 ...] [--name A=UART] [--open-all]
                                                         the DATA ×4's pin matrix: pins on the buses A-H
+    python tools/bayctl.py label B3 [2:P1=D9 2:BOOT=BOOT0 2:P2= ...]
+                                                        name what is plugged on each header pin (empty clears)
     python tools/bayctl.py capture B3 [--ch A,B] [--rate 10M] [--duration 20ms] [--trigger A:fall | --reset B3.2]
                            [--decode uart:rx=A,baud=115200 ...] [--timeout 10] [-o run1]
                                                         the DATA ×4's logic analyzer: saves run1.capture.json (the bay
@@ -1336,14 +1338,51 @@ def wires_body(assign: list[str], names: list[str], doc: dict, open_all: bool = 
     return body
 
 
+LABEL_PINS = [f"P{i}" for i in range(1, 9)] + ["VREF", "BOOT", "RESET"]
+
+
+def labels_body(args: list[str]) -> dict:
+    """POST /api/wires's body for `2:P1=D9` arguments: what is plugged on each header pin ("" clears)."""
+    out = []
+    for arg in args:
+        pin, eq, name = arg.partition("=")
+        m = re.fullmatch(r"(?:[A-Za-z]\d+\.)?([1-4])[:/]([A-Za-z]+\d?)", pin.strip())
+        p = m and m[2].upper().replace("RST", "RESET")
+        if not eq or not m or p not in LABEL_PINS:
+            raise BayError(f"{arg!r}: <port>:<pin>=<name>, the pin P1-P8, VREF, BOOT or RESET (2:P1=D9)")
+        if len(name) >= 16:
+            raise BayError(f"{arg!r}: a name is under 16 characters")
+        out.append({"port": int(m[1]), "pin": p, "name": name})
+    return {"labels": out}
+
+
+def label_cli(a: argparse.Namespace, bays: dict[str, Bay]) -> int:
+    dev = node_bay(bays, a.bay)
+    doc = api(dev, "/api/wires", labels_body(a.set)) if a.set else api(dev, "/api/wires")
+    for lab in doc.get("labels") or []:
+        print(f"  {dev.id}.{lab['port']}:{lab['pin']:6} {lab['name']}")
+    if not doc.get("labels"):
+        print(f"{dev.id}: no pin named")
+    return 0
+
+
+def wire_names(d: dict) -> list[str]:
+    """What each bus carries: its name, else its pins' names (the node's "wires")."""
+    return d.get("wires") or d.get("names") or []
+
+
 def _print_wires(bay_id: str, d: dict) -> None:
     held = {p["port"] for p in d["ports"] if p["held"]}
     print(f"{bay_id}: " + ("the matrix answers" if d["matrix"] else "no matrix (DATA ×4 off, or a base board)")
           + (f", {d['error']}" if d.get("error") else ""))
+    labels = {(x["port"], x["pin"]): x["name"] for x in d.get("labels") or []}
+    eff = wire_names(d)
     for i, bus in enumerate(BUSES):
-        pins = [f"{bay_id}.{p['port']}:P{p['pin']}{'' if p['closed'] else ' (held open)'}"
+        pins = [f"{bay_id}.{p['port']}:P{p['pin']}"
+                + (f" {labels[(p['port'], f'P{p["pin"]}')]}" if (p["port"], f"P{p['pin']}") in labels else "")
+                + ("" if p["closed"] else " (held open)")
                 for p in d["pins"] if p["bus"] == bus]
-        name = d["names"][i] if i < len(d.get("names", [])) else ""
+        name = eff[i] if i < len(eff) else ""
         print(f"  {bus}  {name or '-':24} {' '.join(pins) or 'free'}")
     for p in d["ports"]:
         if p["port"] in held:
@@ -1467,10 +1506,10 @@ def capture_spec(a: argparse.Namespace, dev: Bay, wire_names: list[str], stamp: 
 def capture_cli(a: argparse.Namespace, bays: dict[str, Bay]) -> int:
     dev = node_bay(bays, a.bay)
     try:
-        wire_names = api(dev, "/api/wires").get("names") or []
+        carried = wire_names(api(dev, "/api/wires"))
     except BayError:
-        wire_names = []
-    spec = capture_spec(a, dev, wire_names, time.strftime("%Y%m%d-%H%M%S"))
+        carried = []
+    spec = capture_spec(a, dev, carried, time.strftime("%Y%m%d-%H%M%S"))
     node = shutil.which("node")
     if not node:
         raise BayError("bayctl capture runs the bay page's decoders on Node: install Node 22 or later")
@@ -1895,8 +1934,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("bay")
     p.add_argument("set", nargs="*", metavar="BUS=PINS",
                    help="the pins from now on, e.g. A=2:P1,3:P2 (every other pin off the buses)")
-    p.add_argument("--name", action="append", default=[], metavar="BUS=NAME", help="what a bus carries")
+    p.add_argument("--name", action="append", default=[], metavar="BUS=NAME", help="what a bus carries (default: its pins' names, bayctl label)")
     p.add_argument("--open-all", action="store_true", help="every pin off the buses")
+    p = sub.add_parser("label", help="name what is plugged on each DATA ×4 header pin")
+    p.add_argument("bay")
+    p.add_argument("set", nargs="*", metavar="PIN=NAME", help="e.g. 2:P1=D9 2:BOOT=BOOT0 (2:P1= clears)")
     p = sub.add_parser("row", help="switch or power-cycle a rack row (A-D) on the power hub")
     p.add_argument("row", choices=list("ABCDabcd"), metavar="ROW")
     p.add_argument("action", choices=["on", "off", "cycle"])
@@ -2123,6 +2165,8 @@ def main(argv: list[str] | None = None) -> int:
             return coproc_cli(a, bays)
         elif a.cmd == "wire":
             return wire_cli(a, bays)
+        elif a.cmd == "label":
+            return label_cli(a, bays)
         elif a.cmd == "capture":
             return capture_cli(a, bays)
     except BayError as e:

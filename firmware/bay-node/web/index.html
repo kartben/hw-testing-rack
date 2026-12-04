@@ -261,12 +261,18 @@ button.chk { width: 26px; height: 26px; padding: 0; border-radius: 7px; border: 
     &[data-held] .pin { background-image: repeating-linear-gradient(135deg, transparent 0 5px,
                         color-mix(in srgb, var(--muted) 18%, transparent) 5px 7px); } }
   & .hdr { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
+  & button.fix { cursor: pointer; padding: 3px 0 4px; gap: 1px; min-width: 0; }
+  & .fix em { font: 600 0.6rem/1.1 system-ui, sans-serif; font-style: normal; color: var(--text); letter-spacing: 0;
+              max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 2px; }
+  & .pin, & button.fix { -webkit-touch-callout: none; user-select: none; }
   & .fix { display: grid; place-items: center; min-height: 42px; border-radius: 8px; font: 600 0.62rem/1 system-ui, sans-serif;
            letter-spacing: 0.04em; color: var(--muted); border: 1px dashed var(--line); background: var(--card); }
   & .pin { min-height: 42px; padding: 3px 0 4px; display: grid; place-items: center; gap: 1px; border-radius: 8px;
            min-width: 0; background: var(--card); border: 1.5px solid var(--line);
     & small { font: 500 0.62rem/1 var(--mono); color: var(--muted); }
     & b { font-size: 0.95rem; line-height: 1; color: var(--muted); }
+    & em { font: 600 0.6rem/1.1 system-ui, sans-serif; font-style: normal; color: var(--text); max-width: 100%;
+           overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 2px; }
     &.on { border-color: var(--c); background: color-mix(in srgb, var(--c) 14%, var(--card)); & b { color: var(--c); } }
     &.pending { border-style: dashed; box-shadow: 0 0 0 2px color-mix(in srgb, var(--usbip) 30%, transparent); } }
   & .buses { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
@@ -527,8 +533,7 @@ button.chk { width: 26px; height: 26px; padding: 0; border-radius: 7px; border: 
       <div class="wires">
         <div>
           <div class="ports" id="wire-ports"></div>
-          <p class="hint" style="margin-top:10px">Each header as printed on the board: tap a P pin to put it on a bus.
-            A port's pins stay open while its board is off or its VREF reads under 0.65 V.</p>
+          <p class="hint" style="margin-top:10px">Tap a pin to put it on a bus. Hold it to name it.</p>
         </div>
         <ul class="buses" id="wire-buses"></ul>
       </div>
@@ -539,9 +544,9 @@ button.chk { width: 26px; height: 26px; padding: 0; border-radius: 7px; border: 
         <button class="primary" id="wire-apply" disabled>Apply</button>
         <button class="danger" id="wire-open-all" title="Every pin off the buses (then Apply)">Open all</button>
       </div>
-      <p class="hint">A wire passes about 5 MHz SPI or SWD, 400 kHz I²C, 3 Mbd UART (estimates, to be measured).
-        Every bus rests at 3.3 V through a 10 kΩ pull-up on the board, so an idle wire reads 1.  Apply goes
-        break-before-make: every switch that moves opens before any closes.</p>
+      <details class="hint"><summary>Limits</summary>
+        About 5 MHz SPI or SWD, 400 kHz I²C, 3 Mbd UART (estimates). Idle buses read 1 (10 kΩ pull-up to 3.3 V).
+        A port's pins stay open while its board is off or its VREF is under 0.65 V.</details>
       <div class="cmd"><code id="wire-cli">bayctl wire B3 …</code><button data-copy="wire-cli">Copy</button></div>
     </section>
 

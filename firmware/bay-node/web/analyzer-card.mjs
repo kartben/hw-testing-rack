@@ -242,7 +242,7 @@ export function mount() {
   settings = panel.settings;
   /* The Wires card read the node's names: placeholders here, nothing re-drawn under the typing */
   document.addEventListener("hwtr-wires", (e) => {
-    wireNames = e.detail.names ?? [];
+    wireNames = e.detail.wires ?? e.detail.names ?? [];
     for (const input of $("la-chans").querySelectorAll("input[data-name]")) {
       input.placeholder = wireNames[Number(input.dataset.name)] || "name";
     }

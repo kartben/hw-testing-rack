@@ -31,6 +31,7 @@
 #include <zephyr/data/json.h>
 #include <zephyr/drivers/mux.h>
 #include <zephyr/logging/log.h>
+#include <zephyr/settings/settings.h>
 
 #include "bay.h"
 
@@ -72,6 +73,38 @@ static struct {
 
 /* A name for each bus, what it carries; the CPU only reads them: PSRAM */
 static BAY_EXT_RAM char names[WIRES_BUSES][WIRES_NAME_LEN];
+
+/* What is plugged on each header pin (wires_label), kept in settings as wires/l<port> */
+static BAY_EXT_RAM char labels[WIRES_PORTS][WIRES_LABEL_PINS][WIRES_LABEL_LEN];
+static const char *const label_pin[WIRES_LABEL_PINS] = {"P1", "P2", "P3", "P4", "P5", "P6",
+							"P7", "P8", "VREF", "BOOT", "RESET"};
+
+#ifdef CONFIG_SETTINGS
+static int labels_settings_set(const char *key, size_t len, settings_read_cb read_cb, void *cb_arg)
+{
+	char buf[WIRES_LABEL_PINS][WIRES_LABEL_LEN];
+	int port;
+	ssize_t n;
+
+	if (key[0] != 'l' || key[1] < '1' || key[1] > '0' + WIRES_PORTS || key[2] != '\0') {
+		return -ENOENT;
+	}
+	port = key[1] - '1';
+	if (len != sizeof(buf)) {
+		return 0; /* another layout: forgotten */
+	}
+	n = read_cb(cb_arg, buf, sizeof(buf));
+	if (n == sizeof(buf)) {
+		for (int i = 0; i < WIRES_LABEL_PINS; i++) {
+			buf[i][WIRES_LABEL_LEN - 1] = '\0';
+		}
+		memcpy(labels[port], buf, sizeof(buf));
+	}
+	return n < 0 ? (int)n : 0;
+}
+
+SETTINGS_STATIC_HANDLER_DEFINE(wires, "wires", NULL, labels_settings_set, NULL, NULL);
+#endif
 
 /*
  * Each port's VREF in mV, -1 without a reading.  Only the co-processor's ADC
@@ -224,6 +257,44 @@ void wires_name(int bus, const char *name)
 	}
 }
 
+/* A name the JSON and the page can carry as it is */
+static bool name_ok(const char *s, size_t max)
+{
+	size_t n = strlen(s);
+
+	if (n >= max) {
+		return false;
+	}
+	for (size_t i = 0; i < n; i++) {
+		if ((uint8_t)s[i] < ' ' || s[i] == '"' || s[i] == '\\' || s[i] == '<' || s[i] == '>') {
+			return false;
+		}
+	}
+	return true;
+}
+
+int wires_label(int port, int pin, const char *name)
+{
+	int ret = 0;
+
+	if (port < 1 || port > WIRES_PORTS || pin < 0 || pin >= WIRES_LABEL_PINS ||
+	    !name_ok(name, WIRES_LABEL_LEN)) {
+		return -EINVAL;
+	}
+	k_mutex_lock(&lock, K_FOREVER);
+	if (strcmp(labels[port - 1][pin], name) != 0) {
+		snprintf(labels[port - 1][pin], WIRES_LABEL_LEN, "%s", name);
+#ifdef CONFIG_SETTINGS
+		char key[] = "wires/l0";
+
+		key[7] = '0' + port;
+		ret = settings_save_one(key, labels[port - 1], sizeof(labels[port - 1]));
+#endif
+	}
+	k_mutex_unlock(&lock);
+	return ret;
+}
+
 /* --- JSON ------------------------------------------------------------------------ */
 
 struct wire_pin {
@@ -238,37 +309,39 @@ static const struct json_obj_descr pin_descr[] = {
 	JSON_OBJ_DESCR_PRIM(struct wire_pin, bus, JSON_TOK_STRING),
 };
 
+struct wire_label {
+	int32_t port;
+	char *pin;
+	char *name;
+};
+
+static const struct json_obj_descr label_descr[] = {
+	JSON_OBJ_DESCR_PRIM(struct wire_label, port, JSON_TOK_NUMBER),
+	JSON_OBJ_DESCR_PRIM(struct wire_label, pin, JSON_TOK_STRING),
+	JSON_OBJ_DESCR_PRIM(struct wire_label, name, JSON_TOK_STRING),
+};
+
 struct wires_req {
 	struct wire_pin pins[WIRES_PINS];
 	size_t pins_len;
 	char *names[WIRES_BUSES];
 	size_t names_len;
+	struct wire_label labels[WIRES_PORTS * WIRES_LABEL_PINS];
+	size_t labels_len;
 };
 
 static const struct json_obj_descr req_descr[] = {
 	JSON_OBJ_DESCR_OBJ_ARRAY(struct wires_req, pins, WIRES_PINS, pins_len, pin_descr,
 				 ARRAY_SIZE(pin_descr)),
 	JSON_OBJ_DESCR_ARRAY(struct wires_req, names, WIRES_BUSES, names_len, JSON_TOK_STRING),
+	JSON_OBJ_DESCR_OBJ_ARRAY(struct wires_req, labels, WIRES_PORTS * WIRES_LABEL_PINS, labels_len,
+				 label_descr, ARRAY_SIZE(label_descr)),
 };
 
-/* A name the JSON and the page can carry as it is */
-static bool name_ok(const char *s)
-{
-	size_t n = strlen(s);
-
-	if (n >= WIRES_NAME_LEN) {
-		return false;
-	}
-	for (size_t i = 0; i < n; i++) {
-		if ((uint8_t)s[i] < ' ' || s[i] == '"' || s[i] == '\\' || s[i] == '<' || s[i] == '>') {
-			return false;
-		}
-	}
-	return true;
-}
-
 int wires_parse(char *body, size_t len, int8_t wanted[WIRES_PINS], bool *has_pins,
-		char names_out[WIRES_BUSES][WIRES_NAME_LEN], bool *has_names, const char **why)
+		char names_out[WIRES_BUSES][WIRES_NAME_LEN], bool *has_names,
+		struct wires_label_req labels_out[WIRES_PORTS * WIRES_LABEL_PINS], size_t *n_labels,
+		const char **why)
 {
 	static BAY_EXT_RAM struct wires_req r;
 	int64_t fields;
@@ -276,7 +349,8 @@ int wires_parse(char *body, size_t len, int8_t wanted[WIRES_PINS], bool *has_pin
 	memset(&r, 0, sizeof(r));
 	fields = json_obj_parse(body, len, req_descr, ARRAY_SIZE(req_descr), &r);
 	if (fields < 0) {
-		*why = "{\"pins\": [{\"port\": 1, \"pin\": 3, \"bus\": \"A\"}, ...], \"names\": [...]}";
+		*why = "{\"pins\": [{\"port\": 1, \"pin\": 3, \"bus\": \"A\"}, ...], \"names\": [...], "
+		       "\"labels\": [{\"port\": 1, \"pin\": \"P3\", \"name\": \"SDA\"}, ...]}";
 		return -EINVAL;
 	}
 	*has_pins = fields & BIT(0);
@@ -307,11 +381,33 @@ int wires_parse(char *body, size_t len, int8_t wanted[WIRES_PINS], bool *has_pin
 		return -EINVAL;
 	}
 	for (size_t b = 0; *has_names && b < WIRES_BUSES; b++) {
-		if (!name_ok(r.names[b])) {
+		if (!name_ok(r.names[b], WIRES_NAME_LEN)) {
 			*why = "a name: under 24 characters, no quotes, backslashes or angle brackets";
 			return -EINVAL;
 		}
 		snprintf(names_out[b], WIRES_NAME_LEN, "%s", r.names[b]);
+	}
+	*n_labels = r.labels_len;
+	for (size_t i = 0; i < r.labels_len; i++) {
+		const struct wire_label *e = &r.labels[i];
+		int pin = -1;
+
+		for (int k = 0; e->pin != NULL && k < WIRES_LABEL_PINS; k++) {
+			if (strcmp(e->pin, label_pin[k]) == 0) {
+				pin = k;
+			}
+		}
+		if (e->port < 1 || e->port > WIRES_PORTS || pin < 0) {
+			*why = "a label: port 1-4, pin P1-P8, VREF, BOOT or RESET";
+			return -EINVAL;
+		}
+		if (e->name == NULL || !name_ok(e->name, WIRES_LABEL_LEN)) {
+			*why = "a label: under 16 characters, no quotes, backslashes or angle brackets";
+			return -EINVAL;
+		}
+		labels_out[i].port = e->port;
+		labels_out[i].pin = pin;
+		snprintf(labels_out[i].name, WIRES_LABEL_LEN, "%s", e->name);
 	}
 
 	return 0;
@@ -338,6 +434,34 @@ int wires_json(char *buf, size_t size, int changed)
 	ADD("\"names\":[");
 	for (int b = 0; b < WIRES_BUSES; b++) {
 		ADD("%s\"%s\"", b ? "," : "", names[b]);
+	}
+	/* What each bus carries: its name, else the labels of the pins asked on it */
+	ADD("],\"wires\":[");
+	for (int b = 0; b < WIRES_BUSES; b++) {
+		char eff[WIRES_NAME_LEN] = "";
+		size_t e = 0;
+
+		if (names[b][0] != '\0') {
+			memcpy(eff, names[b], sizeof(eff));
+		}
+		for (int p = 0; names[b][0] == '\0' && p < WIRES_PINS; p++) {
+			const char *l = labels[p / WIRES_PORT_PINS][p % WIRES_PORT_PINS];
+
+			if (w.wanted[p] == b && l[0] != '\0' && e < sizeof(eff) - 1) {
+				e += snprintf(eff + e, sizeof(eff) - e, "%s%s", e ? "/" : "", l);
+				e = MIN(e, sizeof(eff) - 1);
+			}
+		}
+		ADD("%s\"%s\"", b ? "," : "", eff);
+	}
+	ADD("],\"labels\":[");
+	for (int i = 0, k = 0; i < WIRES_PORTS * WIRES_LABEL_PINS; i++) {
+		const char *l = labels[i / WIRES_LABEL_PINS][i % WIRES_LABEL_PINS];
+
+		if (l[0] != '\0') {
+			ADD("%s{\"port\":%d,\"pin\":\"%s\",\"name\":\"%s\"}", k++ ? "," : "",
+			    i / WIRES_LABEL_PINS + 1, label_pin[i % WIRES_LABEL_PINS], l);
+		}
 	}
 	ADD("],\"pins\":[");
 	for (int p = 0, k = 0; p < WIRES_PINS; p++) {

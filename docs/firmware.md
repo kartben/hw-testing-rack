@@ -344,7 +344,8 @@ and [`firmware/power-hub/README.md`](../firmware/power-hub/README.md#first-boot)
   and TDS).  The native_sim test (`firmware/bay-node/tests/wires`) runs `ports.c`, `wires.c` and the real
   expander and crosspoint drivers against two CH446Q emulated behind the emulated board: the exact switch
   per pin and bus, break-before-make, a port off and on, a DUT_5V cycle, MARK toggling during a 16-pin
-  change (nothing garbled), POST's body.  From a laptop: `bayctl wire B3 A=2:P1,3:P2 --name A="UART B3.2 TX"`
+  change (nothing garbled), POST's body, pin names (saved in settings as `wires/l<port>`) and the buses
+  that take them.  From a laptop: `bayctl wire B3 A=2:P1,3:P2 --name A="UART B3.2 TX"`
   (`bayctl wire B3` shows it, `--open-all` clears it); the bay page's Wires card
   ([firmware/README.md › Wires](../firmware/README.md#wires)) stages pins and names and applies them
   together; `dev_server.py --ports 4` simulates the matrix, with made-up VREF readings

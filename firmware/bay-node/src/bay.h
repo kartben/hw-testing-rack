@@ -238,6 +238,9 @@ int coproc_json(char *buf, size_t size);
 #define WIRES_PINS      (WIRES_PORTS * WIRES_PORT_PINS) /* pin p: P(p % 8 + 1) of port p / 8 + 1 */
 #define WIRES_BUSES     8                               /* A-H: the analyzer's CH1-8 */
 #define WIRES_NAME_LEN  24
+/* What is plugged on each header pin, per port: P1-P8, VREF, BOOT, RESET */
+#define WIRES_LABEL_PINS 11
+#define WIRES_LABEL_LEN  16
 
 /* ports.c: the matrix answers (its driver set up) or is going away; a port goes on or off */
 void wires_matrix(bool up);
@@ -247,9 +250,19 @@ int wires_set(const int8_t wanted[WIRES_PINS]);
 /* What is asked, what the switches are (either may be NULL) */
 void wires_get(int8_t wanted[WIRES_PINS], int8_t closed[WIRES_PINS]);
 void wires_name(int bus, const char *name);
-/* POST /api/wires's body (rewritten in place): the pins asked, the names, or -EINVAL and why */
+/* A header pin's label (port 1-4, pin 0-10 as WIRES_LABEL_PINS), kept in settings; "" clears it */
+int wires_label(int port, int pin, const char *name);
+
+struct wires_label_req {
+	int8_t port, pin;
+	char name[WIRES_LABEL_LEN];
+};
+
+/* POST /api/wires's body (rewritten in place): the pins asked, the names, the labels, or -EINVAL and why */
 int wires_parse(char *body, size_t len, int8_t wanted[WIRES_PINS], bool *has_pins,
-		char names[WIRES_BUSES][WIRES_NAME_LEN], bool *has_names, const char **why);
+		char names[WIRES_BUSES][WIRES_NAME_LEN], bool *has_names,
+		struct wires_label_req labels[WIRES_PORTS * WIRES_LABEL_PINS], size_t *n_labels,
+		const char **why);
 /* The matrix as a JSON object; changed >= 0: the switches the last change moved */
 int wires_json(char *buf, size_t size, int changed);
 

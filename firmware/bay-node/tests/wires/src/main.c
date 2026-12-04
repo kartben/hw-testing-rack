@@ -310,13 +310,17 @@ ZTEST(wires, test_5_mark_meanwhile)
 
 ZTEST(wires, test_6_body)
 {
+	static struct wires_label_req labels[WIRES_PORTS * WIRES_LABEL_PINS];
 	char names[WIRES_BUSES][WIRES_NAME_LEN];
 	int8_t w[WIRES_PINS];
 	bool has_pins, has_names;
+	size_t n_labels;
 	const char *why = NULL;
 	char body[384];
 
-#define PARSE(s) (strcpy(body, s), wires_parse(body, strlen(body), w, &has_pins, names, &has_names, &why))
+#define PARSE(s)                                                                                   \
+	(strcpy(body, s), wires_parse(body, strlen(body), w, &has_pins, names, &has_names, labels,  \
+				      &n_labels, &why))
 
 	zassert_ok(PARSE("{\"pins\":[{\"port\":2,\"pin\":1,\"bus\":\"A\"},{\"port\":3,\"pin\":8,\"bus\":\"H\"}],"
 			 "\"names\":[\"UART\",\"\",\"\",\"\",\"\",\"\",\"\",\"MISO\"]}"));
@@ -343,7 +347,52 @@ ZTEST(wires, test_6_body)
 	zassert_str_equal(why, "a pin goes on one bus");
 	zassert_equal(PARSE("{\"names\":[\"a\"]}"), -EINVAL);
 	zassert_equal(PARSE("{\"names\":[\"<b>\",\"\",\"\",\"\",\"\",\"\",\"\",\"\"]}"), -EINVAL);
+
+	/* Labels alone, any header pin */
+	zassert_ok(PARSE("{\"labels\":[{\"port\":2,\"pin\":\"P1\",\"name\":\"D9\"},"
+			 "{\"port\":4,\"pin\":\"RESET\",\"name\":\"\"}]}"));
+	zassert_true(!has_pins && !has_names);
+	zassert_equal(n_labels, 2);
+	zassert_equal(labels[0].port, 2);
+	zassert_equal(labels[0].pin, 0);
+	zassert_str_equal(labels[0].name, "D9");
+	zassert_equal(labels[1].pin, 10);
+	zassert_str_equal(labels[1].name, "");
+	zassert_equal(PARSE("{\"labels\":[{\"port\":1,\"pin\":\"GND\",\"name\":\"x\"}]}"), -EINVAL);
+	zassert_equal(PARSE("{\"labels\":[{\"port\":1,\"pin\":\"P1\",\"name\":\"0123456789abcdef\"}]}"),
+		      -EINVAL);
 #undef PARSE
+}
+
+/* A bus takes its pins' labels unless it is named */
+ZTEST(wires, test_7_labels)
+{
+	static char buf[4096];
+	int8_t w[WIRES_PINS];
+
+	none(w);
+	want(w, 2, 1, 'A');
+	want(w, 3, 2, 'A');
+	want(w, 1, 4, 'B');
+	zassert_true(wires_set(w) >= 0);
+	zassert_ok(wires_label(2, 0, "UART TX"));
+	zassert_ok(wires_label(3, 1, "RX"));
+	zassert_ok(wires_label(1, 3, "SDA"));
+	zassert_ok(wires_label(1, 9, "BOOT0"));
+	zassert_equal(wires_label(5, 0, "x"), -EINVAL);
+	zassert_equal(wires_label(1, 11, "x"), -EINVAL);
+	wires_name(1, "I2C");
+
+	zassert_true(wires_json(buf, sizeof(buf), -1) > 0);
+	zassert_not_null(strstr(buf, "\"wires\":[\"UART TX/RX\",\"I2C\",\"\""));
+	zassert_not_null(strstr(buf, "{\"port\":1,\"pin\":\"BOOT\",\"name\":\"BOOT0\"}"));
+
+	/* Cleared */
+	wires_name(1, "");
+	zassert_ok(wires_label(1, 3, ""));
+	zassert_true(wires_json(buf, sizeof(buf), -1) > 0);
+	zassert_not_null(strstr(buf, "\"wires\":[\"UART TX/RX\",\"\""));
+	zassert_is_null(strstr(buf, "SDA"));
 }
 
 ZTEST_SUITE(wires, NULL, suite_setup, before, NULL, NULL);
