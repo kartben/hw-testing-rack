@@ -78,6 +78,9 @@ STOP_Y = FLANGE_Y[0] - DRAWER_TRAVEL - 4.5;        // stop pin position (carrier
 // review.md, finding 14).  "magnet": two Ø6 × 3 magnets, one in a pad on the ledge, one under the drawer.
 assert(DRAWER_DETENT == "printed" || DRAWER_DETENT == "magnet", "drawer.detent: printed or magnet");
 DETENT_TAB = [2.5, 20, 0.8];                       // width (x), length (y), the slits round it
+DETENT_SKIN = 0.25;                                // the slits stop this far above the ledge's underside: its first
+                                                   // layer bridges the gap in one piece and the tab prints on it; cut
+                                                   // the skin after printing (a knife down each slit)
 DETENT_TAB_X = DRAWER_X0 - 0.7;                    // its left edge (carrier x): the bump under the drawer's left wall
 DETENT_BUMP = [0.6, 3.0];                          // height, length at its base
 DETENT_TAB_Y = 155;                                // the bump's centre (carrier y = drawer y when closed): under a

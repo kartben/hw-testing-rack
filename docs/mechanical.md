@@ -65,6 +65,8 @@ stroke.  A printed detent holds it closed against the slope: a spring tab cut
 in the tray's left ledge (2.5 × 20 mm, free at its front end) carries a 0.6 mm
 bump that drops into a notch under the drawer's left wall, ≈ 3 N, no parts
 (`drawer.detent: printed`, the default; the tab bends in the print plane, 0.56 %).
+The tab's three slits stop 0.25 mm short of the ledge's underside, so the tab
+prints on that skin: cut it after printing, a knife down each slit.
 Pulled out, the drawer rests on a PT 2.3 stop screw through the left lip, the
 flange still under the lips.  Want smoother?  Print the trays in a POM-like
 "igus" filament.

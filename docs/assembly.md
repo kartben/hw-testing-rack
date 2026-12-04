@@ -25,6 +25,10 @@ tray's node standoffs and 2 in its chain anchor, 4 under the ceiling of every
 bay (the tray above, or the cap plate: a camera pod's mount, so a pod can go
 in any bay later).
 
+Free each tray's detent tab, in its left ledge: run a knife down each of the
+three slits round it, through the thin skin at their bottom, until the tab
+springs when pressed.
+
 ## 2. The first bay
 
 1. Two **base ladders** upright; the **floor plate** slides in from the front,

@@ -14,7 +14,7 @@
 // Print: bottom down, PETG, 3 walls, 15 % infill, no supports (each ledge sits on its side wall,
 // its inner edge on 45° gussets with short bridges between them; over the row cable's window it bridges
 // from the fascia to the wall behind, and over each latch arm's window; the lips' undersides rise at 45°
-// from the guide walls; the latch arms stand on the bed).
+// from the guide walls; the latch arms stand on the bed; the detent tab on a skin under its slits, cut after).
 include <../lib/panels.scad>
 // fascia_cutouts(): lib/carrier.scad
 
@@ -274,10 +274,10 @@ module tray() {
                 translate([-r, CARRIER_FASCIA - p[1], LEDGE_Z - LEDGE_T - 1]) cube([LEDGE_X + 1 - p[0] + r, p[1] - CARRIER_FASCIA, GUIDE_TOP - LEDGE_Z + LEDGE_T + 2]);
         }
         // closed-position detent: the magnet flush with the left ledge (the pad below gives it its depth), or the
-        // tab's slits: either side and across its free front end, through the ledge
+        // tab's slits: either side and across its free front end, down to a skin under the ledge (DETENT_SKIN)
         if (DRAWER_DETENT == "magnet")
             translate([DETENT_LEDGE[0], DETENT_LEDGE[1], LEDGE_Z]) magnet_pocket(DRAWER_MAGNET[0], DRAWER_MAGNET[1]);
-        else translate([0, 0, LEDGE_Z - LEDGE_T - 1]) {
+        else translate([0, 0, LEDGE_Z - LEDGE_T + DETENT_SKIN]) {
             s = DETENT_TAB[2];
             for (x = [DETENT_TAB_X - s, DETENT_TAB_X + DETENT_TAB[0]])
                 translate([x, DETENT_TAB_Y0 - s, 0]) cube([s, DETENT_TAB[1] + s, LEDGE_T + 2]);
