@@ -95,7 +95,7 @@ later, take its tray out first.
    and into the board's rear PH, then
    the board slid down into the cradle's slots, receptacles towards the wall,
    until both latches click (the receptacles drop into the comb's U's).
-   Then the strip on the comb, its tongues in the U's, and its 5 PT 2.3×8
+   Then the strip on the comb, over the U's, and its 5 PT 2.3×8
    from above (a screwdriver with a shaft of 60 mm or more, between the
    port wall and the board).  To take it out, unscrew and lift the strip,
    unplug the lead from its PH

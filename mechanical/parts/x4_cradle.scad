@@ -7,7 +7,7 @@
 // tray's ledges.
 //
 //   -D 'PART="cradle"'   the printed cradle (PETG), standing as installed: no supports
-//   -D 'PART="strip"'    the strip over the receptacles (PETG), its top face down: no supports
+//   -D 'PART="strip"'    the strip over the receptacles (PETG), its flat underside on the bed: no supports
 //   -D 'PART="strip_in_place"'   the same, where it goes, for the viewer and the checks
 //   -D 'PART="board"'    the board's stand-in (outline, notches), for the viewer and the checks
 //
@@ -207,6 +207,6 @@ module board() translate([V2_X0, V2_Y, V2_Z0]) difference() {
 }
 
 if (PART == "board") board();
-else if (PART == "strip") rotate([180, 0, 0]) strip();
+else if (PART == "strip") translate([0, 0, -COMB_TOP]) strip();
 else if (PART == "strip_in_place") strip();
 else cradle();
