@@ -321,8 +321,8 @@ Both keep the node's rule: nothing drives an unpowered board.
 ## Rack bus (CAN)
 
 - **STATUS** keeps the node's totals (the sum of the currents, flags ORed),
-  so a hub that does not know ports still shows the bay; a new byte 6 bit,
-  `RACK_ST2_PORTS`, says the node has several.
+  so a hub that does not know ports still shows the bay; byte 6's DATA board
+  (bits 3–4: ×4 or ×6) says the node has several.
 - A new **PORTS** frame (function 0x7, `0x380 + id`, unused today; every
   second, multi-port nodes only), 8 bytes: bytes 0–1 four 4-bit port flags
   (powered, fault, USB device, USB/IP attached: STATUS's own bits), bytes

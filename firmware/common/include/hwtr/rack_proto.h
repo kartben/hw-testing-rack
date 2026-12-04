@@ -91,6 +91,17 @@ enum rack_req_why {
 #define RACK_ST2_RESERVED  (1U << 0)
 #define RACK_ST2_CAMERA    (1U << 1) /* a camera on the bay */
 #define RACK_ST2_CAMERA_ON (1U << 2) /* someone is watching it */
+/* Bits 3-4: the DATA board on the bay's lead, RACK_DATA_* (older nodes: 0) */
+#define RACK_ST2_DATA_SHIFT 3
+#define RACK_ST2_DATA_MASK  (3U << RACK_ST2_DATA_SHIFT)
+#define RACK_ST2_DATA(f)    (((f) & RACK_ST2_DATA_MASK) >> RACK_ST2_DATA_SHIFT)
+
+enum rack_data_board {
+	RACK_DATA_NONE = 0,
+	RACK_DATA_X4 = 1,
+	RACK_DATA_X6 = 2,
+	RACK_DATA_UNKNOWN = 3, /* something answers on the lead, neither board */
+};
 
 #define RACK_NO_READING 0xFFFF
 

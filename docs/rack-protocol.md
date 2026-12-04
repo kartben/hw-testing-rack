@@ -67,7 +67,7 @@ lower one wins and the other retries.
 | 1 | counter, +1 per STATUS (a reset shows as a jump) |
 | 2–3 | DUT bus voltage, mV |
 | 4–5 | DUT current, mA |
-| 6 | flags: bit 0 the bay is reserved (access lease), 1 the bay has a camera, 2 someone is watching it (a stream or a snapshot under way); older nodes send 0, a hub ignores bits it does not know |
+| 6 | flags: bit 0 the bay is reserved (access lease), 1 the bay has a camera, 2 someone is watching it (a stream or a snapshot under way); bits 3–4 the DATA board on the bay's lead: 0 none, 1 DATA ×4, 2 DATA ×6, 3 something that is neither; older nodes send 0, a hub ignores bits it does not know |
 | 7 | DATA ports waiting for power: wanted on, kept off by the bay's grant (older nodes: 0) |
 
 Node v1.0: bytes 2–5 read the DATA lead's supply, DATA_VIN (20–28 V), after the eFuse.

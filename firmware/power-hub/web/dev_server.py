@@ -77,6 +77,8 @@ NODES = {
 # Bays with a camera (node ids: A1, A3, B3), and the one someone is watching
 CAMERAS = {0x01, 0x03, 0x13}
 CAMERAS_ACTIVE = {0x03}
+# The DATA board on a bay's lead (STATUS byte 6, bits 3-4): A1 and B3 a DATA x4, C1 a DATA x6
+DATA_BOARDS = {0x01: "x4", 0x13: "x4", 0x21: "x6"}
 
 hub = {
     "hostname": "rack", "ip": "192.168.1.40", "version": "0.5.0",
@@ -161,6 +163,7 @@ def nodes_of(row: str, t: float) -> list[dict]:
                     "mac": f"34:b7:da:56:{nid:02x}:{len(name):02x}",
                     "state": "lost" if lost else state,
                     "camera": "active" if nid in CAMERAS_ACTIVE else "ready" if camera else "none",
+                    "data_board": None if lost else DATA_BOARDS.get(nid),
                     "dut_ma": mw * 1000 // vin if mw else 0, "dut_mv": vin if mw else 0,
                     "grant_mw": None if lost else grant_mw(c, bays[row], sum(bays.values()), camera),
                     "waiting": 0,

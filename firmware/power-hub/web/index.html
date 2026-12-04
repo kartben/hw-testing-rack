@@ -17,50 +17,60 @@
   & .no { text-decoration: line-through; opacity: 0.6; }
 }
 .budget { display: grid; gap: 6px;
-  & .bar { display: flex; height: 10px; border-radius: 999px; overflow: hidden; background: var(--soft);
+  & .bar { display: flex; height: 8px; border-radius: 999px; overflow: hidden; background: var(--soft);
            border: 1px solid var(--line); position: relative; }
   /* The budget: the contract (or the cap) less the margin */
   & .bar b { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--text); opacity: 0.55; }
   & .bar i { display: block; height: 100%; background: color-mix(in srgb, var(--pd) calc(100% - var(--k) * 22%), var(--card)); }
   & .bar i + i { border-left: 2px solid var(--card); }
-  & .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.82rem; color: var(--muted); }
 }
-.rack { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.i { width: 16px; height: 16px; fill: currentColor; flex: none; display: block; }
+.rack { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .shelf {
   --c: var(--ok);
-  display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; gap: 14px; align-items: center;
-  padding: 10px 12px 10px 14px; border-radius: 12px; border: 1px solid var(--line);
+  display: grid; grid-template-columns: 34px 96px minmax(0, 1fr) auto; gap: 10px 14px; align-items: center;
+  padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line);
   background: color-mix(in srgb, var(--c) 4%, var(--card));
-  &[data-state=off] { --c: var(--idle); background: var(--soft); }
+  &[data-state=off] { --c: var(--idle); background: none; padding-block: 6px; }
   &[data-state=shed] { --c: var(--shed); }
   &[data-state=fault] { --c: var(--fault); border-color: color-mix(in srgb, var(--fault) 45%, transparent); }
   &[data-state=cycling] { --c: var(--pd); }
   &[data-state=waiting] { --c: var(--idle); }
-  & .head { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; align-items: center; }
-  & .letter { grid-row: span 2; width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center;
+  & .letter { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center;
               font-weight: 700; font-size: 1.05rem; color: var(--c);
               background: color-mix(in srgb, var(--c) 14%, transparent); }
-  & .st { font-weight: 600; font-size: 0.88rem; color: var(--c); }
-  & .amps { font-size: 0.82rem; color: var(--muted); font-variant-numeric: tabular-nums; }
-  & .acts { display: flex; gap: 6px; }
+  & .head { display: grid; gap: 1px; min-width: 0; }
+  & .st { font-weight: 650; font-size: 0.95rem; color: var(--c); font-variant-numeric: tabular-nums; }
+  &[data-state=off] .st { font-weight: 500; color: var(--muted); }
+  & .note { font-size: 0.76rem; color: var(--muted); }
+  & .faults { font-size: 0.76rem; font-weight: 600; color: var(--service); display: inline-flex; gap: 4px; align-items: center; }
+  & .faults .i { width: 13px; height: 13px; }
+  & .bays-cell:empty { display: none; }
+  & .acts { display: flex; gap: 6px; grid-column: 4; }
   & .acts button { padding: 5px 11px; font-size: 0.85rem; }
+  & .acts .icon { padding: 5px 7px; }
 }
 .bays { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px;
-  & .empty { color: var(--muted); font-size: 0.88rem; padding: 6px 0; }
+  & .empty { color: var(--muted); font-size: 0.85rem; padding: 6px 0; }
 }
+/* A bay: a fixed width, its state, its DATA board and camera, its share of the grant along the bottom */
 button.bay {
   --c: var(--idle);
-  display: grid; grid-template-columns: auto 1fr; gap: 0 8px; min-width: 132px; padding: 7px 10px 7px 8px;
+  position: relative; display: grid; gap: 1px; width: 168px; padding: 7px 10px 9px; overflow: hidden;
   border-radius: 10px; color: inherit; border: 1px solid var(--line); background: var(--card);
   font-weight: 400; text-align: left; transition: border-color 0.15s, transform 0.15s;
   &:hover { border-color: color-mix(in srgb, var(--c) 55%, var(--line)); transform: translateY(-1px); }
-  & .dot { grid-row: span 2; align-self: center; width: 9px; height: 9px; border-radius: 50%; background: var(--c);
+  & .top { display: flex; align-items: center; gap: 7px; min-width: 0; }
+  & .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c); flex: none;
            box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 18%, transparent); }
-  & .pos { font-weight: 650; font-size: 0.9rem; }
-  & .pos small { font: 500 0.72rem var(--mono); color: var(--muted); margin-left: 4px; }
-  & .cam { width: 12px; height: 12px; margin-left: 5px; vertical-align: -1px; color: var(--muted); }
+  & .pos { font-weight: 650; font-size: 0.92rem; }
+  & .tags { margin-left: auto; display: inline-flex; gap: 5px; align-items: center; color: var(--muted); }
+  & .x { font: 700 0.68rem/1 var(--mono); padding: 3px 5px; border-radius: 5px; color: var(--text);
+         background: var(--soft); border: 1px solid var(--line); }
   &[data-camera=active] .cam { color: var(--fault); }
-  & .what { font-size: 0.78rem; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  & .what { font-size: 0.78rem; color: var(--muted); padding-left: 15px; white-space: nowrap; overflow: hidden;
+            text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+  & .use { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--c); opacity: 0.7; }
   &[data-state=attached] { --c: var(--attached); }
   &[data-state=enumerated], &[data-state=usbip] { --c: var(--usbip); }
   &[data-state=classic] { --c: var(--classic); }
@@ -97,7 +107,10 @@ body:not([data-admin]) [data-admin-only] { opacity: 0.55; }
 .log-kind { font-size: 0.72rem; font-weight: 650; text-transform: uppercase; letter-spacing: 0.04em; color: var(--c, var(--muted)); }
 .log-age { color: var(--muted); font-size: 0.78rem; margin-left: 6px; }
 @media (max-width: 720px) {
-  .shelf { grid-template-columns: 1fr auto; & .bays-cell { grid-column: 1 / -1; grid-row: 2; } }
+  .shelf { grid-template-columns: 34px minmax(0, 1fr) auto; & .bays-cell { grid-column: 1 / -1; grid-row: 2; }
+           & .acts { grid-column: 3; } }
+  .bays { display: grid; grid-template-columns: 1fr 1fr; } button.bay { width: 100%; }
+  button.bay .w { display: none; }
 }
 </style>
 </head>
@@ -160,10 +173,7 @@ body:not([data-admin]) [data-admin-only] { opacity: 0.55; }
 
     <section class="card rows">
       <h2>Rows <span id="rows-meta">—</span></h2>
-      <div class="budget">
-        <div class="bar" id="budget-bar"></div>
-        <div class="legend" id="budget-legend"></div>
-      </div>
+      <div class="budget"><div class="bar" id="budget-bar"></div></div>
       <ol class="rack" id="rack"></ol>
     </section>
 
@@ -237,10 +247,11 @@ body:not([data-admin]) [data-admin-only] { opacity: 0.55; }
 
 <template id="t-row">
   <li class="shelf">
-    <div class="head"><span class="letter"></span><span class="st"></span><span class="amps"></span></div>
-    <div class="bays-cell"><ul class="bays"></ul></div>
+    <span class="letter"></span>
+    <div class="head"><span class="st"></span><span class="note"></span></div>
+    <div class="bays-cell"></div>
     <div class="acts" data-admin-only>
-      <button data-row-act="cycle">Cycle</button>
+      <button class="icon" data-row-act="cycle"><svg class="i" viewBox="0 -960 960 960" aria-hidden="true"><path d="M480-160q-134 0-227-93t-93-227q0-134 93-227t227-93q69 0 132 28.5T720-690v-70q0-17 11.5-28.5T760-800q17 0 28.5 11.5T800-760v200q0 17-11.5 28.5T760-520H560q-17 0-28.5-11.5T520-560q0-17 11.5-28.5T560-600h128q-32-56-87.5-88T480-720q-100 0-170 70t-70 170q0 100 70 170t170 70q68 0 124.5-34.5T692-367q8-14 22.5-19.5t29.5-.5q16 5 23 21t-1 30q-41 80-117 128t-169 48Z"/></svg></button>
       <button data-row-act="toggle"></button>
     </div>
   </li>
@@ -251,7 +262,7 @@ import { $, api, fix, plural, uptime, ago, Spark, toast, confirmed, poll, copyBu
   signed, claimKey, firmwareDialog, firmwareLabel } from "/rack.mjs";
 
 const pdSpark = new Spark($("pd-spark"), { floor: 5000 });
-const NODE_LABEL = { attached: "USB/IP attached", enumerated: "device ready", usbip: "no device",
+const NODE_LABEL = { attached: "attached", enumerated: "device ready", usbip: "no device",
   classic: "classic", service: "service", off: "DUT off", fault: "DUT fault", lost: "no answer",
   failed: "no address", incompatible: "newer protocol" };
 const ROW_LABEL = { on: "on", off: "off", shed: "shed", fault: "fault", cycling: "cycling", waiting: "waiting",
@@ -300,6 +311,12 @@ function renderPd(pd) {
 const CAM_LABEL = { ready: "camera", active: "camera in use" };
 const CAM_PORT = 8081;
 
+/* Material Symbols Rounded (Google, Apache-2.0) */
+const ICON_CAM = `<svg class="i cam" viewBox="0 -960 960 960"><path d="M480-260q75 0 127.5-52.5T660-440q0-75-52.5-127.5T480-620q-75 0-127.5 52.5T300-440q0 75 52.5 127.5T480-260Zm0-80q-42 0-71-29t-29-71q0-42 29-71t71-29q42 0 71 29t29 71q0 42-29 71t-71 29ZM160-120q-33 0-56.5-23.5T80-200v-480q0-33 23.5-56.5T160-760h126l50-54q11-12 26.5-19t32.5-7h170q17 0 32.5 7t26.5 19l50 54h126q33 0 56.5 23.5T880-680v480q0 33-23.5 56.5T800-120H160Zm0-80h640v-480H638l-73-80H395l-73 80H160v480Zm320-240Z"/></svg>`;
+const ICON_WARN = `<svg class="i" viewBox="0 -960 960 960" aria-hidden="true"><path d="M109-120q-11 0-20-5.5T75-140q-5-9-5.5-19.5T75-180l370-640q6-10 15.5-15t19.5-5q10 0 19.5 5t15.5 15l370 640q6 10 5.5 20.5T885-140q-5 9-14 14.5t-20 5.5H109Zm69-80h604L480-720 178-200Zm302-40q17 0 28.5-11.5T520-280q0-17-11.5-28.5T480-320q-17 0-28.5 11.5T440-280q0 17 11.5 28.5T480-240Zm0-120q17 0 28.5-11.5T520-400v-120q0-17-11.5-28.5T480-560q-17 0-28.5 11.5T440-520v120q0 17 11.5 28.5T480-360Zm0-100Z"/></svg>`;
+/* The DATA board on a bay's lead (STATUS byte 6) */
+const DATA_LABEL = { x4: ["×4", "DATA ×4"], x6: ["×6", "DATA ×6"], unknown: ["?", "an unknown board on the DATA lead"] };
+
 function bayTile(n) {
   const a = document.createElement("button");
   a.className = "bay";
@@ -308,17 +325,17 @@ function bayTile(n) {
   a.dataset.camera = n.camera ?? "none";
   // Node v1.0 reports its DATA lead (20-28 V) and keeps it within the grant, in watts
   const lead = n.grant_mw != null && n.dut_mv > 6000;
+  const mw = lead ? n.dut_mv * n.dut_ma / 1000 : 0;
+  const data = DATA_LABEL[n.data_board];
   a.title = [`${[n.name, n.ip].filter(Boolean).join(" · ")} · node 0x${n.id.toString(16).padStart(2, "0")} · ${n.mac ?? ""}`,
-    CAM_LABEL[n.camera], lead ? `DATA lead granted ${fix(n.grant_mw, 1)} W` : "",
+    data?.[1], CAM_LABEL[n.camera], lead ? `${fix(mw, 1)} of ${fix(n.grant_mw, 1)} W granted on the DATA lead` : "",
     n.waiting ? `${n.waiting} port${n.waiting === 1 ? "" : "s"} waiting for power` : ""].filter(Boolean).join("\n");
-  const ma = n.state === "lost" ? `${Math.round(n.seen_s)} s silent`
-    : lead ? `${fix(n.dut_mv * n.dut_ma / 1000, 1)} of ${fix(n.grant_mw, 1)} W${n.waiting ? ` · ${n.waiting} waiting` : ""}`
-      : n.dut_ma ? `${fix(n.dut_ma, 2)} A` : "";
-  /* Material Symbols Rounded photo_camera (Google, Apache-2.0) */
-  const cam = CAM_LABEL[n.camera] ? `<svg class="cam" viewBox="0 -960 960 960" aria-label="${CAM_LABEL[n.camera]}">
-    <path fill="currentColor" d="M480-260q75 0 127.5-52.5T660-440q0-75-52.5-127.5T480-620q-75 0-127.5 52.5T300-440q0 75 52.5 127.5T480-260Zm0-80q-42 0-71-29t-29-71q0-42 29-71t71-29q42 0 71 29t29 71q0 42-29 71t-71 29ZM160-120q-33 0-56.5-23.5T80-200v-480q0-33 23.5-56.5T160-760h126l50-54q11-12 26.5-19t32.5-7h170q17 0 32.5 7t26.5 19l50 54h126q33 0 56.5 23.5T880-680v480q0 33-23.5 56.5T800-120H160Zm0-80h640v-480H638l-73-80H395l-73 80H160v480Zm320-240Z"/></svg>` : "";
-  a.innerHTML = `<span class="dot"></span><span class="pos">${n.pos}<small>${n.name || n.ip}</small>${cam}</span>
-    <span class="what">${NODE_LABEL[n.state]}${ma ? ` · ${ma}` : ""}</span>`;
+  const power = n.state === "lost" ? `${Math.round(n.seen_s)} s silent`
+    : lead ? `${fix(mw, 1)} W${n.waiting ? ` · ${n.waiting} waiting` : ""}` : n.dut_ma ? `${fix(n.dut_ma, 2)} A` : "";
+  const tags = (data ? `<span class="x">${data[0]}</span>` : "") + (CAM_LABEL[n.camera] ? ICON_CAM : "");
+  const use = lead && n.grant_mw ? `<span class="use" style="width: ${Math.min(100, 100 * mw / n.grant_mw).toFixed(1)}%"></span>` : "";
+  a.innerHTML = `<span class="top"><span class="dot"></span><span class="pos">${n.pos}</span><span class="tags">${tags}</span></span>
+    <span class="what">${NODE_LABEL[n.state] ?? n.state}${power ? `<span class="w"> · ${power}</span>` : ""}</span>${use}`;
   return a;
 }
 
@@ -336,27 +353,35 @@ function renderRows(s) {
     li.dataset.row = r.name;
     li.dataset.state = r.state;
     li.querySelector(".letter").textContent = r.name;
-    li.querySelector(".st").textContent = ROW_LABEL[r.state]
-      + (r.faults && !r.fault ? ` · ${plural(r.faults, "fault")}` : "");
-    li.querySelector(".amps").textContent = r.on ? `${fix(r.ma, 2)} A · ${(r.mw / 1000).toFixed(1)} W`
-      : r.state === "shed" ? "shed by budget" : r.state === "waiting" ? "waiting for PD" : "VRACK off";
-    const bays = li.querySelector(".bays");
+    /* On: its power, and its faults since boot; else its state */
+    const st = li.querySelector(".st"), note = li.querySelector(".note");
+    st.textContent = r.on ? `${(r.mw / 1000).toFixed(1)} W` : ROW_LABEL[r.state];
+    st.title = r.on ? `${fix(r.ma, 2)} A` : "";
+    note.classList.toggle("faults", Boolean(r.faults && !r.fault));
+    note.innerHTML = r.faults && !r.fault ? `${ICON_WARN}${plural(r.faults, "fault")}`
+      : r.state === "shed" ? "over budget" : r.state === "waiting" ? "waiting for PD" : "";
+    const cell = li.querySelector(".bays-cell");
     if (r.nodes.length) {
+      const bays = document.createElement("ul");
+      bays.className = "bays";
       bays.replaceChildren(...r.nodes.map((n) => { const x = document.createElement("li"); x.append(bayTile(n)); return x; }));
+      cell.replaceChildren(bays);
     } else {
-      bays.innerHTML = `<li class="empty">${r.on ? "no node answered" : r.state === "shed" ? "off: not enough power" : "row off"}</li>`;
+      cell.innerHTML = r.on ? `<span class="bays"><span class="empty">no node answered</span></span>` : "";
     }
     const toggle = li.querySelector("[data-row-act=toggle]");
     const active = r.on || r.wanted || r.state === "fault";
     toggle.textContent = active ? "Off" : "On";
     toggle.classList.toggle("danger", r.on);
-    li.querySelector("[data-row-act=cycle]").disabled = !r.on;
+    const cycle = li.querySelector("[data-row-act=cycle]");
+    cycle.hidden = !r.on;
+    cycle.title = cycle.ariaLabel = `Power-cycle row ${r.name}`;
   });
 
   const b = s.budget, used = b.used_mw, max = b.contract_mw, limit = b.limit_mw;
   const shed = b.shed ? ` · ${b.shed.split("").join(", ")} shed` : "";
-  $("rows-meta").textContent = max ? `${(used / 1000).toFixed(1)} W of ${(limit / 1000).toFixed(0)} W${shed}`
-    : "no PD contract";
+  $("rows-meta").textContent = max ? `${(used / 1000).toFixed(1)} of ${(limit / 1000).toFixed(0)} W · `
+    + `${(Math.max(limit - used, 0) / 1000).toFixed(0)} W spare${shed}` : "no PD contract";
   const segments = s.rows.filter((r) => r.mw).map((r) => {
     const i = document.createElement("i");
     i.style.setProperty("--k", "ABCD".indexOf(r.name));
@@ -372,10 +397,7 @@ function renderRows(s) {
   }
   $("budget-bar").replaceChildren(...segments);
   const base = b.cap_mw && b.cap_mw < max ? `the ${b.cap_mw / 1000} W cap` : `the ${(max / 1000).toFixed(0)} W contract`;
-  $("budget-legend").innerHTML = rows.map((r) =>
-    `<span>${r.name} ${r.on ? `${(r.mw / 1000).toFixed(1)} W` : ROW_LABEL[r.state]}</span>`).join("")
-    + (max ? `<span>${(Math.max(limit - used, 0) / 1000).toFixed(0)} W spare</span>`
-      + `<span title="Rows are shed above it, in the order ${b.shed_order}">budget: ${base} less ${b.margin_pct} %</span>` : "");
+  $("budget-bar").title = max ? `Budget: ${base} less ${b.margin_pct} %; rows are shed above it, in the order ${b.shed_order}` : "";
 }
 
 function renderBus(s) {

@@ -178,6 +178,16 @@ static const char *node_camera(const struct rack_hub_node *n)
 	return (f & RACK_ST2_CAMERA_ON) ? "active" : "ready";
 }
 
+/* The DATA board on the bay's lead, from its STATUS: null without one (or from an older node) */
+static const char *node_data(const struct rack_hub_node *n)
+{
+	static const char *const names[] = {[RACK_DATA_NONE] = "null", [RACK_DATA_X4] = "\"x4\"",
+					    [RACK_DATA_X6] = "\"x6\"",
+					    [RACK_DATA_UNKNOWN] = "\"unknown\""};
+
+	return n->have_status ? names[RACK_ST2_DATA(n->status.flags2)] : "null";
+}
+
 static const char *pdo_type(enum ch224a_pdo_type t)
 {
 	static const char *const names[] = {"none", "fixed", "pps", "avs", "other"};
@@ -249,11 +259,12 @@ static void write_nodes(struct out *o, int row, uint32_t now)
 			snprintf(grant, sizeof(grant), "%u", n->grant.mw);
 		}
 		put(o, "%s{\"id\":%u,\"pos\":\"%s\",\"name\":\"\",\"ip\":\"%u.%u.%u.%u\","
-		       "\"state\":\"%s\",\"camera\":\"%s\",\"dut_ma\":%u,\"dut_mv\":%u,"
+		       "\"state\":\"%s\",\"camera\":\"%s\",\"data_board\":%s,"
+		       "\"dut_ma\":%u,\"dut_mv\":%u,"
 		       "\"grant_mw\":%s,\"waiting\":%u,\"seen_s\":%u,\"version\":\"%u.%u.%u\","
 		       "\"mac\":\"%02x:%02x:%02x:%02x:%02x:%02x\"}",
 		    first ? "" : ",", id, rack_node_name(id, name), n->info.ipv4[0], n->info.ipv4[1],
-		    n->info.ipv4[2], n->info.ipv4[3], node_state(n), node_camera(n),
+		    n->info.ipv4[2], n->info.ipv4[3], node_state(n), node_camera(n), node_data(n),
 		    n->status.dut_ma == RACK_NO_READING ? 0 : n->status.dut_ma,
 		    n->status.dut_mv == RACK_NO_READING ? 0 : n->status.dut_mv, grant,
 		    n->status.waiting, (now - n->seen_ms) / 1000, n->info.fw[0], n->info.fw[1],

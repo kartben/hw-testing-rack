@@ -294,7 +294,9 @@ ZTEST(rack_bus, test_frames)
 {
 	const uint8_t mac[6] = {1, 2, 3, 4, 5, 6};
 	struct rack_status st = {.flags = 0xA5, .counter = 7, .dut_mv = 5012, .dut_ma = 1499,
-				 .flags2 = RACK_ST2_RESERVED | RACK_ST2_CAMERA, .waiting = 2};
+				 .flags2 = RACK_ST2_RESERVED | RACK_ST2_CAMERA |
+					   (RACK_DATA_X6 << RACK_ST2_DATA_SHIFT),
+				 .waiting = 2};
 	struct rack_status st2;
 	struct rack_grant g = {.mw = 5400, .flags = RACK_GRANT_ROW}, g2;
 	struct rack_info info;
@@ -313,6 +315,8 @@ ZTEST(rack_bus, test_frames)
 	zassert_equal(st2.dut_mv, st.dut_mv);
 	zassert_equal(st2.dut_ma, st.dut_ma);
 	zassert_equal(st2.flags2, st.flags2);
+	zassert_equal(RACK_ST2_DATA(st2.flags2), RACK_DATA_X6);
+	zassert_true(st2.flags2 & RACK_ST2_CAMERA, "the DATA bits leave the camera's alone");
 	zassert_equal(st2.waiting, 2);
 	zassert_equal(rack_dec_info(&f, &node, &info), -1, "a STATUS is not an INFO");
 	/* An older node's STATUS of 7 bytes: nothing waits */
