@@ -96,14 +96,14 @@ examples:
     consumer {
             /* X4, its mask set at run time */
             mux-controls = <&crosspoint 4>;
-            /* X4 connected to Y0 and Y2 (mask 0x05), as drawn above */
+            /* X4 connected to Y0 and Y2 (mask 0x05), as drawn in the binding description */
             mux-states = <&crosspoint 4 0x05>;
     };
 
   - |
     #include <zephyr/dt-bindings/gpio/gpio.h>
 
-    /* Two chips as drawn above: the same data, clock and reset lines */
+    /* Two chips sharing their data, clock and reset lines, as drawn in the binding description */
     crosspoint0: crosspoint-0 {
             compatible = "wch,ch446q";
             data-gpios = <&gpio0 0 GPIO_ACTIVE_HIGH>;
