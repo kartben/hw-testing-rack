@@ -10,27 +10,24 @@ description: |
   As a MUX controller, each X line is a control line, addressed by one cell:
   its number, 0-15.  The state of an X line is the mask of the Y lines it
   connects to: bit y closes the switch between that X line and Yy.  Below,
-  X4 is connected to Y0 and Y2 (state 0x05) and X15 to Y7 (state 0x80):
+  X1 is connected to Y0 (state 0x01), X4 to Y0 and Y2 (state 0x05) and X15
+  to Y7 (state 0x80):
 
             Y0  Y1  Y2  Y3  Y4  Y5  Y6  Y7
       X0  --+---+---+---+---+---+---+---+--   0x00
-            :   :   :   :   :   :   :   :
+      X1  --o---+---+---+---+---+---+---+--   0x01
+      ..    :   :   :   :   :   :   :   :     ..
+      ..    :   :   :   :   :   :   :   :     ..
       X4  --o---+---o---+---+---+---+---+--   0x05
-            :   :   :   :   :   :   :   :
+      ..    :   :   :   :   :   :   :   :     ..
+      ..    :   :   :   :   :   :   :   :     ..
+      ..    :   :   :   :   :   :   :   :     ..
       X15 --+---+---+---+---+---+---+---o--   0x80
 
       o: closed switch    +: open switch
 
-  mux_control_set() writes only the switches whose state changes,
-  mux_state_get() returns the mask last written (the chip has no readback)
-  and mux_control_disconnect() opens every switch of the X line.
-
-  The chip is used in its serial address mode (P/S tied low, AX0-AX3 and
-  AY0-AY2 tied to GND).  A switch is set by shifting its 7-bit address,
-  y * 16 + x, into DAT on the rising edges of CK, AY2 first, then presenting
-  its state on DAT (high closes it) and pulsing STB high.  When the data,
-  clock and strobe lines are on one GPIO port, each step is a single port
-  write.
+  The chip is used in its serial address mode: P/S tied low, AX0-AX3 and
+  AY0-AY2 tied to GND.
 
   Several chips may share the data, clock and reset lines, each with its
   own strobe line:
@@ -43,10 +40,6 @@ description: |
                              |               |
       strobe, first chip ----+               |
       strobe, second chip -------------------+
-
-  RST opens every switch of every chip on it, so the driver pulses
-  reset-gpios only at initialization.  Without reset-gpios, the driver
-  opens the 128 switches one by one at initialization.
 
 compatible: "wch,ch446q"
 
@@ -72,7 +65,7 @@ properties:
     type: phandle-array
     description: |
       RST, active high: opens every switch.  It may be shared with other
-      chips, so it is pulsed at initialization only.
+      chips.
 
   "#mux-control-cells":
     const: 1
@@ -104,7 +97,7 @@ examples:
     };
 
     consumer {
-            /* X4, its mask set at run time with mux_control_set() */
+            /* X4, its mask set at run time */
             mux-controls = <&crosspoint 4>;
             /* X4 connected to Y0 and Y2 (mask 0x05), as drawn above */
             mux-states = <&crosspoint 4 0x05>;
