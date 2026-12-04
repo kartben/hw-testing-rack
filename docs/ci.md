@@ -279,7 +279,9 @@ does not come on later behind the script's back, and exits 1.
 * **USB/IP through the ESP32-S3** is full speed, and Zephyr's DWC2 host driver
   does control, bulk and interrupt IN only: probes that need interrupt OUT
   (CMSIS-DAP v1, i.e. HID) or isochronous endpoints won't work yet; J-Link,
-  ST-LINK, CMSIS-DAP v2 (bulk) and CP210x / CH34x UART bridges do.  An
+  ST-LINK/V2-1, CMSIS-DAP v2 (bulk) and CP210x / CH34x UART bridges do.  An
+  STLINK-V3 has no working full-speed interface: its boards need classic
+  mode, or DFU on the MCU's own USB.  An
   MCU-Link at full speed takes each 64-byte packet as a whole command while
   it announces 512-byte packets: the tool must keep its DAP packets to 64
   bytes ([bring-up.md › What the bench finds](bring-up.md#what-the-bench-finds)).

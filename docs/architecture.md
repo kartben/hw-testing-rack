@@ -100,8 +100,10 @@ node keeps control of the board's power (switch it off/on, read V/I) and of
 the AUX lines (UART, open-drain RESET/BOOT).
 
 **Speed.** The ESP32-S3 has one internal full-speed PHY: through USB/IP every
-board enumerates at 12 Mbit/s.  That is plenty for CMSIS-DAP/J-Link/ST-LINK
-probes, UARTs and DFU; mass-storage drag-and-drop of large images is slower.
+board enumerates at 12 Mbit/s.  That is plenty for CMSIS-DAP and J-Link probes,
+the ST-LINK/V2-1, UARTs and DFU; mass-storage drag-and-drop of large images is
+slower.  An STLINK-V3 (most current Nucleo and Discovery boards) works at high
+speed only: such a board needs classic mode, or DFU on its MCU's own USB.
 Classic mode is a plain analog path (the FSUSB42 is a 480 Mbit/s switch), so a
 laptop gets full high-speed.
 
