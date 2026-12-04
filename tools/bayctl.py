@@ -1662,6 +1662,9 @@ def hwmap(bays: dict[str, Bay], scripts_dir: Path, python: str, bayctl: str, lab
         probe_id = flash_id(bay)
         e: dict = {"connected": True, "platform": platform, "product": bay.product or f"{bay.name} (bay {bay.id})",
                    "runner": bay.runner or "", "id": probe_id or ""}
+        if bay.runner == "esp32":
+            # it flashes through the console's own port: twister must not read that port during the flash
+            e["flash_before"] = True
         if bay.console == "aux":
             # twister splits serial_pty on spaces and commas: keep these paths free of both
             e["serial_pty"] = f"{python} {bayctl}{lab_arg} pty {bay.id}"

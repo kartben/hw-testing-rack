@@ -268,6 +268,8 @@ class Config(unittest.TestCase):
             self.assertNotIn("bay:B3.3", by)                            # the analyzer: no test target
             self.assertFalse(any("B3.3" in w for w in warnings))
             self.assertEqual(by["bay:B3.1"]["id"], by["bay:B3.1"]["serial"])   # esp32: the board by its port
+            self.assertIs(by["bay:B3.1"]["flash_before"], True)         # and flashed before twister reads it
+            self.assertNotIn("flash_before", a1)
             self.assertEqual(by["bay:B3.2"]["fixtures"][:2], ["bay:B3.2", "node:B3"])
             self.assertEqual([w for w in warnings if "without a probe id" in w], [])   # one board per runner
             pre = Path(a1["pre_script"]).read_text()
