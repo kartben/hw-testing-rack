@@ -55,6 +55,7 @@ static struct rack_hub_state hub;
 static int64_t grant_seen;
 static struct rack_grant grant;
 static bool info_pending;
+static atomic_t tx_count, tx_errors;
 
 static void reboot_handler(struct k_work *work)
 {
@@ -66,14 +67,33 @@ static K_WORK_DELAYABLE_DEFINE(reboot_work, reboot_handler);
 
 /* --- rack_node I/O ---------------------------------------------------------- */
 
+static void tx_done(const struct device *dev, int error, void *user_data)
+{
+	ARG_UNUSED(dev);
+	ARG_UNUSED(user_data);
+
+	atomic_inc(error == 0 ? &tx_count : &tx_errors);
+}
+
 static int bus_send(void *ctx, const struct rack_frame *f)
 {
 	struct can_frame cf = {.id = f->id, .dlc = f->len};
+	int ret;
 
 	ARG_UNUSED(ctx);
 	memcpy(cf.data, f->data, f->len);
 
-	return can_send(can, &cf, K_MSEC(10), NULL, NULL);
+	/* Queued, not waited for: the hub is the node's only peer, so while it restarts, is off
+	 * or hung nothing acknowledges a frame, which is sent again and again.  Waiting for it
+	 * would stop this thread until then.  Meanwhile the next frames find the TWAI busy and
+	 * fail after 10 ms.
+	 */
+	ret = can_send(can, &cf, K_MSEC(10), tx_done, NULL);
+	if (ret != 0) {
+		atomic_inc(&tx_errors);
+	}
+
+	return ret;
 }
 
 static bool get_pos_in(void *ctx)
@@ -394,6 +414,12 @@ bool bay_rack_identifying(void)
 	return identify_until != 0 && k_uptime_get() < identify_until;
 }
 
+void bay_rack_tx(uint32_t *sent, uint32_t *failed)
+{
+	*sent = (uint32_t)atomic_get(&tx_count);
+	*failed = (uint32_t)atomic_get(&tx_errors);
+}
+
 #else /* no rack-bus node: a board without the row cable */
 
 int bay_rack_init(void)
@@ -430,6 +456,12 @@ void bay_rack_info_changed(void)
 bool bay_rack_identifying(void)
 {
 	return false;
+}
+
+void bay_rack_tx(uint32_t *sent, uint32_t *failed)
+{
+	*sent = 0;
+	*failed = 0;
 }
 
 #endif

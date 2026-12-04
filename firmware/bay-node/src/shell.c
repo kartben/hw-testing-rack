@@ -86,14 +86,13 @@ static void print_aux(const struct shell *sh)
 static void print_rack(const struct shell *sh)
 {
 	struct rack_hub_state hub;
+	uint32_t sent, failed;
 
 	if (bay_rack_id() == 0) {
 		shell_print(sh, "rack:      %s", bay_settings_racked()
 			    ? "no position (not enumerated by the hub)"
 			    : "standalone (no hub has addressed it)");
-		return;
-	}
-	if (bay_rack_hub(&hub)) {
+	} else if (bay_rack_hub(&hub)) {
 		shell_print(sh, "rack:      %s (node 0x%02x), hub: %u.%u V%s, rows on 0x%x",
 			    bay_rack_position(), bay_rack_id(), hub.mv / 1000, hub.mv % 1000 / 100,
 			    (hub.flags & RACK_HUB_EPR) ? " EPR" : "", hub.rows_on);
@@ -101,6 +100,8 @@ static void print_rack(const struct shell *sh)
 		shell_print(sh, "rack:      %s (node 0x%02x), hub silent", bay_rack_position(),
 			    bay_rack_id());
 	}
+	bay_rack_tx(&sent, &failed);
+	shell_print(sh, "           tx %u, failed %u", sent, failed);
 }
 
 static int cmd_status(const struct shell *sh, size_t argc, char **argv)

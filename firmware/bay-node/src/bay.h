@@ -441,6 +441,8 @@ bool bay_rack_grant(struct rack_grant *g);
 void bay_rack_info_changed(void);
 /* The hub asked this node to show itself: the LED blinks */
 bool bay_rack_identifying(void);
+/* Frames sent on the rack bus, and those that failed or were not acknowledged */
+void bay_rack_tx(uint32_t *sent, uint32_t *failed);
 
 /* --- A fatal error restarts the node, reported after (fault.c) ------------ */
 
