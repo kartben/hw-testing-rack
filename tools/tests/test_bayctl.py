@@ -55,6 +55,22 @@ def tearDownModule():
     _env.stop()
 
 
+# What twister's hardware map schema (scripts/schemas/twister/hwmap-schema.yaml) takes in each entry
+TWISTER_KEYS = {"available", "connected", "id", "notes", "platform", "probe_id", "product", "runner", "base_params",
+                "runner_params", "serial_pty", "serial", "baud", "serial_baud", "post_script", "post_flash_script",
+                "pre_script", "fixtures", "run_with_fixture_only", "flash_timeout", "flash_with_test",
+                "flash_before", "script_param", "west_flash_cmd"}
+
+
+def check_twister_map(test: unittest.TestCase, entries: list[dict]) -> None:
+    """Every entry as twister's schema wants it: one missing key and twister refuses the whole map."""
+    for e in entries:
+        test.assertLessEqual(set(e), TWISTER_KEYS, e)
+        test.assertIsInstance(e.get("connected"), bool, e)
+        for k in ("id", "platform", "product", "runner"):
+            test.assertIsInstance(e.get(k), str, f"{k}: {e}")
+
+
 def free_port() -> int:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
@@ -232,6 +248,7 @@ class Config(unittest.TestCase):
     def test_hwmap(self):
         with tempfile.TemporaryDirectory() as tmp:
             entries, warnings = bayctl.hwmap(self.bays, Path(tmp), "python3", "/opt/rack/tools/bayctl.py", None)
+            check_twister_map(self, entries)
             by = {e["fixtures"][0]: e for e in entries}
             self.assertNotIn("bay:B4", by)                              # ci: false
             self.assertNotIn("bay:A3", by)
@@ -332,6 +349,14 @@ class LabOnly(unittest.TestCase):
             with self.assertRaisesRegex(bayctl.BayError, msg, msg=bad):
                 self.load(bad)
 
+    def test_hwmap_no_runner_no_id(self):
+        b = self.load({"A2": {"platform": "m5stickc_plus/esp32/procpu", "console": "none"}})
+        with tempfile.TemporaryDirectory() as tmp:
+            entries, _ = bayctl.hwmap(b, Path(tmp), "python3", "/opt/rack/tools/bayctl.py", None)
+        check_twister_map(self, entries)                                # twister would refuse the whole map
+        a2 = next(e for e in entries if e["fixtures"][0] == "bay:A2")
+        self.assertEqual((a2["connected"], a2["runner"], a2["id"]), (False, "", ""))
+
     def test_hwmap_and_exports(self):
         b = self.load({"B3.1": {"platform": "xiao_esp32c3", "runner": "esp32", "serial": "/dev/ttyACM7"},
                        "B3.2": {"board": "rpi-pico2", "serial": "/dev/serial/by-id/usb-ZEPHYR_USB-DEV_9F2D-if00"},
@@ -339,6 +364,7 @@ class LabOnly(unittest.TestCase):
                        "A1": {"platform": "nucleo_g474re", "console": "none"}})
         with tempfile.TemporaryDirectory() as tmp:
             entries, warnings = bayctl.hwmap(b, Path(tmp), "python3", "/opt/rack/tools/bayctl.py", None)
+            check_twister_map(self, entries)
             by = {e["fixtures"][0]: e for e in entries}
             self.assertIn("B3.2, B3.3 use uf2 without a probe id", " | ".join(warnings))   # two Pico 2
             b32 = by["bay:B3.2"]                                        # one entry per board
@@ -784,6 +810,15 @@ class MultiNodeApi(unittest.TestCase):
             self.assertEqual(bayctl.detach(self.bays["B3.2"]), 1)              # its busid only
             self.assertEqual(calls[-1][-3:], ["detach", "-p", "01"])
 
+    def test_usbip_cmd(self):
+        env = {k: v for k, v in os.environ.items() if k != "BAYCTL_USBIP"}
+        with mock.patch.dict(os.environ, env, clear=True), mock.patch.object(os, "geteuid", lambda: 1000, create=True):
+            self.assertEqual(bayctl._usbip_cmd(), ["sudo", "-n", "usbip"])
+            os.environ["BAYCTL_USBIP"] = "doas /usr/sbin/usbip"        # another way to root: run as given
+            self.assertEqual(bayctl._usbip_cmd(), ["doas", "/usr/sbin/usbip"])
+        with mock.patch.dict(os.environ, env, clear=True), mock.patch.object(os, "geteuid", lambda: 0, create=True):
+            self.assertEqual(bayctl._usbip_cmd(), ["usbip"])
+
     def test_follow(self):
         stop, said = threading.Event(), []
         results = iter([bayctl.BayError("not back yet"), ["/dev/serial/by-id/x"]])
@@ -911,6 +946,7 @@ class LiveRack(unittest.TestCase):
     def hwmap(self, bays: dict) -> tuple[dict, list[str]]:
         with tempfile.TemporaryDirectory() as tmp:
             entries, warnings = bayctl.hwmap(bays, Path(tmp), "python3", "/opt/rack/tools/bayctl.py", None)
+        check_twister_map(self, entries)
         return {e["fixtures"][0]: e for e in entries}, warnings
 
     def cli(self, lab: Path, *args) -> subprocess.CompletedProcess:

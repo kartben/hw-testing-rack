@@ -74,7 +74,8 @@ The nodes speak plain HTTP/JSON (firmware/README.md, "Web page and API") and USB
 Each node only serves the addresses its access rules allow (firmware/README.md, "Access
 control"); admin requests (rules, kicks) are signed with the rack's admin key, taken from the
 BAYCTL_KEY environment variable, never from a file in the repository.  `attach`/`detach` call
-the Linux `usbip` tool (package linux-tools / usbip; needs root, so bayctl prefixes `sudo -n`).
+the Linux `usbip` tool (package linux-tools / usbip; needs root, so bayctl prefixes `sudo -n`, unless
+BAYCTL_USBIP names another way to run it as root).
 """
 
 from __future__ import annotations
@@ -796,10 +797,14 @@ def wait_powered(bays: list[Bay], timeout: float, step: float = 0.5, say=print) 
 # ------------------------------------------------------------------------- USB/IP (Linux)
 
 def _usbip_cmd() -> list[str]:
-    base = shlex.split(os.environ.get("BAYCTL_USBIP", "usbip"))
-    if hasattr(os, "geteuid") and os.geteuid() != 0 and base[0] != "sudo":
-        base = ["sudo", "-n", *base]
-    return base
+    """`usbip` as root: BAYCTL_USBIP as given (a wrapper that gets root its own way), else `sudo -n usbip`
+    for a user other than root."""
+    wrapper = os.environ.get("BAYCTL_USBIP", "").strip()
+    if wrapper:
+        return shlex.split(wrapper)
+    if hasattr(os, "geteuid") and os.geteuid() != 0:
+        return ["sudo", "-n", "usbip"]
+    return ["usbip"]
 
 
 def _run(cmd: list[str], check: bool = True) -> str:
@@ -1652,12 +1657,11 @@ def hwmap(bays: dict[str, Bay], scripts_dir: Path, python: str, bayctl: str, lab
                 script.chmod(0o755)
             except OSError:
                 pass
-        e: dict = {"connected": True, "platform": platform, "product": bay.product or f"{bay.name} (bay {bay.id})"}
-        if bay.runner:
-            e["runner"] = bay.runner
+        # twister refuses a map with an entry missing `runner` or `id`: "" for none (no runner: west's default,
+        # and twister then passes no probe id)
         probe_id = flash_id(bay)
-        if probe_id:
-            e["id"] = probe_id
+        e: dict = {"connected": True, "platform": platform, "product": bay.product or f"{bay.name} (bay {bay.id})",
+                   "runner": bay.runner or "", "id": probe_id or ""}
         if bay.console == "aux":
             # twister splits serial_pty on spaces and commas: keep these paths free of both
             e["serial_pty"] = f"{python} {bayctl}{lab_arg} pty {bay.id}"
