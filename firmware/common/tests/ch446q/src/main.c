@@ -71,33 +71,33 @@ static bool level(const struct gpio_dt_spec *spec)
 
 static void chip_update(struct chip *c)
 {
-	bool data = level(&c->data), clock = level(&c->clock), strobe = level(&c->strobe);
-	bool reset = c->reset.port != NULL && level(&c->reset);
+	bool dat = level(&c->data), ck = level(&c->clock), stb = level(&c->strobe);
+	bool rst = c->reset.port != NULL && level(&c->reset);
 
-	if (reset) {
+	if (rst) {
 		c->resets += !c->reset_was;
 		memset(c->y_mask, 0, sizeof(c->y_mask));
 	} else {
-		if (clock && !c->clock_was) {
-			c->faults += data != c->data_was || c->strobe_was;
-			c->shift = ((c->shift << 1) | data) & 0x7F;
+		if (ck && !c->clock_was) {
+			c->faults += dat != c->data_was || c->strobe_was;
+			c->shift = ((c->shift << 1) | dat) & 0x7F;
 		}
-		if (strobe && !c->strobe_was) {
+		if (stb && !c->strobe_was) {
 			/* DAT set up before STB rises (TDS), not with it */
-			c->faults += data != c->data_was;
-			c->data_strobe = data;
-		} else if (strobe && data != c->data_strobe) {
+			c->faults += dat != c->data_was;
+			c->data_strobe = dat;
+		} else if (stb && dat != c->data_strobe) {
 			c->faults++; /* DAT must hold until STB falls */
 		}
-		if (!strobe && c->strobe_was) {
+		if (!stb && c->strobe_was) {
 			/* Address y * 16 + x */
 			WRITE_BIT(c->y_mask[c->shift & 0x0F], c->shift >> 4, c->data_strobe);
 		}
 	}
-	c->data_was = data;
-	c->clock_was = clock;
-	c->strobe_was = strobe;
-	c->reset_was = reset;
+	c->data_was = dat;
+	c->clock_was = ck;
+	c->strobe_was = stb;
+	c->reset_was = rst;
 }
 
 static void on_write(const struct device *port, struct gpio_callback *cb, gpio_port_pins_t pins)

@@ -1,14 +1,14 @@
 # SPDX-FileCopyrightText: Copyright The Zephyr Project Contributors
 # SPDX-License-Identifier: Apache-2.0
 
-description: |
-  WCH CH446Q 8 x 16 analog crosspoint switch, in serial address mode, as a
-  MUX controller.
+title: WCH CH446Q 8x16 analog crosspoint switch
 
+description: |
   The chip connects any of its X lines (X0-X15) to any of its Y lines
-  (Y0-Y7) through 128 analog switches.  Each X line is a control line, with
-  one addressing cell: the X line number.  Its state is a bitmask of the Y
-  lines it connects to: bit y closes the Xx-Yy switch.
+  (Y0-Y7) through 128 analog switches.  It is driven in its serial address
+  mode, as a MUX controller.  Each X line is a control line, with one
+  addressing cell: the X line number.  Its state is a bitmask of the Y lines
+  it connects to: bit y closes the Xx-Yy switch.
   mux_control_set() writes only the switches whose state changes,
   mux_state_get() returns the mask last written (the chip has no readback)
   and mux_control_disconnect() opens every switch of the X line.
@@ -69,23 +69,43 @@ examples:
   - |
     #include <zephyr/dt-bindings/gpio/gpio.h>
 
-    /* Two chips sharing data, clock and reset, on an I2C GPIO expander */
+    crosspoint: crosspoint {
+            compatible = "wch,ch446q";
+            data-gpios = <&gpio0 0 GPIO_ACTIVE_HIGH>;
+            clock-gpios = <&gpio0 1 GPIO_ACTIVE_HIGH>;
+            strobe-gpios = <&gpio0 2 GPIO_ACTIVE_HIGH>;
+            reset-gpios = <&gpio0 3 GPIO_ACTIVE_HIGH>;
+            #mux-control-cells = <1>;
+            #mux-state-cells = <2>;
+    };
+
+    consumer {
+            /* X4, its Y lines chosen at run time */
+            mux-controls = <&crosspoint 4>;
+            /* X4 connected to Y0 and Y2 */
+            mux-states = <&crosspoint 4 0x05>;
+    };
+
+  - |
+    #include <zephyr/dt-bindings/gpio/gpio.h>
+
+    /* Two chips sharing the data, clock and reset lines, each with its own strobe */
     crosspoint0: crosspoint-0 {
             compatible = "wch,ch446q";
-            data-gpios = <&expander 0 GPIO_ACTIVE_HIGH>;
-            clock-gpios = <&expander 1 GPIO_ACTIVE_HIGH>;
-            strobe-gpios = <&expander 2 GPIO_ACTIVE_HIGH>;
-            reset-gpios = <&expander 4 GPIO_ACTIVE_HIGH>;
+            data-gpios = <&gpio0 0 GPIO_ACTIVE_HIGH>;
+            clock-gpios = <&gpio0 1 GPIO_ACTIVE_HIGH>;
+            strobe-gpios = <&gpio0 2 GPIO_ACTIVE_HIGH>;
+            reset-gpios = <&gpio0 3 GPIO_ACTIVE_HIGH>;
             #mux-control-cells = <1>;
             #mux-state-cells = <2>;
     };
 
     crosspoint1: crosspoint-1 {
             compatible = "wch,ch446q";
-            data-gpios = <&expander 0 GPIO_ACTIVE_HIGH>;
-            clock-gpios = <&expander 1 GPIO_ACTIVE_HIGH>;
-            strobe-gpios = <&expander 3 GPIO_ACTIVE_HIGH>;
-            reset-gpios = <&expander 4 GPIO_ACTIVE_HIGH>;
+            data-gpios = <&gpio0 0 GPIO_ACTIVE_HIGH>;
+            clock-gpios = <&gpio0 1 GPIO_ACTIVE_HIGH>;
+            strobe-gpios = <&gpio0 4 GPIO_ACTIVE_HIGH>;
+            reset-gpios = <&gpio0 3 GPIO_ACTIVE_HIGH>;
             #mux-control-cells = <1>;
             #mux-state-cells = <2>;
     };
