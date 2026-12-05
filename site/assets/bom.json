@@ -5335,8 +5335,8 @@
 {
 "part": "tray",
 "qty": 12,
-"grams_each": 82.0,
-"grams_total": 984.5,
+"grams_each": 82.2,
+"grams_total": 987.0,
 "stl": "mechanical/stl/tray.stl"
 },
 {

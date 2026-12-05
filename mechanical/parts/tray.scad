@@ -13,7 +13,8 @@
 // To remove a tray: pull the drawer out, press both arms inwards, slide the tray forwards.
 // Print: bottom down, PETG, 3 walls, 15 % infill, no supports (each ledge sits on its side wall,
 // its inner edge on 45° gussets with short bridges between them; over the row cable's window it bridges
-// from the fascia to the wall behind, and over each latch arm's window; the lips' undersides rise at 45°
+// from the fascia to the wall behind, and over each latch arm's window, in two halves either side of a rib
+// standing on the floor (latch_rib); the lips' undersides rise at 45°
 // from the guide walls; the latch arms stand on the bed; the magnet pad on a 45° gusset, or a printed detent tab on a skin
 // under its slits, cut after).
 include <../lib/panels.scad>
@@ -83,7 +84,7 @@ module both_sides(d, h, runner_end) {
 // front end (the barb).  Cut free by a slot in front of it, a slit in the floor along its inner face, and a
 // window over it up to `top`.  The window's ends rise at 45° (the wall over the arm's two ends grows from the
 // wall beside it) and over the root it starts LATCH_SLOT above the arm: nothing floats as printed, and the
-// one bridge left is the ledge over the window's top.  Left side; `ly` = barb catch face.
+// one bridge left is the ledge over the window's top, halved by a rib (latch_rib).  Left side; `ly` = barb catch face.
 module latch_cut(ly, top) {
     s = LATCH_SLOT;
     zr = RUNNER_Z[1];
@@ -197,7 +198,22 @@ module guide_left(latch_y, free_more = []) {
     }
 }
 
+// over each latch arm's window the ledge gets no gusset (one would grow from the arm): a rib standing on the
+// floor mid-window, clear of the arm's travel, halves the ledge's bridge there.  Its top widens at 45° to the
+// wall's outer face and to the ledge's inner edge.  Added after the cuts (the window's cut would take its top
+// off).  Left side; `ly` = barb catch face
+module latch_rib(ly) {
+    top = LEDGE_Z - LEDGE_T;
+    x0 = WALL + LATCH_FLOOR + 1;                        // 1 mm past the arm's travel
+    x1 = x0 + 3;                                        // the floor's hexagon relief starts at x 9
+    yc = ly + (LATCH_ARM - 1) / 2;                      // midway between the window's two gussets (guide_left)
+    translate([0, yc + GUSSET_T / 2, 0]) rotate([90, 0, 0]) linear_extrude(GUSSET_T)
+        polygon([[x0, 0], [x1, 0], [x1, top - (LEDGE_X - x1)], [LEDGE_X, top + EPS], [0, top + EPS], [x0, top - x0]]);
+}
+
 module tray() {
+    latch_rib(LATCH_Y[0]);
+    translate([CARRIER_W, 0, 0]) mirror([1, 0, 0]) latch_rib(LATCH_Y[1]);
     difference() {
         union() {
             linear_extrude(CARRIER_BOTTOM) tray_bottom_2d();
