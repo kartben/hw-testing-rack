@@ -989,7 +989,7 @@ button.bnick { border: 0; background: none; padding: 0; font: inherit; font-weig
 <div id="toast" popover="manual"></div>
 
 <script type="module">
-import { $, api, fix, plural, uptime, Spark, toast, confirmed, copyText, copyButtons, poll,
+import { $, api, fix, plural, uptime, Spark, toast, confirmed, copyText, copyButtons, poll, morphChildren,
   storedKey, storeKey, signed, claimKey, firmwareDialog, firmwareLabel } from "/rack.mjs";
 
 const dutSpark = new Spark(document.querySelector(".spark"));
@@ -1217,7 +1217,14 @@ async function run(btn, path, body, what) {
       toast(DONE[what]);
     }
   } catch (e) {
-    toast(`Failed: ${e.message}`);
+    /* No room in the bay's budget: the port's row opens on "As soon as possible" */
+    const full = e.status === 409 && body?.action === "on" && btn?.dataset.port && /budget/.test(e.message);
+    if (full) {
+      usbOpen.add(btn.dataset.slot);
+      if (usbDoc) renderUsb(usbDoc);
+    }
+    toast(full ? `${btn.dataset.slot}: ${e.message}. "As soon as possible" puts it on once there is room`
+      : `Failed: ${e.message}`, 6000);
     pollStatus();
   } finally {
     busy.forEach((b) => { b.dataset.busy = ""; b.disabled = b.dataset.denied === "true"; });
@@ -1483,13 +1490,13 @@ function renderUsb(doc) {
         doc.devices.filter((d) => d.slot === p.slot || d.hub_port === (p.hub_port ?? p.port)),
         slots.find((s) => s.port === p.port)))
     : doc.devices.map((d, _, all) => portRow(d.busid, null, [d], d === carrier(all, slots[0]) ? slots[0] : null));
-  list.replaceChildren(...rows);
   if (!rows.length) {
     const li = el("li");
     li.append(el("span", "none", "No USB device: the board is off or not plugged"));
     if (slots[0]?.board) li.append(boardBar(slots[0]));
-    list.append(li);
+    rows.push(li);
   }
+  morphChildren(list, rows);
   const n = doc.devices.length;
   const board = { x4: "DATA ×4", x6: "DATA ×6" }[status?.data_board];
   $("usb-meta").textContent = !doc.hub && !multi ? plural(n, "device")

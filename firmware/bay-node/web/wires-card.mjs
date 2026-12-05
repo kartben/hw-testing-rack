@@ -12,7 +12,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { $, api, toast } from "/rack.mjs";
+import { $, api, toast, morphHtml } from "/rack.mjs";
 
 const BUSES = [..."ABCDEFGH"];
 /* The 2 x 6 header as printed: upper row, then lower row */
@@ -112,7 +112,7 @@ function who(sl) {
 }
 
 function renderPorts() {
-  $("wire-ports").innerHTML = (status?.ports ?? []).map((sp) => {
+  morphHtml($("wire-ports"), (status?.ports ?? []).map((sp) => {
     const p = portDoc(sp.port) ?? { on: sp.power.on, vref_mv: null, held: !sp.power.on };
     const cell = (n) => {
       const nm = labels[`${sp.port}/${n === "RST" ? "RESET" : n}`] ?? "";
@@ -137,14 +137,14 @@ function renderPorts() {
     return `<div class="port"${p.held ? " data-held" : ""}>
       <div class="port-h"><b>${esc(sp.slot)}</b>${who(sp.slot)}${vref}</div>
       <div class="hdr">${UPPER.map(cell).join("")}${LOWER.map(cell).join("")}</div></div>`;
-  }).join("");
+  }).join(""));
 }
 
 /* The buses with a pin or a name, one row each; the others as letters on one line */
 function renderBuses() {
   const used = (b, i) => pinsOn(staged, b).length || pinsOn(applied, b).length || stagedNames[i]?.trim();
   const free = BUSES.filter((b, i) => !used(b, i));
-  $("wire-buses").innerHTML = BUSES.map((b, i) => {
+  morphHtml($("wire-buses"), BUSES.map((b, i) => {
     if (!used(b, i)) return "";
     const on = pinsOn(staged, b), was = new Set(pinsOn(applied, b));
     const levels = new Set(on.map((k) => level(portOf(k))).filter(Boolean));
@@ -167,7 +167,7 @@ function renderBuses() {
       <span class="ch" title="The analyzer's channel">CH${i + 1}</span>
       <div class="bpins">${pins || "no pin"}${tags}</div></li>`;
   }).join("") + (free.length ? `<li class="free-line" title="Tap a pin to put it on a bus, hold it to name it"><span class="dots">${free.map((b) =>
-    `<span style="--c: ${lane(b)}">${b}</span>`).join("")}</span>free: tap a pin to put it on a bus</li>` : "");
+    `<span style="--c: ${lane(b)}">${b}</span>`).join("")}</span>free: tap a pin to put it on a bus</li>` : ""));
 }
 
 function renderFoot() {

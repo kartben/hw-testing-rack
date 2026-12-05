@@ -20,6 +20,42 @@ export async function api(path, body, headers = {}, method = "POST") {
   return data;
 }
 
+/*
+ * Brings a live node to the shape of a freshly built one, keeping every node that did
+ * not change.  A card redrawn on each status poll (every 2 s) and rebuilt instead loses
+ * the keyboard focus, the field being typed in, a click whose press and release fall
+ * either side of a redraw, and any text selected.  Handlers bound to a kept node stay.
+ */
+export function morph(live, next) {
+  if (live.nodeName !== next.nodeName) return live.replaceWith(next);
+  if (live.nodeType !== Node.ELEMENT_NODE) {
+    if (live.nodeValue !== next.nodeValue) live.nodeValue = next.nodeValue;
+    return;
+  }
+  for (const { name } of [...live.attributes]) if (!next.hasAttribute(name)) live.removeAttribute(name);
+  for (const { name, value } of next.attributes) if (live.getAttribute(name) !== value) live.setAttribute(name, value);
+  /* What a field shows is a property, not its attribute, once it was typed in or ticked */
+  if (live instanceof HTMLInputElement) {
+    if (live.checked !== next.checked) live.checked = next.checked;
+    if (live.value !== next.value) live.value = next.value;
+  }
+  morphChildren(live, [...next.childNodes]);
+}
+
+/* A parent's children brought to these nodes, one by one */
+export function morphChildren(parent, nodes) {
+  const live = [...parent.childNodes];
+  nodes.forEach((n, i) => (i < live.length ? morph(live[i], n) : parent.append(n)));
+  live.slice(nodes.length).forEach((n) => n.remove());
+}
+
+/* el.innerHTML = html, keeping the nodes that did not change */
+export function morphHtml(parent, html) {
+  const t = document.createElement("template");
+  t.innerHTML = html;
+  morphChildren(parent, [...t.content.childNodes]);
+}
+
 /* milli-units -> units with d decimals */
 export const fix = (v, d) => (v / 1000).toFixed(d);
 export const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;

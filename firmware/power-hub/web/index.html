@@ -317,7 +317,7 @@ body:not([data-admin]) [data-admin-only] { opacity: 0.55; }
 
 <script type="module">
 import { $, api, fix, plural, uptime, ago, Spark, toast, confirmed, poll, copyButtons, storedKey, storeKey,
-  signed, claimKey, firmwareDialog, firmwareLabel } from "/rack.mjs";
+  signed, claimKey, firmwareDialog, firmwareLabel, morphChildren, morphHtml } from "/rack.mjs";
 
 const pdSpark = new Spark($("pd-spark"), { floor: 5000 });
 const NODE_LABEL = { attached: "attached", enumerated: "device ready", usbip: "no device",
@@ -450,9 +450,10 @@ function renderRows(s) {
       const bays = document.createElement("ul");
       bays.className = "bays";
       bays.replaceChildren(...r.nodes.map((n) => { const x = document.createElement("li"); x.append(bayTile(n)); return x; }));
-      cell.replaceChildren(bays);
+      /* Patched in place: a tile rebuilt each poll lost its focus and a click under way */
+      morphChildren(cell, [bays]);
     } else {
-      cell.innerHTML = r.on ? `<span class="bays"><span class="empty">no node answered</span></span>` : "";
+      morphHtml(cell, r.on ? `<span class="bays"><span class="empty">no node answered</span></span>` : "");
     }
     const toggle = li.querySelector("[data-row-act=toggle]");
     const active = r.on || r.wanted || r.state === "fault";
