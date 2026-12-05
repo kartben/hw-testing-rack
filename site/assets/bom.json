@@ -4725,6 +4725,25 @@
 "ext_eur": 0.36
 },
 {
+"category": "Fasteners",
+"item": "Neodymium disc magnet 6×3 mm N35, lot of 50 (drawer detent: one in the drawer, one in the tray ledge)",
+"supplier": "AliExpress 1005010074888189, \"6x3mm-50 pièces\"",
+"qty": 1,
+"unit": "lot",
+"unit_eur": 3.99,
+"notes": "glued (a drop of CA in the slip-fit pocket): the other magnet pulls each one out of its pocket's mouth.  Polarity: stack the pair, mark both outer faces; marked faces into the pockets",
+"ext_eur": 3.99
+},
+{
+"category": "Fasteners",
+"item": "Cyanoacrylate glue, gel (detent magnets)",
+"supplier": "any",
+"qty": 1,
+"unit_eur": 3.0,
+"unit": "pcs",
+"ext_eur": 3.0
+},
+{
 "category": "Cables",
 "item": "USB-C straight ↔ USB-C 90°, 15 cm (DUT cable: BEAGLEPLAY, GIGA + display, WIO TERMINAL)",
 "supplier": "AliExpress 1005009683032517 (HDR Store, flat USB 2.0 cable, \"Type-C-bend-straight\", 15cm)",
@@ -4877,14 +4896,14 @@
 "by_category": {
 "Electronics": 1015.8599999999993,
 "Printed parts": 86.0,
-"Fasteners": 14.76,
+"Fasteners": 21.75,
 "Motion": 29.36,
 "Cables": 177.9,
 "Analyzer": 7.0,
 "Power": 58.0,
 "Cameras": 73.06
 },
-"total_eur": 1461.94,
+"total_eur": 1468.93,
 "prints": [
 {
 "part": "bay_label_a1",
@@ -5121,7 +5140,7 @@
 "part": "drawer",
 "qty": 11,
 "grams_each": 35.6,
-"grams_total": 392.1,
+"grams_total": 391.9,
 "stl": "mechanical/stl/drawer.stl"
 },
 {
@@ -5141,8 +5160,8 @@
 {
 "part": "drawer_sled",
 "qty": 1,
-"grams_each": 19.0,
-"grams_total": 19.0,
+"grams_each": 19.1,
+"grams_total": 19.1,
 "stl": "mechanical/stl/drawer_sled.stl"
 },
 {
@@ -5316,8 +5335,8 @@
 {
 "part": "tray",
 "qty": 12,
-"grams_each": 81.5,
-"grams_total": 977.8,
+"grams_each": 82.0,
+"grams_total": 984.5,
 "stl": "mechanical/stl/tray.stl"
 },
 {

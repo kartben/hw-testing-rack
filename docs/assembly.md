@@ -25,9 +25,9 @@ tray's node standoffs and 2 in its chain anchor, 4 under the ceiling of every
 bay (the tray above, or the cap plate: a camera pod's mount, so a pod can go
 in any bay later).
 
-Free each tray's detent tab, in its left ledge: run a knife down each of the
-three slits round it, through the thin skin at their bottom, until the tab
-springs when pressed.
+The detent magnets, two per drawer bay: one in the tray's left ledge, one
+under the drawer.  Stack the pair, mark both outer faces, glue each magnet
+marked face first into its pocket with a drop of CA gel, and let it set.
 
 ## 2. The first bay
 
@@ -88,11 +88,9 @@ later, take its tray out first.
    against the drawer's walls, a PT 2.3×8 either side from inside the drawer,
    through the post at the wall's front end into the front (before the plate);
    the lead down into the right gap, along the right wall and through the
-   port wall's foot into the rear bay.  The detent is printed (a tab in the tray's left ledge, a notch
-   under the drawer): nothing to fit.  With `drawer.detent: magnet` instead,
-   magnets first, one under the drawer and one in the tray's left ledge: stack
-   the pair, mark both outer faces, glue each magnet marked face down into its
-   pocket with a drop of CA, and let it set before the drawer goes in.  The rear bay takes either standing DATA
+   port wall's foot into the rear bay.  With `drawer.detent: printed` instead
+   of the magnets, free the tray's detent tab: a knife down each of the three
+   slits round it, through the skin at their bottom.  The rear bay takes either standing DATA
    board, the DATA ×6 or the DATA ×4 v2, in the printed `x4_cradle`: an M3 heat-set insert
    into each of the drawer's three Ø8 DATA ×4 bosses, the cradle onto them
    (3 × M3×8), the DATA lead up through the cable window at the rear right

@@ -11,9 +11,9 @@ Configuration: **12 bays** (4 columns × 3 rows) in the panel frame. Prices are 
 | Cameras | 73 |
 | Power | 58 |
 | Motion | 29 |
-| Fasteners | 15 |
+| Fasteners | 22 |
 | Analyzer | 7 |
-| **Total** | **1,462** |
+| **Total** | **1,469** |
 
 ≈ **€122 per bay** all-in.
 
@@ -141,7 +141,7 @@ One rack (12 bay-node, 1 power-hub, 10 data-port-x6, 2 camera-pod, 1 data-port-x
 | drawer | 11 | 35.6 | `mechanical/stl/drawer.stl` |
 | drawer_block | 1 | 17.1 | `mechanical/stl/drawer_block.stl` |
 | drawer_front | 12 | 13.7 | `mechanical/stl/drawer_front.stl` |
-| drawer_sled | 1 | 19.0 | `mechanical/stl/drawer_sled.stl` |
+| drawer_sled | 1 | 19.1 | `mechanical/stl/drawer_sled.stl` |
 | floor_plate | 4 | 38.6 | `mechanical/stl/floor_plate.stl` |
 | ladder_a | 5 | 47.9 | `mechanical/stl/ladder_a.stl` |
 | ladder_b | 5 | 47.9 | `mechanical/stl/ladder_b.stl` |
@@ -166,7 +166,7 @@ One rack (12 bay-node, 1 power-hub, 10 data-port-x6, 2 camera-pod, 1 data-port-x
 | power_box_labels | 1 | 0.1 | `mechanical/stl/power_box_labels.stl` |
 | power_box_lid | 1 | 15.2 | `mechanical/stl/power_box_lid.stl` |
 | slot_bin | 4 | 56.7 | `mechanical/stl/slot_bin.stl` |
-| tray | 12 | 81.5 | `mechanical/stl/tray.stl` |
+| tray | 12 | 82.0 | `mechanical/stl/tray.stl` |
 | x4_cradle | 12 | 13.7 | `mechanical/stl/x4_cradle.stl` |
 | x4_strip | 12 | 1.3 | `mechanical/stl/x4_strip.stl` |
 | cover_box4 (optional) | 12 | 31.1 | `mechanical/stl/cover_box4.stl` |
@@ -453,6 +453,8 @@ One rack (12 bay-node, 1 power-hub, 10 data-port-x6, 2 camera-pod, 1 data-port-x
 | Cables | Wire, 24 AWG stranded, UL1007 (Ø ≈ 1.4 mm, within the contact's 1.5), black, 10 m (the crimped feeds) | 1 spool | 4.00 | 4.00 | AliExpress (UL1007 24AWG) |
 | Cables | Crimper for open-barrel contacts, 28–18 AWG (the crimped feeds' contacts) | 1  | 20.00 | 20.00 | IWISS SN-28B (or Engineer PA-09, ≈ €40) |
 | Cables | Cable tie 2.5 × 100 mm: the row jumpers, 2 each, through the tray's two tie anchors at its front right (docs/cabling.md) | 18  | 0.02 | 0.36 | AliExpress (bulk) |
+| Fasteners | Neodymium disc magnet 6×3 mm N35, lot of 50 (drawer detent: one in the drawer, one in the tray ledge) | 1 lot | 3.99 | 3.99 | AliExpress 1005010074888189, "6x3mm-50 pièces" |
+| Fasteners | Cyanoacrylate glue, gel (detent magnets) | 1  | 3.00 | 3.00 | any |
 | Cables | USB-C straight ↔ USB-C 90°, 15 cm (DUT cable: BEAGLEPLAY, GIGA + display, WIO TERMINAL) | 3  | 3.69 | 11.07 | AliExpress 1005009683032517 (HDR Store, flat USB 2.0 cable, "Type-C-bend-straight", 15cm) |
 | Cables | USB-C ↔ USB-C, straight, 15–20 cm (DUT cable: ESP32-C6, NANO MATTER, UNO R4, WIO TERMINAL, XIAO) | 13  | 3.69 | 47.97 | AliExpress 1005009683032517 (HDR Store, flat USB 2.0 cable, "straight-straight", 15cm) |
 | Cables | USB-C ↔ USB-C, straight, 20 cm (DUT cable: UNO R4) | 1  | 4.09 | 4.09 | AliExpress 1005009683032517 (HDR Store, flat USB 2.0 cable, "straight-straight", 20cm) |

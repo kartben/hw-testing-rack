@@ -61,24 +61,24 @@ constants it reads.)
 
 The drawer slides 140 mm along the slope on the tray's two ledges (PETG on
 PETG); its rear flange segments run under the lips, so it cannot tip at full
-stroke.  A printed detent holds it closed against the slope: a spring tab cut
-in the tray's left ledge (2.5 × 20 mm, free at its front end) carries a 0.6 mm
-bump that drops into a notch under the drawer's left wall, ≈ 3 N, no parts
-(`drawer.detent: printed`, the default; the tab bends in the print plane, 0.56 %).
-The tab's three slits stop 0.25 mm short of the ledge's underside, so the tab
-prints on that skin: cut it after printing, a knife down each slit.
+stroke.  A pair of 6 × 3 mm magnets holds it closed against the slope, ≈ 10 N:
+one in the drawer, from below, and one in the tray's left ledge, on a pad.
+The pockets are a slip fit (Ø + 0.25 mm): **glue the magnets**, a drop of CA
+gel in each.  The other magnet pulls each one out through its pocket's mouth,
+and the drawer's boss leaves a 0.9 mm wall around its pocket, too thin to
+press-fit into.  **Check the polarity first**: stack the pair, mark both outer
+faces, and glue the marked faces into the pockets, so the two bare faces
+attract.
 Pulled out, the drawer rests on a PT 2.3 stop screw through the left lip, the
 flange still under the lips.  Want smoother?  Print the trays in a POM-like
 "igus" filament.
 
-If the tab doesn't suit after a test print, `drawer.detent: magnet` brings back a
-pair of 6 × 3 mm magnets (one in the drawer, one in the left ledge, on a pad,
-≈ 10 N) and the BOM lists them.  The magnet pockets are a slip fit (Ø + 0.25 mm):
-**glue the magnets**, a drop of CA gel in each pocket.  The other magnet pulls each one out through its
-pocket's mouth, and the drawer's boss leaves a 0.9 mm wall around its pocket,
-too thin to press-fit into.  **Check the polarity first**: stack the pair, mark both outer
-faces, and glue the marked faces into the pockets, so the two bare faces
-attract.
+`drawer.detent: printed` needs no parts: a spring tab cut in the tray's left
+ledge (2.5 × 20 mm, free at its front end) carries a 0.6 mm bump that drops
+into a notch under the drawer's left wall, ≈ 3 N (the tab bends in the print
+plane, 0.56 %).  Its three slits stop 0.25 mm short of the ledge's underside,
+so the tab prints on that skin: cut it after printing, a knife down each slit.
+It prints poorly: the tab sags.
 
 ### Drag chain
 

@@ -14,7 +14,8 @@
 // Print: bottom down, PETG, 3 walls, 15 % infill, no supports (each ledge sits on its side wall,
 // its inner edge on 45° gussets with short bridges between them; over the row cable's window it bridges
 // from the fascia to the wall behind, and over each latch arm's window; the lips' undersides rise at 45°
-// from the guide walls; the latch arms stand on the bed; the detent tab on a skin under its slits, cut after).
+// from the guide walls; the latch arms stand on the bed; the magnet pad on a 45° gusset, or a printed detent tab on a skin
+// under its slits, cut after).
 include <../lib/panels.scad>
 // fascia_cutouts(): lib/carrier.scad
 
