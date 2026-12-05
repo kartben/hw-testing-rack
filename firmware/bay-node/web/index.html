@@ -210,7 +210,8 @@ button.chk { width: 26px; height: 26px; padding: 0; border-radius: 7px; border: 
   & li[data-st=fault] { --c: var(--fault); }
   & li[data-st=fault] .st, & li[data-st=fault] .name b { color: var(--fault); font-weight: 600; }
   & li[data-st=empty] .sum { padding: 6px 0; }
-  & li[data-st=empty] .name b { font-weight: 500; color: var(--muted); }
+  & li[data-st=empty] .name b, & li.quiet .name b { font-weight: 500; color: var(--muted); }
+  & .vbus-lo { color: var(--fault); font-weight: 600; }
   & .chev { color: var(--muted); font-size: 1.2rem; line-height: 1; transition: transform 0.15s; }
   & li.open .chev { transform: rotate(90deg); }
   & .more { display: none; margin: 0 0 12px 48px; gap: 10px; }
@@ -219,6 +220,7 @@ button.chk { width: 26px; height: 26px; padding: 0; border-radius: 7px; border: 
   & .more dt { white-space: nowrap; }
   & .more dd { text-align: left; min-width: 0; }
   & .more dd.usb { color: var(--muted); }
+  & .more dd.pw { font-variant-numeric: tabular-nums; }
   & .more dd.usb b { color: var(--text); font-weight: 500; }
   & .more dd code { font: 0.8rem var(--mono); }
   & .more .port-bar { justify-content: flex-start; padding-top: 0; }
@@ -302,7 +304,7 @@ button.bnick { border: 0; background: none; padding: 0; font: inherit; font-weig
   .usbdev .sum > .st { display: none; }
   .usbdev .more { margin-left: 0; }
   .usbdev .wide { display: none; }
-  .usbdev .sum button { text-transform: capitalize; }
+  .usbdev .sum button[data-attach] { text-transform: capitalize; }
 }
 @media (min-width: 601px) { .usbdev .narrow { display: none; } }
 }
@@ -1241,6 +1243,30 @@ function icon(id) {
   return span;
 }
 
+/* Another's lease, or no control access: a port's buttons are greyed */
+const portDenied = (p) => Boolean((status?.access && !can(status.access, "control"))
+  || (p.lease?.holder && !p.lease.yours));
+
+function portBtn(p, label, action, arg, cls, confirmMsg, title) {
+  const b = el("button", `small ${cls || ""}`.trim(), label);
+  b.type = "button";
+  b.dataset.action = action;
+  if (arg) b.dataset.arg = arg;
+  b.dataset.port = p.port;
+  b.dataset.slot = p.slot;
+  b.dataset.denied = portDenied(p);
+  b.disabled = portDenied(p);
+  if (confirmMsg) b.dataset.confirm = confirmMsg;
+  if (title) b.title = title;
+  return b;
+}
+
+/* Switched off, and nothing waiting to switch it on */
+const portOff = (p) => p && !p.power.on && !p.fault && !p.power.queued && p.power.state === "off";
+
+/* USB 2.0's VBUS at the device: 4.75-5.25 V.  mv 0: no reading */
+const vbusOdd = (mv) => mv > 0 && (mv < 4750 || mv > 5250);
+
 function portBar(p, board = null) {
   const bar = el("div", "port-bar");
   const info = el("span", "port-info");
@@ -1268,24 +1294,10 @@ function portBar(p, board = null) {
     info.textContent = p.power.state === "shed"
       ? "Shed for power · back once there is room"
       : "Waiting for power";
-  } else {
-    info.textContent = p.power.on ? "" : "5 V off";
   }
   const acts = el("div", "port-acts");
-  const denied = (status?.access && !can(status.access, "control")) || (p.lease?.holder && !p.lease.yours);
-  const mkBtn = (label, action, arg, cls, confirmMsg, title) => {
-    const b = el("button", `small ${cls || ""}`.trim(), label);
-    b.type = "button";
-    b.dataset.action = action;
-    if (arg) b.dataset.arg = arg;
-    b.dataset.port = p.port;
-    b.dataset.slot = p.slot;
-    b.dataset.denied = Boolean(denied);
-    b.disabled = Boolean(denied);
-    if (confirmMsg) b.dataset.confirm = confirmMsg;
-    if (title) b.title = title;
-    return b;
-  };
+  const denied = portDenied(p);
+  const mkBtn = (...args) => portBtn(p, ...args);
   /* A DATA x6's ports have no RESET or BOOT line */
   const lines = p.lines !== false;
   if (p.power.on) {
@@ -1311,7 +1323,9 @@ function portBar(p, board = null) {
     tick.disabled = Boolean(denied);
     box.title = `If the bay's power budget has no room, ${p.slot} goes on by itself once there is`;
     box.append(tick, "As soon as possible");
-    acts.append(box, mkBtn("Power on", "power", "on", "primary", null, `Switch ${p.slot}'s 5 V on`));
+    acts.append(box);
+    /* An off port's Power on is on its row */
+    if (!portOff(p)) acts.append(mkBtn("Power on", "power", "on", "primary", null, `Switch ${p.slot}'s 5 V on`));
     if (lines) {
       acts.append(mkBtn("Bootloader", "boot", "power_cycle", "", null, `Hold BOOT across power-on on ${p.slot}`));
     }
@@ -1336,7 +1350,7 @@ function portState(p, d) {
   if (p?.fault) return ["fault", "Over-current"];
   if (p && !p.power.on) {
     return ["off", p.power.queued ? "Queued"
-      : p.power.state === "shed" || p.power.state === "waiting" ? "Waiting for power" : "Power off"];
+      : p.power.state === "shed" || p.power.state === "waiting" ? "Waiting for power" : "Off"];
   }
   if (!d) return ["empty", "Empty"];
   if (d.usbip.client) return ["attached", "Attached"];
@@ -1390,27 +1404,50 @@ function portRow(key, p, devs, b) {
   const name = el("div", "name");
   const slot = p?.slot ?? b?.slot ?? d?.slot;
   if (slot) name.append(el("span", "slot", slot));
-  /* Nothing on the port and nothing set for it: the title is its state */
-  const title = b?.nick || d?.name || (b?.board ? shortBoard(b.board) : stText);
+  /* Nothing on the port and nothing set for it: the title is its state, muted when off */
+  const named = b?.nick || d?.name || (b?.board ? shortBoard(b.board) : "");
+  const title = named || (portOff(p) ? "Port off" : stText);
   name.append(el("b", null, title));
   name.title = title;
-  if (title === stText) stText = "";
+  li.classList.toggle("quiet", !named && st === "off");
+  if (!named) stText = "";
   const what = b?.nick ? (d ? d.name : "Not plugged in")
     : d ? (b?.board ? shortBoard(b.board) : d.manufacturer ?? "")
     : b?.board ? "Not plugged in" : "";
+  /* VBUS outside USB's range: in red on the row, even where the state column is hidden */
+  const pw = p?.power.on ? p.power : null;
+  const vbus = () => el("span", "vbus-lo", `${fix(pw.mv, 2)} V`);
+  const odd = pw && vbusOdd(pw.mv);
   const sub = el("small");
-  if (stText) sub.append(el("span", "narrow", what ? `${stText} · ` : stText));
+  if (stText) {
+    const narrow = el("span", "narrow", stText);
+    if (odd) narrow.append(" · ", vbus());
+    if (what) narrow.append(" · ");
+    sub.append(narrow);
+  }
   sub.append(what);
   if (sub.textContent) name.append(sub);
 
   const ma = d && (p ? p.power.on && p.power.ma : d.ma);
   const stEl = el("span", "st");
-  if (stText) stEl.append(el("i"), `${stText}${ma != null && ma !== false ? ` · ${Math.round(ma)} mA` : ""}`);
+  if (stText) {
+    stEl.append(el("i"), stText);
+    if (odd) stEl.append(" · ", vbus());
+    if (ma != null && ma !== false) stEl.append(` · ${Math.round(ma)} mA`);
+  }
   if (p?.lease?.holder) stEl.append(" · reserved");
-  sum.append(ico, name, stEl, d?.usbip.offered ? attachBtn(d) : el("span"), el("span", "chev", "›"));
+  const act = d?.usbip.offered ? attachBtn(d)
+    : portOff(p) ? portBtn(p, "Power on", "power", "on", "primary", null, `Switch ${p.slot}'s 5 V on`)
+    : el("span");
+  sum.append(ico, name, stEl, act, el("span", "chev", "›"));
 
   const more = el("div", "more");
   const dl = el("dl");
+  if (pw?.mv > 0) {
+    const dd = el("dd", "pw");
+    dd.append(odd ? vbus() : `${fix(pw.mv, 2)} V`, ` · ${Math.round(pw.ma)} mA · ${fix(pw.mv * pw.ma / 1000, 2)} W`);
+    dl.append(el("dt", null, "Power"), dd);
+  }
   if (b) {
     const dd = el("dd");
     dd.append(boardLine(b));

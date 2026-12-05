@@ -535,10 +535,10 @@ static int port_json(char *buf, size_t size, int port, uint32_t ip, bool full)
 	if (!full) {
 		return snprintf(buf, size,
 				"{\"slot\":\"%s\",\"port\":%u,\"hub_port\":%s%.0u,\"lines\":%s,"
-				"\"power\":{\"on\":%s,\"ma\":%d,\"state\":\"%s\","
+				"\"power\":{\"on\":%s,\"mv\":%d,\"ma\":%d,\"state\":\"%s\","
 				"\"queued\":%s},\"fault\":%s,\"usb\":%s,\"usbip\":%s,\"lease\":%s}",
 				name, pi.slot, port > 0 ? "" : "null", port > 0 ? pi.hub_port : 0,
-				pi.lines ? "true" : "false", pi.on ? "true" : "false", pi.ma,
+				pi.lines ? "true" : "false", pi.on ? "true" : "false", pi.mv, pi.ma,
 				port_state(&pi), pi.queued ? "true" : "false",
 				pi.latched ? "true" : "false", usb, usbip, lease_str);
 	}

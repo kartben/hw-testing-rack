@@ -21,6 +21,7 @@ as the firmware's build does (board_targets.py).  Test hooks:
 
     /dev/fault[?port=n]   trip a fake over-current (the DUT, or port n)
     /dev/draw?port=n&ma=900   port n's board draws this much (ma=0: its usual), for the admission rule
+    /dev/vbus?port=n&mv=4620  port n's VBUS reads this while on (mv=0: its usual)
     /dev/foreign?port=n   toggle a board on port n powered from elsewhere (its VBUS up while the port is off)
     /dev/attach[?port=n]  toggle a fake USB/IP client (192.168.1.41; on port n's board)
     /dev/rfc2217          toggle a fake RFC 2217 client (192.168.1.41)
@@ -133,7 +134,7 @@ def set_ports(n: int) -> None:
     PORTS = n
     presets = X4_PRESETS + X6_MORE
     ports[:] = [{"port": i, "hub_port": hub_port(i), "on": False, "latched": False, "faults": 0,
-                 "up_at": 0.0, "client": None, "lease": None, "draw": 0, "foreign": False,
+                 "up_at": 0.0, "client": None, "lease": None, "draw": 0, "vbus": 0, "foreign": False,
                  "waiting": False, "queued": False,
                  "usb": dict(USB_PRESETS[presets[i - 1]])}
                 for i in range(1, n + 1)] if n > 1 else []
@@ -212,7 +213,7 @@ def port_doc(pt: dict, ip: int = 0) -> dict:
     """One object of GET /api/ports."""
     now = time.monotonic()
     ma = port_ma(pt, now)
-    mv = 5080 - ma // 10 if pt["on"] else 0
+    mv = (pt["vbus"] or 5080 - ma // 10) if pt["on"] else 0
     usb = {**pt["usb"], "busid": f"1-1.{pt['hub_port']}"} if pt["on"] and now >= pt["up_at"] else None
     return {"slot": slot_name(pt["port"]), "port": pt["port"], "hub_port": pt["hub_port"], "lines": x4(),
             "power": {"on": pt["on"], "mv": mv, "ma": ma, "mw": ma * mv // 1000, "faults": pt["faults"],
@@ -245,7 +246,7 @@ def power_state(on: bool, latched: bool, waiting: bool = False) -> str:
 def short_port(d: dict) -> dict:
     """The same object, shorter: /api/status's `ports`."""
     return {"slot": d["slot"], "port": d["port"], "hub_port": d["hub_port"], "lines": d["lines"],
-            "power": {k: d["power"][k] for k in ("on", "ma", "state", "queued")},
+            "power": {k: d["power"][k] for k in ("on", "mv", "ma", "state", "queued")},
             "fault": d["fault"], "usb": {"busid": d["usb"]["busid"]} if d["usb"] else None,
             "usbip": d["usbip"], "lease": d["lease"]}
 
@@ -1786,12 +1787,14 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/dev/image":
             self.send(200, make_image(query.get("version", ["0.6.0"])[0],
                                       query.get("id", [firmware.image_id])[0]), "application/octet-stream")
-        elif path in ("/dev/draw", "/dev/foreign") and "port" in query and multi():
+        elif path in ("/dev/draw", "/dev/vbus", "/dev/foreign") and "port" in query and multi():
             pt = next((x for x in ports if str(x["port"]) == query["port"][0]), None)
             if pt is None:
                 return self.json(404, {"error": f"no port {query['port'][0]} (1..{PORTS})"})
             if path == "/dev/foreign":
                 pt["foreign"] = not pt["foreign"]
+            elif path == "/dev/vbus":
+                pt["vbus"] = max(0, int(query.get("mv", ["0"])[0]))
             else:
                 pt["draw"] = max(0, int(query.get("ma", ["0"])[0]))
             self.json(200, port_doc(pt))
