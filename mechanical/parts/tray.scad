@@ -13,7 +13,8 @@
 // To remove a tray: pull the drawer out, press both arms inwards, slide the tray forwards.
 // Print: bottom down, PETG, 3 walls, 15 % infill, no supports (each ledge sits on its side wall,
 // its inner edge on 45° gussets with short bridges between them; over the row cable's window it bridges
-// from the fascia to the wall behind, and over each latch arm's window, in two halves either side of a rib
+// from the fascia to the wall behind, on the left from a rib behind the node's access hole (access_rib),
+// and over each latch arm's window, in two halves either side of a rib
 // standing on the floor (latch_rib); the lips' undersides rise at 45°
 // from the guide walls; the latch arms stand on the bed; the magnet pad on a 45° gusset, or a printed detent tab on a skin
 // under its slits, cut after).
@@ -179,18 +180,21 @@ module guide_left(latch_y, free_more = []) {
                 polygon([[GUIDE_WALL_T - EPS, LIP_UNDER - EPS], [LIP_X, LIP_UNDER + LIP_X - GUIDE_WALL_T], [LIP_X, GUIDE_TOP],
                          [GUIDE_WALL_T - EPS, GUIDE_TOP]]);
         }
-        // lead-in under the lip at the front
+        // lead-in under the lip at the front: a 45° chamfer (test print, 2026-12-05: the old 1.4-in-6 ramp
+        // printed as a stair of curled steps, one per layer, where the drawer's flange goes in)
         translate([GUIDE_WALL_T, y0 - EPS, LEDGE_Z + GUIDE_LIP_Z - EPS]) hull() {
             cube([DRAWER_X0, EPS, 1.4]);
-            translate([0, 6, 0]) cube([DRAWER_X0, EPS, EPS]);
+            translate([0, 1.4, 0]) cube([DRAWER_X0, EPS, EPS]);
         }
         // drawer end stop: a PT 2.3 × 8 screw (LIP_SCREW) through the lip, biting into the ledge; and a
         // sled bay's lock screws, the same way: its port block's flanges, and a fixed bay's sled (in a drawer
         // bay the first pair locks the drawer shut, for carrying the rack).  Round each shank, between the
         // ledge and the lip, the guide wall is relieved (its face is 0.15 mm inside the shank's reach).  The head sits
-        // in a counterbore at the old flat lip's top, so the screw reaches as deep into the ledge as it did
+        // in a counterbore at the old flat lip's top, so the screw reaches as deep into the ledge as it did.  The
+        // pilot stops 0.4 above the ledge's underside: where the ledge is a bridge (the stop screw, over the row
+        // cable's window) its first layers pass over it instead of ending on a rim over air; the tip pierces it
         for (y = [STOP_Y, BLOCK_LOCK_Y, SLED_LOCK_Y]) {
-            translate([STOP_PIN_X, y, LEDGE_Z - LEDGE_T - 1]) cylinder(d = LIP_SCREW[2], h = 10);
+            translate([STOP_PIN_X, y, LEDGE_Z - LEDGE_T + 0.4]) cylinder(d = LIP_SCREW[2], h = 10);
             translate([STOP_PIN_X, y, LEDGE_Z + GUIDE_LIP_Z - 1]) cylinder(d = LIP_SCREW[3], h = GUIDE_TOP - LEDGE_Z - GUIDE_LIP_Z + 2);
             translate([STOP_PIN_X, y, LEDGE_Z + GUIDE_LIP_Z + GUIDE_LIP_T]) cylinder(d = LIP_SCREW[1] + 0.5, h = GUIDE_TOP);
             translate([STOP_PIN_X, y, LEDGE_Z - EPS]) cylinder(d = LIP_SCREW[0] + 0.8, h = GUIDE_LIP_Z + 2 * EPS);
@@ -211,7 +215,34 @@ module latch_rib(ly) {
         polygon([[x0, 0], [x1, 0], [x1, top - (LEDGE_X - x1)], [LEDGE_X, top + EPS], [0, top + EPS], [x0, top - x0]]);
 }
 
+// a node access hole over the row cable's window cuts the ledge's bridge there off from the fascia: the
+// bridge's lines would start at the hole's rim, over air (test print, 2026-12-05: they hung in loops).  A
+// rib standing on the floor just behind the hole, in front of the J1 plug's band (JUMPER_W) and clear of
+// the node's edge, anchors them; its top widens at 45° to the wall's outer face and to the ledge's inner
+// edge.  The ledge between the rib and the hole's rim (3.5 mm at the rim's corners) sits on a corbel growing
+// forwards from the rib at 45°, under the rib's own 45° top towards the ledge's inner edge, cut round the
+// screw's path (0.2 outside the hole).  Added after the cuts, as latch_rib.  `p` = the hole's centre
+module access_rib(p) {
+    top = LEDGE_Z - LEDGE_T;
+    x1 = NODE_X0 - 0.5;
+    y0 = p[1] + NODE_ACCESS_D / 2 + 0.3;
+    y1 = PWR_NOTCH_Y - JUMPER_W / 2 - 0.5;
+    yf = p[1];                                          // the ledge's edge behind the opening to the front
+    translate([0, y1, 0]) rotate([90, 0, 0]) linear_extrude(y1 - y0)
+        polygon([[WALL - EPS, 0], [x1, 0], [x1, top - (LEDGE_X - x1)], [LEDGE_X, top + EPS], [0, top + EPS], [WALL - EPS, top - WALL]]);
+    difference() {
+        intersection() {
+            translate([WALL - EPS, 0, 0]) rotate([90, 0, 90]) linear_extrude(LEDGE_X - WALL + EPS)
+                polygon([[yf, top + EPS], [y0 + EPS, top + EPS], [y0 + EPS, top - (y0 + EPS - yf)]]);
+            translate([0, y0 + EPS, 0]) rotate([90, 0, 0]) linear_extrude(y0 - yf + 2 * EPS)
+                polygon([[WALL - EPS, top + EPS], [LEDGE_X, top + EPS], [WALL - EPS, top - (LEDGE_X - WALL)]]);
+        }
+        translate([p[0], p[1], 0]) cylinder(d = NODE_ACCESS_D + 0.4, h = top + 1);
+    }
+}
+
 module tray() {
+    for (p = NODE_ACCESS) if (p[1] + NODE_ACCESS_D / 2 > JUMPER_Y[0] && p[1] - NODE_ACCESS_D / 2 < JUMPER_Y[1]) access_rib(p);
     latch_rib(LATCH_Y[0]);
     translate([CARRIER_W, 0, 0]) mirror([1, 0, 0]) latch_rib(LATCH_Y[1]);
     difference() {
