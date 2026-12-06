@@ -64,10 +64,11 @@ HOOK_Y = [45, 165];                      // row y
 HOOK_W = 2.6;                            // beam width (flex direction)
 HOOK_DROP = 9;                           // below the joint
 HOOK_RELIEF_R = 0.6;                     // the reliefs' round ends (the beam's root)
-// free length inside the ladder's own band: 1.85 % in the print plane.  The reliefs' round ends stop 0.25 under the
-// grooves: in the bed-side groove's ceiling they would print over air and hang into the runner's path
-HOOK_ROOT = 7.5;
-assert(HOOK_ROOT - 0.5 + HOOK_RELIEF_R <= GROOVE_Z[0] - 0.25, "the hook reliefs reach into the grooves");
+// free length inside the ladder's own band: 2.2 % in the print plane.  The reliefs' round ends stop 1.35 under the
+// grooves, so the three perimeters round them (1.32 wide) stand on the lip: over the bed-side groove they print over
+// air, and the groove ceiling's bridge, anchored on them, hangs into the runner's path
+HOOK_ROOT = 6.4;
+assert(HOOK_ROOT - 0.5 + HOOK_RELIEF_R <= GROOVE_Z[0] - 1.35, "the hook reliefs' perimeters reach over the grooves");
 HOOK_BARB = 1.0;
 HOOK_NECK = 4;                           // neck of the receiving slot
 RIDGE = 2;                               // joint ridge height
