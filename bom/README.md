@@ -160,8 +160,8 @@ One rack (12 bay-node, 1 power-hub, 10 data-port-x6, 2 camera-pod, 1 data-port-x
 | peg_stop_h11 | 4 | 0.5 | `mechanical/stl/peg_stop_h11.stl` |
 | peg_stop_h12 | 3 | 0.6 | `mechanical/stl/peg_stop_h12.stl` |
 | peg_stop_h6 | 11 | 0.4 | `mechanical/stl/peg_stop_h6.stl` |
-| plate | 7 | 40.5 | `mechanical/stl/plate.stl` |
-| plate_giga-r1-display | 1 | 67.8 | `mechanical/stl/plate_giga-r1-display.stl` |
+| plate | 7 | 40.4 | `mechanical/stl/plate.stl` |
+| plate_giga-r1-display | 1 | 67.7 | `mechanical/stl/plate_giga-r1-display.stl` |
 | power_box_base | 1 | 35.2 | `mechanical/stl/power_box_base.stl` |
 | power_box_labels | 1 | 0.1 | `mechanical/stl/power_box_labels.stl` |
 | power_box_lid | 1 | 15.2 | `mechanical/stl/power_box_lid.stl` |

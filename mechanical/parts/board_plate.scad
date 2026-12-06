@@ -34,7 +34,8 @@ function board_origin(rec) = usb_side(rec)
 
 module plate_body() {
     difference() {
-        rbox([PLATE_W, PLATE_D, PLATE_T], r = 3);
+        // its outline: the display lead's notch, the front's joint posts' notches (lib/carrier.scad › plate_outline)
+        linear_extrude(PLATE_T) plate_outline(turn = true);
         for (p = plate_pins()) translate([p[0], p[1], -EPS]) cylinder(d = 4.2, h = PLATE_T + 1);
         // finger holes to lift the plate out
         for (x = PLATE_SLOTS_X) translate([x, PLATE_D / 2, -EPS]) rslot(14, 9, PLATE_T + 1);
@@ -44,13 +45,6 @@ module plate_body() {
         // the DATA ports' plugs: a recess under each slot, in the rear edge (tools/rackcfg.py › plate_port_recesses)
         for (r = PLATE_PORT_RECESSES) translate([r[0], r[1] - EPS, PLATE_T - PLATE_PORT_RECESS_DEPTH])
             cube([r[2] - r[0], r[3] - r[1] + 2 * EPS, PLATE_PORT_RECESS_DEPTH + EPS]);
-        // the front display's lead drops into its front-right corner (and the same turned 180°, the plate
-        // drops in either way): lib/carrier.scad › PLATE_NOTCH
-        if (HAS_DISPLAY) for (t = [0, 1]) translate([PLATE_W / 2, PLATE_D / 2, 0]) rotate([0, 0, 180 * t])
-            translate([PLATE_NOTCH[0] - PLATE_W / 2, -PLATE_D / 2 - 1, -EPS]) cube([PLATE_W, PLATE_NOTCH[1] + 1, PLATE_T + 2 * EPS]);
-        // its front corners clear the front's joint posts (and the same turned 180°): lib/carrier.scad › PLATE_JOINT_NOTCH
-        for (t = [0, 1]) translate([PLATE_W / 2, PLATE_D / 2, 0]) rotate([0, 0, 180 * t])
-            translate([-PLATE_W / 2, -PLATE_D / 2, 0]) plate_joint_notches(PLATE_T);
     }
 }
 

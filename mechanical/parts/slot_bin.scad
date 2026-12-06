@@ -25,7 +25,7 @@ WALLS_X = concat([0], [for (l = SLOT_BIN_LANES) l[1]]);   // the end walls' and 
 module slot_bin() {
     difference() {
         union() {
-            rbox([PLATE_W, PLATE_D, FLOOR], r = 3);
+            linear_extrude(FLOOR) plate_outline(turn = false);   // lib/carrier.scad: the plate's notches, not turned
             translate([0, FRONT_Y, FLOOR - EPS]) cube([PLATE_W, T, FRONT_H + EPS]);
             for (x = WALLS_X) translate([x, FRONT_Y, FLOOR - EPS]) cube([T, DIV_Y1 - FRONT_Y, DIV_H + EPS]);
         }
@@ -36,10 +36,6 @@ module slot_bin() {
         // the DATA ports' plugs: the plate's recesses, shallower (tools/rackcfg.py › plate_port_recesses)
         for (r = PLATE_PORT_RECESSES) translate([r[0], r[1] - EPS, FLOOR - SLOT_BIN_RECESS])
             cube([r[2] - r[0], r[3] - r[1] + 2 * EPS, SLOT_BIN_RECESS + EPS]);
-        // the front display's lead drops into its front-right corner (lib/carrier.scad › PLATE_NOTCH)
-        if (HAS_DISPLAY) translate([PLATE_NOTCH[0], -1, -EPS]) cube([PLATE_W, PLATE_NOTCH[1] + 1, FLOOR + 2 * EPS]);
-        // its front corners clear the front's joint posts (lib/carrier.scad › PLATE_JOINT_NOTCH)
-        plate_joint_notches(FLOOR);
     }
 }
 

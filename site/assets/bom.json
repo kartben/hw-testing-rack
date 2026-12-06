@@ -5293,15 +5293,15 @@
 {
 "part": "plate",
 "qty": 7,
-"grams_each": 40.5,
-"grams_total": 283.3,
+"grams_each": 40.4,
+"grams_total": 282.9,
 "stl": "mechanical/stl/plate.stl"
 },
 {
 "part": "plate_giga-r1-display",
 "qty": 1,
-"grams_each": 67.8,
-"grams_total": 67.8,
+"grams_each": 67.7,
+"grams_total": 67.7,
 "stl": "mechanical/stl/plate_giga-r1-display.stl"
 },
 {
@@ -9156,14 +9156,14 @@
 {
 "item": "plate (printed)",
 "qty": 1,
-"grams": 40.5,
+"grams": 40.4,
 "unit_eur": 0.81,
 "stl": "mechanical/stl/plate.stl",
 "ext_eur": 0.81
 }
 ],
 "total_eur": 1.38,
-"grams": 68.9
+"grams": 68.8
 }
 }
 }

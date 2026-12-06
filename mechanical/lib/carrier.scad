@@ -122,8 +122,20 @@ JOINT_W = 5.2;                                     // a post, in from its wall's
 PLATE_JOINT_NOTCH = [DRAWER_WALL + JOINT_W - PLATE_X0 + 0.5,
                      PLATE_X0 + PLATE_W - (DRAWER_W - DRAWER_WALL - JOINT_W) + 0.5,
                      JOINT_Y + JOINT_T - PLATE_Y0 + 0.5];
-module plate_joint_notches(h) for (x = [[-1, PLATE_JOINT_NOTCH[0]], [PLATE_W - PLATE_JOINT_NOTCH[1], PLATE_W + 1]])
-    translate([x[0], -1, -0.01]) cube([x[1] - x[0], PLATE_JOINT_NOTCH[2] + 1, h + 0.02]);
+PLATE_CORNER_R = 3;                                // every outer corner of its outline, the notches' too
+// the plate's (and the slot bin's) outline: the display lead's notch (front right, PLATE_NOTCH) and the joint posts'
+// notches, all turned 180° too if `turn` (the plate drops in either way; the bin does not turn round), every outer
+// corner rounded PLATE_CORNER_R (shrunk, grown back round); the notches' inner corners stay square
+module plate_outline(turn) {
+    offset(r = PLATE_CORNER_R) offset(delta = -PLATE_CORNER_R) difference() {
+        square([PLATE_W, PLATE_D]);
+        for (t = turn ? [0, 1] : [0]) translate([PLATE_W / 2, PLATE_D / 2]) rotate(180 * t) translate([-PLATE_W / 2, -PLATE_D / 2]) {
+            if (HAS_DISPLAY) translate([PLATE_NOTCH[0], -1]) square([PLATE_W, PLATE_NOTCH[1] + 1]);
+            for (x = [[-1, PLATE_JOINT_NOTCH[0]], [PLATE_W - PLATE_JOINT_NOTCH[1], PLATE_W + 1]])
+                translate([x[0], -1]) square([x[1] - x[0], PLATE_JOINT_NOTCH[2] + 1]);
+        }
+    }
+}
 
 // the front display (config/rack.yaml › drawer.display; none: DISPLAY_GLASS = []), drawer coords
 HAS_DISPLAY = len(DISPLAY_GLASS) == 2;

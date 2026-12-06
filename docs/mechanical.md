@@ -120,7 +120,7 @@ a honeycomb of 177 hexagonal holes, 10 mm apart in rows along X (7.2 mm across
 flats), odd rows numbered on both rims (row 1 at the front) so that a layout
 reads "row 7, 4th hole" (`config/rack.yaml` › `plate_grid`).  Its front corners are cut round
 the posts that take the front's screws, or it does not drop in: 5.4 × 10.6 mm on the left, 2.5 × 10.6
-on the right, the same turned 180° at the rear.  Clip-in pegs hold
+on the right, the same turned 180° at the rear, every outer corner rounded R3 like the plate's own.  Clip-in pegs hold
 the boards on it, anywhere: no more plate per board.  Its rear edge has a recess
 under each of the port wall's six slots, 7.8 mm wide, 3.5 mm deep (a 1.5 mm floor),
 from 22 mm in front of the receptacles' mouths to the edge (`drawer.port_recess`):
