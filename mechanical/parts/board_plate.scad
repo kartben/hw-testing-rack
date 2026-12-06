@@ -48,6 +48,9 @@ module plate_body() {
         // drops in either way): lib/carrier.scad › PLATE_NOTCH
         if (HAS_DISPLAY) for (t = [0, 1]) translate([PLATE_W / 2, PLATE_D / 2, 0]) rotate([0, 0, 180 * t])
             translate([PLATE_NOTCH[0] - PLATE_W / 2, -PLATE_D / 2 - 1, -EPS]) cube([PLATE_W, PLATE_NOTCH[1] + 1, PLATE_T + 2 * EPS]);
+        // its front corners clear the front's joint posts (and the same turned 180°): lib/carrier.scad › PLATE_JOINT_NOTCH
+        for (t = [0, 1]) translate([PLATE_W / 2, PLATE_D / 2, 0]) rotate([0, 0, 180 * t])
+            translate([-PLATE_W / 2, -PLATE_D / 2, 0]) plate_joint_notches(PLATE_T);
     }
 }
 

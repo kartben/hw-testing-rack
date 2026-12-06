@@ -160,12 +160,12 @@ One rack (12 bay-node, 1 power-hub, 10 data-port-x6, 2 camera-pod, 1 data-port-x
 | peg_stop_h11 | 4 | 0.5 | `mechanical/stl/peg_stop_h11.stl` |
 | peg_stop_h12 | 3 | 0.6 | `mechanical/stl/peg_stop_h12.stl` |
 | peg_stop_h6 | 11 | 0.4 | `mechanical/stl/peg_stop_h6.stl` |
-| plate | 7 | 41.0 | `mechanical/stl/plate.stl` |
-| plate_giga-r1-display | 1 | 68.3 | `mechanical/stl/plate_giga-r1-display.stl` |
+| plate | 7 | 40.5 | `mechanical/stl/plate.stl` |
+| plate_giga-r1-display | 1 | 67.8 | `mechanical/stl/plate_giga-r1-display.stl` |
 | power_box_base | 1 | 35.2 | `mechanical/stl/power_box_base.stl` |
 | power_box_labels | 1 | 0.1 | `mechanical/stl/power_box_labels.stl` |
 | power_box_lid | 1 | 15.2 | `mechanical/stl/power_box_lid.stl` |
-| slot_bin | 4 | 56.7 | `mechanical/stl/slot_bin.stl` |
+| slot_bin | 4 | 56.6 | `mechanical/stl/slot_bin.stl` |
 | tray | 12 | 83.0 | `mechanical/stl/tray.stl` |
 | x4_cradle | 12 | 13.7 | `mechanical/stl/x4_cradle.stl` |
 | x4_strip | 12 | 1.3 | `mechanical/stl/x4_strip.stl` |
@@ -505,9 +505,9 @@ One bay out of the rack, on a desk ([docs/standalone.md](../docs/standalone.md))
 | M3×8 pan head (ISO 7045) | 8 | 0.02 | 0.16 | AliExpress (bulk) |
 | Rubber bumper, self-adhesive, Ø10 × 3 mm | 4 | 0.05 | 0.20 | AliExpress (bulk) |
 
-**Desk frame, for either (the rack's honeycomb plate in it: the DUTs held by its pegs)**: ≈ €1.39, 69 g of PETG
+**Desk frame, for either (the rack's honeycomb plate in it: the DUTs held by its pegs)**: ≈ €1.38, 69 g of PETG
 
 | Item | Qty | Unit € | Total € | Source |
 |---|---:|---:|---:|---|
 | standalone_desk_frame (printed) | 1 | 0.57 | 0.57 | `mechanical/stl/standalone_desk_frame.stl` |
-| plate (printed) | 1 | 0.82 | 0.82 | `mechanical/stl/plate.stl` |
+| plate (printed) | 1 | 0.81 | 0.81 | `mechanical/stl/plate.stl` |

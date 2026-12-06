@@ -49,10 +49,8 @@ FRONT_LEFT_X = FRONT_WIN ? (DISPLAY_WIN[0] - DISPLAY_FRAME[0] - FRONT_OVERHANG) 
 // the side wall (its underside at 45° from the plate's top) into a boss on the front's back, 0.3 short of the post:
 // the screw pulls the front onto the walls' and the floor's front ends.  On the right the display frame's leg runs
 // into the boss.  [screw x, boss x0, boss x1]
-JOINT_Y = DRAWER_FRONT_T + 7.4;            // the posts' front faces
-JOINT_T = 3;                               // the posts, thick
+// The posts' place and size (JOINT_Y, JOINT_T, JOINT_W): lib/carrier.scad, where the plate's notches follow them.
 JOINT_Z = 13.5;                            // the screws' height
-JOINT_W = 5.2;                             // a post, in from its wall's inner face
 JOINTS = [[DRAWER_WALL + 2.75, DRAWER_WALL + 0.3, DRAWER_WALL + JOINT_W],
           [DRAWER_W - DRAWER_WALL - 2.9, DRAWER_W - DRAWER_WALL - JOINT_W, DRAWER_W - DRAWER_WALL - 0.3]];
 // the front panel: R3 on its two front vertical corners (its back joins the drawer), a 0.5 × 45° chamfer round its

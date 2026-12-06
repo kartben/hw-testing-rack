@@ -38,6 +38,8 @@ module slot_bin() {
             cube([r[2] - r[0], r[3] - r[1] + 2 * EPS, SLOT_BIN_RECESS + EPS]);
         // the front display's lead drops into its front-right corner (lib/carrier.scad › PLATE_NOTCH)
         if (HAS_DISPLAY) translate([PLATE_NOTCH[0], -1, -EPS]) cube([PLATE_W, PLATE_NOTCH[1] + 1, FLOOR + 2 * EPS]);
+        // its front corners clear the front's joint posts (lib/carrier.scad › PLATE_JOINT_NOTCH)
+        plate_joint_notches(FLOOR);
     }
 }
 

@@ -113,6 +113,17 @@ PLATE_X0 = DRAWER_WALL + DRAWER_PLATE_GAP[0];      // drawer coords
 PLATE_Y0 = DRAWER_FRONT_T + 0.3;
 function plate_pins() = [[10, 10], [PLATE_W - 10, PLATE_D - 10]];   // 180°-symmetric locating pins
 PLATE_SLOTS_X = [12, PLATE_W - 12];                // the finger slots' centres
+// the front's joint (parts/drawer.scad › joint_posts): a post hanging off each side wall over the plate's front corners
+JOINT_Y = DRAWER_FRONT_T + 7.4;                    // the posts' front faces
+JOINT_T = 3;                                       // the posts, thick
+JOINT_W = 5.2;                                     // a post, in from its wall's inner face
+// the plate's (and the slot bin's) front corners cut clear of those posts, 0.5 round them, or it does not drop in
+// (the first printed plate, 2026-12-06): [left corner's width, right corner's width, depth], plate coords
+PLATE_JOINT_NOTCH = [DRAWER_WALL + JOINT_W - PLATE_X0 + 0.5,
+                     PLATE_X0 + PLATE_W - (DRAWER_W - DRAWER_WALL - JOINT_W) + 0.5,
+                     JOINT_Y + JOINT_T - PLATE_Y0 + 0.5];
+module plate_joint_notches(h) for (x = [[-1, PLATE_JOINT_NOTCH[0]], [PLATE_W - PLATE_JOINT_NOTCH[1], PLATE_W + 1]])
+    translate([x[0], -1, -0.01]) cube([x[1] - x[0], PLATE_JOINT_NOTCH[2] + 1, h + 0.02]);
 
 // the front display (config/rack.yaml › drawer.display; none: DISPLAY_GLASS = []), drawer coords
 HAS_DISPLAY = len(DISPLAY_GLASS) == 2;
