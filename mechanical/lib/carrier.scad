@@ -117,23 +117,30 @@ PLATE_SLOTS_X = [12, PLATE_W - 12];                // the finger slots' centres
 JOINT_Y = DRAWER_FRONT_T + 7.4;                    // the posts' front faces
 JOINT_T = 3;                                       // the posts, thick
 JOINT_W = 5.2;                                     // a post, in from its wall's inner face
-// the plate's (and the slot bin's) front corners cut clear of those posts, 0.5 round them, or it does not drop in
-// (the first printed plate, 2026-12-06): [left corner's width, right corner's width, depth], plate coords
-PLATE_JOINT_NOTCH = [DRAWER_WALL + JOINT_W - PLATE_X0 + 0.5,
-                     PLATE_X0 + PLATE_W - (DRAWER_W - DRAWER_WALL - JOINT_W) + 0.5,
-                     JOINT_Y + JOINT_T - PLATE_Y0 + 0.5];
-PLATE_CORNER_R = 3;                                // every outer corner of its outline, the notches' too
-// the plate's (and the slot bin's) outline: the display lead's notch (front right, PLATE_NOTCH) and the joint posts'
-// notches, all turned 180° too if `turn` (the plate drops in either way; the bin does not turn round), every outer
-// corner rounded PLATE_CORNER_R (shrunk, grown back round); the notches' inner corners stay square
+// the plate tilts in front first under those posts.  Where it passes under one, its top stays PLATE_POST_DROP under
+// the post's 45° underside: the left post (0.3 over the plate's top at its edge) bevels that edge 2.5 × 45°, from
+// its front to 0.5 behind the post; the right one (3.2 over it) cuts nothing, nor do they cut the slot bin's 2.4 mm
+// floor.  A few mm bevelled off with a knife let the first printed plate in (2026-12-06)
+PLATE_POST_DROP = 2.8;
+PLATE_POST_Y1 = JOINT_Y + JOINT_T - PLATE_Y0 + 0.5;   // the bevels' rear end, plate y
+// the bevels, cut from a part on the drawer floor in the plate's place (plate coords), turned 180° too if `turn`
+// (the plate drops in either way; the bin does not turn round)
+module plate_post_bevels(turn) for (t = turn ? [0, 1] : [0])
+    translate([PLATE_W / 2, PLATE_D / 2]) rotate(180 * t) translate([-PLATE_W / 2, -PLATE_D / 2])
+        for (s = [0, 1]) translate([s == 0 ? DRAWER_WALL - PLATE_X0 : DRAWER_W - DRAWER_WALL - PLATE_X0, 0, 0])
+            mirror([s, 0, 0]) translate([0, PLATE_POST_Y1, 0]) rotate([90, 0, 0]) linear_extrude(PLATE_POST_Y1 + 1)
+                // x from the wall's inner face: the post's underside rises at 45° from PLATE_T there
+                polygon([[-1, PLATE_T - PLATE_POST_DROP - 1], [JOINT_W, PLATE_T + JOINT_W - PLATE_POST_DROP],
+                         [JOINT_W, PLATE_T + 20], [-1, PLATE_T + 20]]);
+PLATE_CORNER_R = 3;                                // every outer corner of its outline
+// the plate's (and the slot bin's) outline: the display lead's notch (front right, PLATE_NOTCH), turned 180° too if
+// `turn`, every outer corner rounded PLATE_CORNER_R (shrunk, grown back round); the notch's inner corner stays square
 module plate_outline(turn) {
     offset(r = PLATE_CORNER_R) offset(delta = -PLATE_CORNER_R) difference() {
         square([PLATE_W, PLATE_D]);
-        for (t = turn ? [0, 1] : [0]) translate([PLATE_W / 2, PLATE_D / 2]) rotate(180 * t) translate([-PLATE_W / 2, -PLATE_D / 2]) {
-            if (HAS_DISPLAY) translate([PLATE_NOTCH[0], -1]) square([PLATE_W, PLATE_NOTCH[1] + 1]);
-            for (x = [[-1, PLATE_JOINT_NOTCH[0]], [PLATE_W - PLATE_JOINT_NOTCH[1], PLATE_W + 1]])
-                translate([x[0], -1]) square([x[1] - x[0], PLATE_JOINT_NOTCH[2] + 1]);
-        }
+        if (HAS_DISPLAY) for (t = turn ? [0, 1] : [0])
+            translate([PLATE_W / 2, PLATE_D / 2]) rotate(180 * t) translate([-PLATE_W / 2, -PLATE_D / 2])
+                translate([PLATE_NOTCH[0], -1]) square([PLATE_W, PLATE_NOTCH[1] + 1]);
     }
 }
 

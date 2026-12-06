@@ -34,8 +34,9 @@ function board_origin(rec) = usb_side(rec)
 
 module plate_body() {
     difference() {
-        // its outline: the display lead's notch, the front's joint posts' notches (lib/carrier.scad › plate_outline)
+        // its outline with the display lead's notch, its edges bevelled under the front's joint posts (lib/carrier.scad)
         linear_extrude(PLATE_T) plate_outline(turn = true);
+        plate_post_bevels(turn = true);
         for (p = plate_pins()) translate([p[0], p[1], -EPS]) cylinder(d = 4.2, h = PLATE_T + 1);
         // finger holes to lift the plate out
         for (x = PLATE_SLOTS_X) translate([x, PLATE_D / 2, -EPS]) rslot(14, 9, PLATE_T + 1);

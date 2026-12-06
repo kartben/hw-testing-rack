@@ -25,10 +25,11 @@ WALLS_X = concat([0], [for (l = SLOT_BIN_LANES) l[1]]);   // the end walls' and 
 module slot_bin() {
     difference() {
         union() {
-            linear_extrude(FLOOR) plate_outline(turn = false);   // lib/carrier.scad: the plate's notches, not turned
+            linear_extrude(FLOOR) plate_outline(turn = false);   // lib/carrier.scad: the plate's notch, not turned
             translate([0, FRONT_Y, FLOOR - EPS]) cube([PLATE_W, T, FRONT_H + EPS]);
             for (x = WALLS_X) translate([x, FRONT_Y, FLOOR - EPS]) cube([T, DIV_Y1 - FRONT_Y, DIV_H + EPS]);
         }
+        plate_post_bevels(turn = false);                       // none cut this floor, but kept in step with the plate
         // the drawer's locating pins (2.2 tall) into the floor
         for (p = plate_pins()) translate([p[0], p[1], -EPS]) cylinder(d = 4.2, h = FLOOR + 1);
         // pin holes over the node's RESET and BOOT, as in the plate
