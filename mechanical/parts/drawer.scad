@@ -29,6 +29,10 @@
 include <../lib/carrier.scad>
 
 PART = "drawer";
+FRONT_DISPLAY = true;                      // false: the front without the display's window and frame, its pull and label
+                                           // centred (tools/build.py: drawer_front_plain.stl), for a node with no
+                                           // connector for it (node 1.0)
+FRONT_WIN = HAS_DISPLAY && FRONT_DISPLAY;
 
 // drawer.detent: magnet: the magnet sits right inside the left wall, its boss within the drawer's footprint (a boss
 // sticking out of the wall would hit the tray's guide lip on the last 10 mm before closing)
@@ -40,11 +44,11 @@ FRONT_OVERHANG = DRAWER_X0 - 1;            // front panel overhangs the guides
 FOOT_GROOVE = [6.4, DRAWER_D - FOOT_HOLE[1] + 1, 2.3];
 LABEL_Z = DRAWER_FRONT_H * 0.42;           // the label recess's centre height
 // with a display, the pull and the label share the front's left part, the window and its frame the right one
-FRONT_LEFT_X = HAS_DISPLAY ? (DISPLAY_WIN[0] - DISPLAY_FRAME[0] - FRONT_OVERHANG) / 2 : DRAWER_W / 2;
+FRONT_LEFT_X = FRONT_WIN ? (DISPLAY_WIN[0] - DISPLAY_FRAME[0] - FRONT_OVERHANG) / 2 : DRAWER_W / 2;
 // the front's joint: a PT 2.3 × 8 either side, from inside the drawer along the drawer through a post hanging off
 // the side wall (its underside at 45° from the plate's top) into a boss on the front's back, 0.3 short of the post:
-// the screw pulls the front onto the walls' and the floor's front ends.  On the right the display frame's leg is
-// the boss.  [screw x, boss x0, boss x1]
+// the screw pulls the front onto the walls' and the floor's front ends.  On the right the display frame's leg runs
+// into the boss.  [screw x, boss x0, boss x1]
 JOINT_Y = DRAWER_FRONT_T + 7.4;            // the posts' front faces
 JOINT_T = 3;                               // the posts, thick
 JOINT_Z = 13.5;                            // the screws' height
@@ -80,7 +84,7 @@ module front_panel() {
             linear_extrude(EPS) translate([0, 0.45]) offset(r = 0.6) square([LABEL_RECESS_W, 12.4 - 1.2 + 0.9], center = true);
             translate([0, 0, 0.9 - EPS]) linear_extrude(EPS) offset(r = 0.6) square([LABEL_RECESS_W, 12.4 - 1.2], center = true);
         }
-        if (HAS_DISPLAY) display_window();
+        if (FRONT_WIN) display_window();
     }
 }
 
@@ -118,14 +122,14 @@ module display_frame() {
 module front() difference() {
     union() {
         front_panel();
-        if (HAS_DISPLAY) display_frame();
+        if (FRONT_WIN) display_frame();
         for (j = JOINTS) translate([j[1], DRAWER_FRONT_T - EPS, JOINT_Z - 3.5]) cube([j[2] - j[1], JOINT_Y - 0.3 - DRAWER_FRONT_T + EPS, 7]);
     }
     for (j = JOINTS) translate([j[0], JOINT_Y - 0.3 + EPS, JOINT_Z]) rotate([90, 0, 0]) cylinder(d = PT_PILOT, h = 5.3, $fn = 16);
     // 0.3 clear of the posts (the display frame's right leg runs to them)
     for (x = [[-EPS, DRAWER_WALL + JOINT_W], [DRAWER_W - DRAWER_WALL - JOINT_W, DRAWER_W + EPS]])
         translate([x[0], JOINT_Y - 0.3, DRAWER_BOTTOM + PLATE_T]) cube([x[1] - x[0], 0.3 + EPS, DRAWER_WALL_H - DRAWER_BOTTOM - PLATE_T + EPS]);
-    if (HAS_DISPLAY) let (w = DISPLAY_WIN) translate([w[0], -EPS, w[1]]) cube([w[2] - w[0], DISPLAY_SEAT_Y + EPS, w[3] - w[1]]);
+    if (FRONT_WIN) let (w = DISPLAY_WIN) translate([w[0], -EPS, w[1]]) cube([w[2] - w[0], DISPLAY_SEAT_Y + EPS, w[3] - w[1]]);
 }
 
 // the joint's posts (drawer side) and their screws' clearance
