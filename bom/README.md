@@ -7,15 +7,15 @@ Configuration: **12 bays** (4 columns × 3 rows) in the panel frame. Prices are 
 |---|---:|
 | Electronics | 1,016 |
 | Cables | 178 |
-| Printed parts | 86 |
+| Printed parts | 88 |
 | Cameras | 73 |
 | Power | 58 |
 | Motion | 29 |
 | Fasteners | 22 |
 | Analyzer | 7 |
-| **Total** | **1,469** |
+| **Total** | **1,471** |
 
-≈ **€122 per bay** all-in.
+≈ **€123 per bay** all-in.
 
 Full line-item list: [`rack-bom.csv`](rack-bom.csv) · per-board JLCPCB files: `electronics/<board>/fab/` · interactive table: the viewer's BOM page.
 
@@ -166,7 +166,7 @@ One rack (12 bay-node, 1 power-hub, 10 data-port-x6, 2 camera-pod, 1 data-port-x
 | power_box_labels | 1 | 0.1 | `mechanical/stl/power_box_labels.stl` |
 | power_box_lid | 1 | 15.2 | `mechanical/stl/power_box_lid.stl` |
 | slot_bin | 4 | 56.7 | `mechanical/stl/slot_bin.stl` |
-| tray | 12 | 82.3 | `mechanical/stl/tray.stl` |
+| tray | 12 | 83.0 | `mechanical/stl/tray.stl` |
 | x4_cradle | 12 | 13.7 | `mechanical/stl/x4_cradle.stl` |
 | x4_strip | 12 | 1.3 | `mechanical/stl/x4_strip.stl` |
 | cover_box4 (optional) | 12 | 31.1 | `mechanical/stl/cover_box4.stl` |
@@ -432,7 +432,7 @@ One rack (12 bay-node, 1 power-hub, 10 data-port-x6, 2 camera-pod, 1 data-port-x
 | Electronics | Economic PCBA, 2 panels: setup, stencil, extended parts, SMT, special components | 1  | 83.90 | 83.90 | JLCPCB quote 2026-11-01, adjusted |
 | Electronics | Components data-port-x4-panel: JLC quote minus the catalogue prices above | 1  | 4.31 | 4.31 | JLCPCB quote 2026-11-01, adjusted |
 | Electronics | JLCPCB shipping: every board in one cart | 1  | 31.28 | 31.28 | JLCPCB |
-| Printed parts | PETG filament | 4.3 kg | 20.00 | 86.00 | any |
+| Printed parts | PETG filament | 4.4 kg | 20.00 | 88.00 | any |
 | Printed parts | Rear bay covers (optional) | 12  | 0.00 | 0.00 | printed |
 | Fasteners | M3 heat-set insert, 5.7 mm (generic brass, Ruthex-compatible holes) | 158  | 0.03 | 4.74 | AliExpress (bulk) / Ruthex |
 | Fasteners | M3 square nut, DIN 562 (5.5 × 5.5 × 1.8) | 80  | 0.02 | 1.60 | AliExpress (bulk) |

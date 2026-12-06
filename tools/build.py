@@ -99,6 +99,7 @@ def part_jobs(rack) -> list[tuple[str, str, dict]]:
         ("ladder_cap", "parts/ladder.scad", {"PART": "cap", "ROW": len(rack.rows)}),
         ("brace_base", "parts/brace.scad", {"ROW": -1}),
         ("tray", "parts/tray.scad", {"PART": "tray"}),
+        ("tray_label", "parts/tray.scad", {"PART": "tray", "FASCIA_LABEL": True}),   # the same, a label recess on its fascia
         ("floor_plate", "parts/tray.scad", {"PART": "floor_plate"}),
         ("cap_plate", "parts/tray.scad", {"PART": "cap_plate"}),
         ("drawer", "parts/drawer.scad", {}),

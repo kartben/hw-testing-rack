@@ -4519,11 +4519,11 @@
 "group": "filament",
 "item": "PETG filament",
 "supplier": "any",
-"qty": 4.3,
+"qty": 4.4,
 "unit": "kg",
 "unit_eur": 20.0,
 "notes": "≈3.9 kg estimated + 10 % waste, 243 parts",
-"ext_eur": 86.0
+"ext_eur": 88.0
 },
 {
 "category": "Printed parts",
@@ -4895,7 +4895,7 @@
 ],
 "by_category": {
 "Electronics": 1015.8599999999993,
-"Printed parts": 86.0,
+"Printed parts": 88.0,
 "Fasteners": 21.75,
 "Motion": 29.36,
 "Cables": 177.9,
@@ -4903,7 +4903,7 @@
 "Power": 58.0,
 "Cameras": 73.06
 },
-"total_eur": 1468.93,
+"total_eur": 1470.93,
 "prints": [
 {
 "part": "bay_label_a1",
@@ -5335,8 +5335,8 @@
 {
 "part": "tray",
 "qty": 12,
-"grams_each": 82.3,
-"grams_total": 987.9,
+"grams_each": 83.0,
+"grams_total": 995.6,
 "stl": "mechanical/stl/tray.stl"
 },
 {

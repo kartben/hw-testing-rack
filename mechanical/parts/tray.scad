@@ -15,13 +15,15 @@
 // its inner edge on 45° gussets with short bridges between them; over the row cable's window it bridges
 // from the fascia to the wall behind, on the left from a rib behind the node's access hole (access_rib),
 // and over each latch arm's window, in two halves either side of a rib
-// standing on the floor (latch_rib); the lips' undersides rise at 45°
+// standing on the floor (latch_rib); round the RESET notch and the rear access hole, on a 45° wedge
+// (reset_fill); the lips' undersides rise at 45°
 // from the guide walls; the latch arms stand on the bed; the magnet pad on a 45° gusset, or a printed detent tab on a skin
 // under its slits, cut after).
 include <../lib/panels.scad>
 // fascia_cutouts(): lib/carrier.scad
 
 PART = "tray";
+FASCIA_LABEL = false;                    // a recess for a bay label on the fascia (tools/build.py: tray_label.stl)
 
 LEDGE_X = DRAWER_X0 + 4;                 // ledge reaches 4 mm under the drawer's bottom edge
 LEDGE_T = 2.5;
@@ -241,8 +243,29 @@ module access_rib(p) {
     }
 }
 
+// the RESET notch and the node's rear access hole cut the left ledge's bridge between two gussets: its lines
+// would end on their rims, over air, and so would the rims' own walls (G-code check, 2026-12-05).  From a
+// gusset's width in front of the notch to the gusset behind the hole, the ledge sits on the gussets' 45° wedge
+// instead, cut round the pin's path and the screw's (0.2 outside the hole, as access_rib).  Clear of the
+// node: only SW1 (1.5 mm tall) and H1 lie under it.  Added after the cuts, as latch_rib
+module reset_fill() {
+    top = LEDGE_Z - LEDGE_T;
+    rs = node_xy(NODE_RESET);
+    rr = LEDGE_X - rs[0] + 1.5;                                 // the notch (tray())
+    p = [for (q = NODE_ACCESS) if (q[1] > rs[1]) q][0];          // the hole behind it
+    ya = rs[1] - rr - 0.5 - GUSSET_T;
+    yb = p[1] + NODE_ACCESS_D / 2 + 1.5;                         // the hole's rear gusset (guide_left)
+    difference() {
+        translate([0, ya, top]) rotate([90, 0, 0]) mirror([0, 0, 1]) linear_extrude(yb - ya + EPS)
+            polygon([[WALL - EPS, EPS], [LEDGE_X, EPS], [WALL - EPS, -(LEDGE_X - WALL)]]);
+        translate([rs[0], rs[1], 0]) cylinder(r = rr, h = top + 1);
+        translate([p[0], p[1], 0]) cylinder(d = NODE_ACCESS_D + 0.4, h = top + 1);
+    }
+}
+
 module tray() {
     for (p = NODE_ACCESS) if (p[1] + NODE_ACCESS_D / 2 > JUMPER_Y[0] && p[1] - NODE_ACCESS_D / 2 < JUMPER_Y[1]) access_rib(p);
+    reset_fill();
     latch_rib(LATCH_Y[0]);
     translate([CARRIER_W, 0, 0]) mirror([1, 0, 0]) latch_rib(LATCH_Y[1]);
     difference() {
@@ -294,8 +317,8 @@ module tray() {
             multmatrix([[0, 0, 1, 0], [0, 1, 0, 0], [1, 0, 0, 0], [0, 0, 0, 1]]) edge_round(LEDGE_Z + 1, r = VL_R[0]);
         edge_chamfer(CARRIER_W);
         translate([LEDGE_X, 0, CARRIER_WALL_H]) mirror([0, 0, 1]) edge_round(CARRIER_W - 2 * LEDGE_X);
-        // bay label recess on the fascia, right of the controls
-        translate([CARRIER_W - 34, 0.6 - EPS, CARRIER_WALL_H / 2]) rotate([90, 0, 0])
+        // bay label recess on the fascia, right of the controls (FASCIA_LABEL)
+        if (FASCIA_LABEL) translate([CARRIER_W - 34, 0.6 - EPS, CARRIER_WALL_H / 2]) rotate([90, 0, 0])
             linear_extrude(0.7) square([52, 11], center = true);
         // row cable: through both side walls and their runners, under the ledge
         for (x = [-RUNNER_OUT - 1, CARRIER_W - WALL - EPS])
@@ -310,8 +333,10 @@ module tray() {
             }
         }
         // the node's RESET button sits under the left ledge's inner edge: a notch over its plunger lets a
-        // pin reach it from above, drawer pulled out; the drawer still rests on 1.5 mm of ledge there
-        translate(concat(node_xy(NODE_RESET), [LEDGE_Z - LEDGE_T - 1])) cylinder(r = LEDGE_X - node_xy(NODE_RESET)[0] + 1.5, h = LEDGE_T + 2);
+        // pin reach it from above, drawer pulled out; the drawer still rests on 1.5 mm of ledge there.  Down
+        // through the gusset behind it too (reset_fill)
+        translate(concat(node_xy(NODE_RESET), [LEDGE_Z - LEDGE_T - (LEDGE_X - WALL) - 1]))
+            cylinder(r = LEDGE_X - node_xy(NODE_RESET)[0] + 1.5, h = LEDGE_X - WALL + LEDGE_T + 2);
         // screwdriver access to the node's left screws (NODE_ACCESS)
         for (p = NODE_ACCESS) translate([p[0], p[1], 0]) {
             r = NODE_ACCESS_D / 2;
