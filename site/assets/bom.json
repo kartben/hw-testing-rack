@@ -5245,7 +5245,7 @@
 "part": "peg_cam",
 "qty": 20,
 "grams_each": 0.2,
-"grams_total": 3.9,
+"grams_total": 3.8,
 "stl": "mechanical/stl/peg_cam.stl"
 },
 {
@@ -5287,7 +5287,7 @@
 "part": "peg_stop_h6",
 "qty": 11,
 "grams_each": 0.4,
-"grams_total": 4.4,
+"grams_total": 4.3,
 "stl": "mechanical/stl/peg_stop_h6.stl"
 },
 {
