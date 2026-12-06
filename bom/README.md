@@ -140,7 +140,7 @@ One rack (12 bay-node, 1 power-hub, 10 data-port-x6, 2 camera-pod, 1 data-port-x
 | chain_foot | 11 | 1.4 | `mechanical/stl/chain_foot.stl` |
 | drawer | 11 | 35.6 | `mechanical/stl/drawer.stl` |
 | drawer_block | 1 | 17.1 | `mechanical/stl/drawer_block.stl` |
-| drawer_front | 12 | 13.7 | `mechanical/stl/drawer_front.stl` |
+| drawer_front | 12 | 14.3 | `mechanical/stl/drawer_front.stl` |
 | drawer_sled | 1 | 19.1 | `mechanical/stl/drawer_sled.stl` |
 | floor_plate | 4 | 38.6 | `mechanical/stl/floor_plate.stl` |
 | ladder_a | 5 | 47.9 | `mechanical/stl/ladder_a.stl` |

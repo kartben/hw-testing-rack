@@ -8,7 +8,7 @@
 //   -D 'PART="block"'   a sled bay's port block: the drawer's rear bay on its own, locked into the tray by
 //                       two PT 2.3 × 8 through the guide lips
 //
-// - Front panel with a finger pull, a recess for 12 mm label tape and the display's window, its frame behind:
+// - Front panel with a finger pull, the display's window (a label recess optional), its frame behind:
 //   its own part, printed face down (the window's a plain hole, the frame stands straight up), pulled onto the
 //   side walls, a PT 2.3 × 8 either side from inside the drawer into its back.
 // - Board-plate pocket: plates drop in (two 180°-symmetric locating pins).
@@ -29,10 +29,12 @@
 include <../lib/carrier.scad>
 
 PART = "drawer";
-FRONT_DISPLAY = true;                      // false: the front without the display's window and frame, its pull and label
+FRONT_DISPLAY = true;                      // false: the front without the display's window and frame, its pull (and label)
                                            // centred (tools/build.py: drawer_front_plain.stl), for a node with no
                                            // connector for it (node 1.0)
 FRONT_WIN = HAS_DISPLAY && FRONT_DISPLAY;
+FRONT_LABEL = false;                       // a recess on its face for the bay label (parts/label.scad) or 12 mm tape
+                                           // (-D FRONT_LABEL=true)
 
 // drawer.detent: magnet: the magnet sits right inside the left wall, its boss within the drawer's footprint (a boss
 // sticking out of the wall would hit the tray's guide lip on the last 10 mm before closing)
@@ -76,9 +78,9 @@ module front_panel() {
         // finger pull: scoop at the top centre (of the left part, with a display)
         translate([FRONT_LEFT_X, -EPS, DRAWER_FRONT_H]) rotate([-90, 0, 0])
             scale([1, 0.32, 1]) cylinder(r = 28, h = DRAWER_FRONT_T + 2 * EPS, $fn = 96);
-        // label recess (the bay label, or 12 mm tape): its ceiling at 45°, opening towards the face, so nothing
-        // overhangs as printed (the label fits the 12.4 at its back; docs/printed-parts-fdm-review.md, item 7)
-        translate([FRONT_LEFT_X, -EPS, LABEL_Z]) rotate([90, 0, 0]) mirror([0, 0, 1]) hull() {
+        // label recess (FRONT_LABEL; the bay label, or 12 mm tape): its ceiling at 45°, opening towards the face, so
+        // nothing overhangs as printed (the label fits the 12.4 at its back; docs/printed-parts-fdm-review.md, item 7)
+        if (FRONT_LABEL) translate([FRONT_LEFT_X, -EPS, LABEL_Z]) rotate([90, 0, 0]) mirror([0, 0, 1]) hull() {
             linear_extrude(EPS) translate([0, 0.45]) offset(r = 0.6) square([LABEL_RECESS_W, 12.4 - 1.2 + 0.9], center = true);
             translate([0, 0, 0.9 - EPS]) linear_extrude(EPS) offset(r = 0.6) square([LABEL_RECESS_W, 12.4 - 1.2], center = true);
         }

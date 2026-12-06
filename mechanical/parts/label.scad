@@ -1,6 +1,6 @@
-// Bay label for the drawer front's label recess (LABEL_RECESS_W × 12.4 × 0.9, 70.7 wide with the display): 16 mm
-// shorter, 12 × 1.0, the bay's ID in 7 mm capitals debossed 0.8 mm into the face that shows and filled by the
-// H2D's second nozzle, flush: one object,
+// Bay label for the drawer front's label recess (drawer.scad -D FRONT_LABEL=true; LABEL_RECESS_W × 12.4 × 0.9,
+// 70.7 wide with the display): 16 mm shorter, 12 × 1.0, the bay's ID in 7 mm capitals debossed 0.8 mm into the
+// face that shows and filled by the H2D's second nozzle, flush: one object,
 // two colours (docs/printed-parts-review.md, finding 12).  That face prints on the bed, the crispest there is,
 // so the text is mirrored here and reads right on the drawer.  The two parts register:
 //
