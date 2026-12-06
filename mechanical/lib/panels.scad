@@ -63,8 +63,11 @@ LATCH_WIN = 6;
 HOOK_Y = [45, 165];                      // row y
 HOOK_W = 2.6;                            // beam width (flex direction)
 HOOK_DROP = 9;                           // below the joint
-HOOK_ROOT = 10;                          // free length inside the ladder's own band: 1.3 % in the print plane
 HOOK_RELIEF_R = 0.6;                     // the reliefs' round ends (the beam's root)
+// free length inside the ladder's own band: 1.85 % in the print plane.  The reliefs' round ends stop 0.25 under the
+// grooves: in the bed-side groove's ceiling they would print over air and hang into the runner's path
+HOOK_ROOT = 7.5;
+assert(HOOK_ROOT - 0.5 + HOOK_RELIEF_R <= GROOVE_Z[0] - 0.25, "the hook reliefs reach into the grooves");
 HOOK_BARB = 1.0;
 HOOK_NECK = 4;                           // neck of the receiving slot
 RIDGE = 2;                               // joint ridge height
