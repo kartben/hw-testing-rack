@@ -3,27 +3,37 @@
 //   openscad -D 'PART="tray"'        -o tray.stl        parts/tray.scad
 //   openscad -D 'PART="cap_plate"'   -o cap_plate.stl   parts/tray.scad   (top row's ceiling)
 //   openscad -D 'PART="floor_plate"' -o floor_plate.stl parts/tray.scad   (ties the base ladders)
+//   each with -D 'LATCH="right"' for the right half of the rack (tray_right.stl, cap_plate_right.stl, ...)
 //
 // Same plenum as the carrier base (bay node standoffs, drag chain anchor and rails, fascia
 // with the PC port / LED / SERVICE switch, camera inserts underneath), without the deck: the
 // drawer now rides on two ledges along the side walls, under the same C-channel lips as the
 // old guides.  The plenum is open under the drawer, so the node is in reach once the drawer
 // is pulled out.  Each side wall carries a runner that slides into the ladder groove from
-// the front; near the middle, a flex arm in the wall clicks a barb into the groove's window.
-// To remove a tray: pull the drawer out, press both arms inwards, slide the tray forwards.
+// the front; near the middle, a flex arm in one wall (LATCH) clicks a barb into the groove's window.
+// To remove a tray: push the barb in through the window, from the rack's side or from the empty bay next
+// to it, and slide the tray forwards.
 // Print: bottom down, PETG, 3 walls, 15 % infill, no supports (each ledge sits on its side wall,
 // its inner edge on 45° gussets with short bridges between them; over the row cable's window it bridges
 // from the fascia to the wall behind, on the left from a rib behind the node's access hole (access_rib),
-// and over each latch arm's window, in two halves either side of a rib
+// and over the latch arm's window, in two halves either side of a rib
 // standing on the floor (latch_rib); round the RESET notch and the rear access hole, on a 45° wedge
 // (reset_fill); the lips' undersides rise at 45°
-// from the guide walls; the latch arms stand on the bed; the magnet pad on a 45° gusset, or a printed detent tab on a skin
+// from the guide walls; the latch arm stands on the bed; the magnet pad on a 45° gusset, or a printed detent tab on a skin
 // under its slits, cut after).
 include <../lib/panels.scad>
 // fascia_cutouts(): lib/carrier.scad
 
 PART = "tray";
 FASCIA_LABEL = false;                    // a recess for a bay label on the fascia (tools/build.py: tray_label.stl)
+// The one wall whose arm clicks into the ladder, the other plain.  Its barb is pushed in through the ladder's
+// window from the far side, which a neighbour's runner covers: "left" in the rack's left half, "right" in its
+// right half (rackcfg.Rack.latch_side), so it faces the rack's side or bays that come out first.  The same
+// for the floor and cap plates.  A drawer pulled out stands its DATA board in front of the arm: no way to it
+// from inside the bay (2026-12-06)
+LATCH = "left";
+assert(LATCH == "left" || LATCH == "right", "LATCH: left or right");
+function latch_y(side) = LATCH == side ? LATCH_Y[side == "left" ? 0 : 1] : undef;   // its barb's catch face, or undef
 
 LEDGE_X = DRAWER_X0 + 4;                 // ledge reaches 4 mm under the drawer's bottom edge
 LEDGE_T = 2.5;
@@ -63,7 +73,8 @@ CHAIN_RAILS = [[CHAIN_FIXED_RUN_X - CHAIN_H / 2 - 1.6, ANCHOR_Y0 + ANCHOR[1] + 1
                [CHAIN_MOVING_X + CHAIN_H / 2 + 0.4, CHAIN_FIXED[1], CARRIER_D - 30]];
 
 // ------------------------------------------------------------------ shell (shared with the plates)
-// Left side wall with its runner and barb (x <= WALL); `ly` = barb catch face.  latch_cuts() frees the arm.
+// Left side wall with its runner and barb (x <= WALL); `ly` = barb catch face (undef: a plain wall, no barb).
+// latch_cuts() frees the arm.
 module side_wall(d, h, ly, runner_end) {
     rh = RUNNER_Z[1] - RUNNER_Z[0];
     cube([WALL, d, h]);
@@ -72,15 +83,15 @@ module side_wall(d, h, ly, runner_end) {
     // grooves take the same chamfer, lib/panels.scad › GROOVE_LIP)
     translate([0, runner_end, 0]) rotate([90, 0, 0]) linear_extrude(runner_end - RUNNER_Y0)
         polygon([[-RUNNER_OUT, RUNNER_Z[0] + EPS], [EPS, RUNNER_Z[0] + EPS], [EPS, RUNNER_Z[0] - RUNNER_OUT]]);
-    translate([-RUNNER_OUT, ly, RUNNER_Z[0]]) hull() {      // barb: square catch face, ramp behind
+    if (!is_undef(ly)) translate([-RUNNER_OUT, ly, RUNNER_Z[0]]) hull() {      // barb: square catch face, ramp behind
         translate([-EPS, 0, 0]) cube([EPS, 4, rh]);
         translate([-BARB, 0, 0]) cube([BARB, 1.5, rh]);
     }
 }
 
 module both_sides(d, h, runner_end) {
-    side_wall(d, h, LATCH_Y[0], runner_end);
-    translate([CARRIER_W, 0, 0]) mirror([1, 0, 0]) side_wall(d, h, LATCH_Y[1], runner_end);
+    side_wall(d, h, latch_y("left"), runner_end);
+    translate([CARRIER_W, 0, 0]) mirror([1, 0, 0]) side_wall(d, h, latch_y("right"), runner_end);
 }
 
 // The flex arm: the wall (and its runner) from the bed up to the runner's top, LATCH_ARM long, free at its
@@ -107,8 +118,8 @@ module latch_cut(ly, top) {
 }
 
 module latch_cuts(top) {
-    latch_cut(LATCH_Y[0], top);
-    translate([CARRIER_W, 0, 0]) mirror([1, 0, 0]) latch_cut(LATCH_Y[1], top);
+    if (LATCH == "left") latch_cut(LATCH_Y[0], top);
+    else translate([CARRIER_W, 0, 0]) mirror([1, 0, 0]) latch_cut(LATCH_Y[1], top);
 }
 
 // hexagon relief, kept clear of `keep` (list of [x, y, r]) and of a margin along the edges
@@ -159,11 +170,11 @@ module tray_bottom_2d() {
 // ledge (drawer runner surface) + guide wall + lip, left side; 45° gussets below, every GUSSET_STEP and
 // either side of what they must clear (the row cable's window, this side's latch arm, the node's screws),
 // the ledge bridging between them.  The ledge runs from the fascia (raised to it, tray()): over the window
-// it is a bridge from the fascia to the wall behind.  `latch_y`: this side's latch arm
+// it is a bridge from the fascia to the wall behind.  `latch_y`: this side's latch arm (undef: none)
 module guide_left(latch_y, free_more = []) {
     y0 = GUIDE_Y0;
     y1 = CARRIER_D - 2;
-    free = concat([[JUMPER_Y[0] - 1, JUMPER_Y[1] + 1], [latch_y - 2, latch_y + LATCH_ARM + 1]],
+    free = concat([[JUMPER_Y[0] - 1, JUMPER_Y[1] + 1]], is_undef(latch_y) ? [] : [[latch_y - 2, latch_y + LATCH_ARM + 1]],
                   [for (p = NODE_ACCESS) [p[1] - NODE_ACCESS_D / 2 - 1, p[1] + NODE_ACCESS_D / 2 + 1]], free_more);
     gussets = concat([for (g = [y0 : GUSSET_STEP : y1 - GUSSET_T]) g], [y1 - GUSSET_T],
                      [for (f = free) each [f[0] - GUSSET_T - 0.5, f[1] + 0.5]]);
@@ -266,8 +277,8 @@ module reset_fill() {
 module tray() {
     for (p = NODE_ACCESS) if (p[1] + NODE_ACCESS_D / 2 > JUMPER_Y[0] && p[1] - NODE_ACCESS_D / 2 < JUMPER_Y[1]) access_rib(p);
     reset_fill();
-    latch_rib(LATCH_Y[0]);
-    translate([CARRIER_W, 0, 0]) mirror([1, 0, 0]) latch_rib(LATCH_Y[1]);
+    if (LATCH == "left") latch_rib(LATCH_Y[0]);
+    else translate([CARRIER_W, 0, 0]) mirror([1, 0, 0]) latch_rib(LATCH_Y[1]);
     difference() {
         union() {
             linear_extrude(CARRIER_BOTTOM) tray_bottom_2d();
@@ -279,9 +290,9 @@ module tray() {
             both_sides(CARRIER_D, CARRIER_WALL_H, GROOVE_END);
             // the left one: no gusset under the detent tab, which bends down, nor over the node's C1 (its top
             // 1.5 under the ledge, inside a gusset's 45° slope)
-            guide_left(LATCH_Y[0], concat([[node_xy(NODE_C1)[1] - NODE_C1[2] / 2 - 1, node_xy(NODE_C1)[1] + NODE_C1[2] / 2 + 1]],
+            guide_left(latch_y("left"), concat([[node_xy(NODE_C1)[1] - NODE_C1[2] / 2 - 1, node_xy(NODE_C1)[1] + NODE_C1[2] / 2 + 1]],
                 DRAWER_DETENT == "printed" ? [[DETENT_TAB_Y0 - DETENT_TAB[2] - 1, DETENT_TAB_Y0 + DETENT_TAB[1] + 1]] : []));
-            translate([CARRIER_W, 0, 0]) mirror([1, 0, 0]) guide_left(LATCH_Y[1]);
+            translate([CARRIER_W, 0, 0]) mirror([1, 0, 0]) guide_left(latch_y("right"));
             // node PCB standoffs
             for (h = NODE_HOLES) translate(concat(node_xy(h), [0]))
                 cylinder(d = BOSS_D, h = CARRIER_BOTTOM + CARRIER_STANDOFF);

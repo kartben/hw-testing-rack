@@ -484,6 +484,12 @@ class Rack:
         """X of the left edge of tray (unit) u."""
         return self.inner_x0 + u * self.pitch
 
+    def latch_side(self, u: int) -> str:
+        """The wall that latches into the ladder, for the tray and the floor and cap plates at unit u (tray.scad ›
+        LATCH): its barb is pushed in through the ladder's window from the far side, so it faces the rack's nearer
+        side, "left" in the left half (an odd count's middle unit too), "right" in the right half."""
+        return "left" if u + 0.5 <= self.units / 2 else "right"
+
     def bay_x(self, j: int) -> float:
         return self.unit_x(j)
 

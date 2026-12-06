@@ -31,8 +31,12 @@ marked face first into its pocket with a drop of CA gel, and let it set.
 
 ## 2. The first bay
 
+Each tray, floor plate and cap plate latches on one wall, the one nearer the
+rack's side.  In the rack's left half use `tray.stl`, `floor_plate.stl` and
+`cap_plate.stl`, in its right half the `_right` ones.
+
 1. Two **base ladders** upright; the **floor plate** slides in from the front,
-   into their bottom grooves.
+   into their bottom grooves, until its latch clicks.
 2. **Base brace** at the back: first push an M3 square nut (DIN 562) into each
    pocket by the ladders' rear edges, from the face it opens to (a small rib
    holds it while the ladder stands; the pockets are behind the trays, so they
@@ -43,10 +47,11 @@ marked face first into its pocket with a drop of CA gel, and let it set.
 3. **Row ladders** onto the base ladders: ridge into notch, the two snap hooks
    click.  (Release a hook by pushing its barb through the window.)
 4. **Tray** from the front: its runners slide into the ladder grooves until
-   the barbs click into the groove windows.
+   the barb clicks into the groove window.
 5. **Row brace**: 4 × M3×8, as in step 2.
 6. More rows: steps 3–5 again.
-7. **Cap strips** on the top ladders; the **cap plate** slides into their grooves.
+7. **Cap strips** on the top ladders; the **cap plate** slides into their grooves
+   until its latch clicks.
 
 ## 3. The next bay
 
@@ -124,8 +129,11 @@ it: 2 × PT 2.3×8 down through the guide lips and its flanges into the ledges,
 at the holes level with them.  Then the `drawer_sled`, and the stop screw; for a
 fixed bay, 2 × PT 2.3×8 more through the lips into the sled's flanges.
 
-To take a tray out: pull the drawer out, press both latch arms inwards, slide
-the tray forwards.
+To take a tray out: push its barb in through the ladder's window with a pen
+tip, from the rack's side, and slide the tray forwards.  A left-latched tray's
+barb clicks into a second window 40 mm further on: push it again.  A tray with
+a bay on its latch side: take that bay's tray out first, then reach the window
+from the empty bay.
 
 ## 5. Power
 

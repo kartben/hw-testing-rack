@@ -1006,8 +1006,8 @@ def printed(rack) -> tuple[list[dict], list[dict]]:
     counts = Counter({
         # the panel frame: a ladder per column boundary and level, a floor plate, a cap plate and
         # an X brace per column and level
-        "ladder_base": cols + 1, "ladder_cap": cols + 1, "floor_plate": cols, "cap_plate": cols, "brace_base": cols,
-        "tray": n_bays, "drawer": n_drawer, "chain_foot": n_drawer, "chain_anchor": n_drawer,
+        "ladder_base": cols + 1, "ladder_cap": cols + 1, "brace_base": cols,
+        "drawer": n_drawer, "chain_foot": n_drawer, "chain_anchor": n_drawer,
         "drawer_sled": n_sled, "drawer_block": n_sled,
         "drawer_front": n_drawer + n_sled,          # its own part, printed face down, on a drawer or a sled
         "camera_pod": cams, "camera_diffuser": cams,
@@ -1020,6 +1020,13 @@ def printed(rack) -> tuple[list[dict], list[dict]]:
         # the power box: base and lid, and the walls' optional label inlays (a second, light filament)
         "power_box_base": 1, "power_box_lid": 1, "power_box_labels": 1,
     })
+    # the tray and the floor and cap plates latch on the wall nearer the rack's side (rackcfg.Rack.latch_side)
+    side = lambda u: "" if rack.latch_side(u) == "left" else "_right"
+    for u in range(cols):
+        counts[f"floor_plate{side(u)}"] += 1
+        counts[f"cap_plate{side(u)}"] += 1
+    for bay in rack.bays():
+        counts[f"tray{side(bay.unit)}"] += 1
     for row in rack.rows:
         counts[f"ladder_{row['id'].lower()}"] += cols + 1
         counts[f"brace_{row['id'].lower()}"] += cols

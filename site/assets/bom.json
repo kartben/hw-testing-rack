@@ -5117,10 +5117,17 @@
 },
 {
 "part": "cap_plate",
-"qty": 4,
-"grams_each": 39.8,
-"grams_total": 159.1,
+"qty": 2,
+"grams_each": 40.0,
+"grams_total": 80.0,
 "stl": "mechanical/stl/cap_plate.stl"
+},
+{
+"part": "cap_plate_right",
+"qty": 2,
+"grams_each": 40.0,
+"grams_total": 80.0,
+"stl": "mechanical/stl/cap_plate_right.stl"
 },
 {
 "part": "chain_anchor",
@@ -5166,10 +5173,17 @@
 },
 {
 "part": "floor_plate",
-"qty": 4,
-"grams_each": 38.6,
-"grams_total": 154.5,
+"qty": 2,
+"grams_each": 38.9,
+"grams_total": 77.7,
 "stl": "mechanical/stl/floor_plate.stl"
+},
+{
+"part": "floor_plate_right",
+"qty": 2,
+"grams_each": 38.9,
+"grams_total": 77.7,
+"stl": "mechanical/stl/floor_plate_right.stl"
 },
 {
 "part": "ladder_a",
@@ -5293,15 +5307,15 @@
 {
 "part": "plate",
 "qty": 7,
-"grams_each": 40.4,
-"grams_total": 282.9,
+"grams_each": 40.9,
+"grams_total": 286.4,
 "stl": "mechanical/stl/plate.stl"
 },
 {
 "part": "plate_giga-r1-display",
 "qty": 1,
-"grams_each": 67.7,
-"grams_total": 67.7,
+"grams_each": 68.2,
+"grams_total": 68.2,
 "stl": "mechanical/stl/plate_giga-r1-display.stl"
 },
 {
@@ -5328,16 +5342,23 @@
 {
 "part": "slot_bin",
 "qty": 4,
-"grams_each": 56.6,
-"grams_total": 226.4,
+"grams_each": 56.7,
+"grams_total": 226.9,
 "stl": "mechanical/stl/slot_bin.stl"
 },
 {
 "part": "tray",
-"qty": 12,
-"grams_each": 83.0,
-"grams_total": 995.6,
+"qty": 6,
+"grams_each": 83.3,
+"grams_total": 500.0,
 "stl": "mechanical/stl/tray.stl"
+},
+{
+"part": "tray_right",
+"qty": 6,
+"grams_each": 83.2,
+"grams_total": 499.2,
+"stl": "mechanical/stl/tray_right.stl"
 },
 {
 "part": "x4_cradle",
@@ -9156,14 +9177,14 @@
 {
 "item": "plate (printed)",
 "qty": 1,
-"grams": 40.4,
-"unit_eur": 0.81,
+"grams": 40.9,
+"unit_eur": 0.82,
 "stl": "mechanical/stl/plate.stl",
-"ext_eur": 0.81
+"ext_eur": 0.82
 }
 ],
-"total_eur": 1.38,
-"grams": 68.8
+"total_eur": 1.39,
+"grams": 69.3
 }
 }
 }

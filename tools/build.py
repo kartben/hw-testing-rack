@@ -98,10 +98,15 @@ def part_jobs(rack) -> list[tuple[str, str, dict]]:
         ("ladder_base", "parts/ladder.scad", {"PART": "base"}),
         ("ladder_cap", "parts/ladder.scad", {"PART": "cap", "ROW": len(rack.rows)}),
         ("brace_base", "parts/brace.scad", {"ROW": -1}),
+        # latched on their left wall, for the rack's left half; *_right on their right wall (tray.scad › LATCH)
         ("tray", "parts/tray.scad", {"PART": "tray"}),
+        ("tray_right", "parts/tray.scad", {"PART": "tray", "LATCH": "right"}),
         ("tray_label", "parts/tray.scad", {"PART": "tray", "FASCIA_LABEL": True}),   # the same, a label recess on its fascia
+        ("tray_label_right", "parts/tray.scad", {"PART": "tray", "FASCIA_LABEL": True, "LATCH": "right"}),
         ("floor_plate", "parts/tray.scad", {"PART": "floor_plate"}),
+        ("floor_plate_right", "parts/tray.scad", {"PART": "floor_plate", "LATCH": "right"}),
         ("cap_plate", "parts/tray.scad", {"PART": "cap_plate"}),
+        ("cap_plate_right", "parts/tray.scad", {"PART": "cap_plate", "LATCH": "right"}),
         ("drawer", "parts/drawer.scad", {}),
         ("drawer_sled", "parts/drawer.scad", {"PART": "sled"}),
         ("drawer_front", "parts/drawer.scad", {"PART": "front"}),

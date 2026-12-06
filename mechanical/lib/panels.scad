@@ -6,8 +6,8 @@
 //     with the tray groove, a top band taking the next ladder's hooks, one brace).  Ladders
 //     stack with a ridge/notch joint and in-plane snap hooks: no screws.
 //   * TRAYS: the old carrier base + deck + drawer guides in one part.  Its two side walls
-//     carry RUNNERS that slide into the ladders' grooves from the front; a flex arm in each
-//     wall clicks a barb into a window of the groove (press it to pull the tray out).
+//     carry RUNNERS that slide into the ladders' grooves from the front; a flex arm in one
+//     wall clicks a barb into a window of the groove (push it in through the window to pull the tray out).
 //   * a BASE ladder (from the floor up to row A) with a floor plate, and a CAP strip on top
 //     holding a cap plate (the top row's ceiling).
 //
@@ -50,7 +50,7 @@ module grooves_both(x0, len) for (f = [0, 1]) {
 }
 GROOVE_END = CARRIER_D - 2;              // closed rear end = the tray's insertion stop
 
-// tray latch: flex arm in the side wall; barb into a window through the groove core.  The arm is the wall
+// tray latch: flex arm in one side wall (tray.scad › LATCH); barb into a window through the groove core.  The arm is the wall
 // from the bed up to the runner's top, so it prints on the bed: 0.9 % at the root for the barb's 1.2
 LATCH_Y = [110, 70];                     // barb catch face (row y): left wall, right wall
 LATCH_ARM = 32;
