@@ -97,15 +97,15 @@ PLATES = {
     "ladder_a_cap_petg": ("petg", [BLACK], 3, [obj("ladder_a", [("ladder_a", 1, 0)], 112, 160),
                                                obj("ladder_cap", [("ladder_cap", 1, 90)], 270, 160)]),
     "ladder_cap_petg": ("petg", [BLACK], 0, [obj("ladder_cap", [("ladder_cap", 1, 90)], 165, 160)]),   # a spare
-    # a rear brace of each level per bay, the DATA board cradles, the camera pod, the pegs
-    "cradles_braces_petg": ("petg", [BLACK], 1, [
-        obj("brace_a", [("brace_a", 1, 0)], 92.3, 63.45), obj("brace_base", [("brace_base", 1, 0)], 92.3, 181.35),
-        obj("cradle_1", [("x4_cradle", 1, 0)], 255, 30), obj("cradle_2", [("x4_cradle", 1, 0)], 255, 75),
-        obj("strip_1", [("x4_strip", 1, 0)], 255, 110), obj("strip_2", [("x4_strip", 1, 0)], 255, 125)]),
-    "braces_pod_pegs_petg": ("petg", [BLACK], 1, [
-        obj("brace_a", [("brace_a", 1, 90)], 63.45, 92.3), obj("brace_base", [("brace_base", 1, 90)], 181.35, 92.3),
-        obj("camera_pod", [("camera_pod", 1, 0)], 62, 250)]
-        + [obj(f"{n}_{k}", [(n, 1, 0)], 140 + 20 * (k % 9), 235 + 25 * (k // 9)) for k, n in enumerate(PEGS)]),
+    # the rear braces of one bay (base and row A): one plate per bay
+    "braces_petg": ("petg", [BLACK], 2, [obj("brace_a", [("brace_a", 1, 0)], 165, 101.05),
+                                         obj("brace_base", [("brace_base", 1, 0)], 165, 218.95)]),
+    # the DATA board cradles, the camera pod, the pegs
+    "cradles_petg": ("petg", [BLACK], 1, [
+        obj("cradle_1", [("x4_cradle", 1, 0)], 165, 95), obj("cradle_2", [("x4_cradle", 1, 0)], 165, 140),
+        obj("strip_1", [("x4_strip", 1, 0)], 165, 175), obj("strip_2", [("x4_strip", 1, 0)], 165, 190)]),
+    "pod_pegs_petg": ("petg", [BLACK], 1, [obj("camera_pod", [("camera_pod", 1, 0)], 62, 160)]
+                      + [obj(f"{n}_{k}", [(n, 1, 0)], 140 + 20 * (k % 9), 145 + 25 * (k // 9)) for k, n in enumerate(PEGS)]),
     "covers_petg": ("petg", [BLACK], 1, [obj("cover_1", [("cover_box4", 1, 0)], 165, 120),
                                          obj("cover_2", [("cover_box4", 1, 0)], 165, 200)]),
     # A1 (left latch) and A2 (right latch)
