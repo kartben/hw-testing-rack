@@ -75,7 +75,8 @@ PARTS = {
     "camera_diffuser": ("parts/camera_pod.scad", {"PART": "diffuser"}),
     "mega_camera": ("parts/camera_pod.scad", {"PART": "mega"}),
     "podpcb": ("parts/camera_pod.scad", {"PART": "podpcb"}),
-    "podpcb_parts": ("parts/camera_pod.scad", {"PART": "podpcb_parts"}),
+    "podpcb_parts": ("parts/camera_pod.scad", {}, "include <{MECH}/lib/carrier.scad>\npodpcb_parts();"),  # J1, J2
+    "podpcb_dupont": ("parts/camera_pod.scad", {"PART": "podpcb_dupont"}),   # the XH cable's Dupont end, on J2
     "x4_cradle": ("parts/x4_cradle.scad", {"PART": "cradle"}),          # the standing DATA board's cradle and the
     "x4_strip": ("parts/x4_cradle.scad", {"PART": "strip_in_place"}),   # strip over its receptacles (drawer coordinates)
 }
@@ -95,10 +96,11 @@ def usb_parts() -> dict:
     return out
 # heaviest first, dealt round-robin to the processes
 JOBS = ["done", "b3t", "b5a", "c_done", "t3", "p3", "t4", "b1", "c5", "b2", "t2", "c3", "c4", "b4", "cover", "a7", "a6",
-        "k3", "p4", "t1", "a4", "k2", "k2m", "a12s", "a9b", "a10o", "p2", "p1", "k1", "b3r", "a3", "a2", "a1", "c0", "c1", "c2",
-        "pin", "pin_b", "hook", "clip"] \
+        "k3", "k_done", "p4", "t1", "a4", "k2", "k2x", "a12s", "a9b", "a10o", "p2", "p1", "k1", "k1m", "b3r", "a3", "a2", "a1",
+        "c0", "c1", "c2",
+        "pin", "pin_b", "hook", "clip", "coin"] \
        + [f"thumb:{p}" for p in ("lb", "la", "lc", "fp", "tr", "dr", "cp", "bb", "nd", "pb", "pl", "hb", "ch",
-                                  "an", "ft", "dc", "xt", "dp", "xc", "xs", "hx", "ps", "pc", "po", "pp", "kp", "kd", "kb", "km", "kl")] \
+                                  "an", "ft", "dc", "xt", "dp", "xc", "xs", "hx", "ps", "pc", "po", "pp", "kp", "kd", "kb", "km", "ks", "kl")] \
        + [f"hw:{h}" for h in ("m3x8", "m3x6", "pt26x8", "pt23x8", "pt26x14", "w25", "sp12", "mag", "insert", "jumper",
                               "usbc", "tie")]
 
@@ -305,22 +307,30 @@ def cradle_screws() -> dict:
 
 
 def pod_screws() -> dict:
-    """The camera pod's two PT 2.6 x 14 (up through the diffuser's posts and the pod board), in the pod's frame:
-    OpenSCAD's own numbers (parts/camera_pod.scad)."""
+    """The camera pod's fasteners, in the pod's frame: its two PT 2.6 x 14 (up through the diffuser's posts and the
+    pod board), the ceiling's four inserts, the pod's 2 x M3 x 8 on a diagonal (their heads in counterbores) and the
+    printed 1/4"-20 screw down through the plate into the Mega's tripod thread (PART="screw": head, thread, slot,
+    its counterbore's depth, its length under the head).  OpenSCAD's own numbers (parts/camera_pod.scad)."""
     probe, echo = BUILD / "csg" / "_pod_probe.scad", BUILD / "csg" / "_pod_probe.echo"
     probe.write_text(f'include <{(MECH / "parts" / "camera_pod.scad").as_posix()}>\n'
                      'echo(POD=[for (h = POD_PCB_HOLES) [board(h)[0], board(h)[1]]], UNDER=DIFF_Z - DIFF_T, FACE=FACE_Z, '
-                     'INSERTS=[for (c = cam_inserts()) c - CAM_CENTER]);\n', encoding="utf-8")
+                     'INSERTS=[for (c = cam_inserts()) c - CAM_CENTER], DIAG=[for (s = [-1, 1]) [s * P, s * P]], '
+                     'SCREW=[LENS[0], LENS[1], CBORE[1], SCREW_HEAD[0], SCREW_HEAD[1], SCREW_D[0], SCREW_D[1], '
+                     'SCREW_SLOT[0], SCREW_SLOT[1], PLATE_T - CBORE[1] + TRIPOD_L, TRIPOD_PITCH, PLATE_T]);\n', encoding="utf-8")
     echo.unlink(missing_ok=True)
     subprocess.run(openscad_cmd() + ["-D", 'PART="none"', "-o", str(echo), str(probe)], cwd=MECH, capture_output=True)
     import re
-    m = re.search(r"POD = (\[.*?\]\]), UNDER = ([-\d.e]+), FACE = ([-\d.e]+), INSERTS = (\[.*?\]\])",
-                  echo.read_text(errors="replace") if echo.exists() else "")
+    m = re.search(r"POD = (\[.*?\]\]), UNDER = ([-\d.e]+), FACE = ([-\d.e]+), INSERTS = (\[.*?\]\]), "
+                  r"DIAG = (\[.*?\]\]), SCREW = (\[.*?\])", echo.read_text(errors="replace") if echo.exists() else "")
     if not m:
         return {}
     import json
+    sc = json.loads(m.group(6))
     return {"holes": json.loads(m.group(1)), "under": float(m.group(2)), "face": float(m.group(3)),
-            "inserts": json.loads(m.group(4))}
+            "inserts": json.loads(m.group(4)), "diagonal": json.loads(m.group(5)),
+            "screw": {"at": sc[0:2] + [-sc[2]], "head": sc[3:5], "d": sc[5:7], "slot": sc[7:9], "length": sc[9],
+                      "pitch": sc[10]},
+            "plate_t": sc[11]}
 
 
 def outputs(name: str) -> list[str]:

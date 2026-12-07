@@ -93,7 +93,9 @@ line.  After `run.py`:
 * **Exact solids, no meshes.**  OpenSCAD exports each part's evaluated tree
   (`openscad -o part.csg`); `csg2part.py` rebuilds it with OpenCASCADE: real
   circles and cylinders, exact hulls of circles, polygons only where the part
-  has them (the hexagon reliefs).  Volumes match the STLs to 0.1 %.
+  has them (the hexagon reliefs).  Volumes match the STLs to 0.1 %.  The
+  printed camera screw is the exception: OpenSCAD twists its thread, so
+  `notice.py` draws it from `camera_pod.scad`'s numbers, the thread as rings.
 * **Real fasteners.**  ISO 7045 pan-head Phillips screws and heat-set inserts
   from FreeCAD's Fasteners workbench, threads included.
 * **The boards as the viewer has them** (the bay node, the power hub, the

@@ -59,6 +59,7 @@ def R_x90():
     """A board stood up about x: (x, y, z) -> (x, -z, y), its face (+z) towards -y, its y up."""
     return M([[1, 0, 0, 0], [0, 0, -1, 0], [0, 1, 0, 0]])
 POD_PLATE_T = 3.0                                          # camera_pod.scad PLATE_T
+POD_CB = 1.6                                               # its M3 heads' counterbores, in the plate's underside
 
 
 def m_row(k, x0):
@@ -645,6 +646,29 @@ def camera_xh_shape():
     return pipe([tuple(q) for q in resample(c["points"], max(8, int(polyline_length(c["points"]) / 4.0)))], c["radius"])
 
 
+def camera_screw_shape():
+    """The printed 1/4"-20 screw (camera_pod.scad PART="screw") as a fastener: axis Z, its slotted head up, the
+    under-head plane at z = 0.  Its thread as rings, a crest and a root per pitch (OpenSCAD's twisted extrusion
+    has no exact solid here), the tip chamfered."""
+    s = POD["screw"]
+    (hd, ht), (dc, dr), (sw, sd), L, p = s["head"], s["d"], s["slot"], s["length"], s["pitch"]
+    R, r = dc / 2, dr / 2
+    head = Part.makeCylinder(hd / 2, ht).cut(Part.makeBox(hd + 2, sw, sd + 0.1, V(-hd / 2 - 1, -sw / 2, ht - sd)))
+    prof, z = [(0, 0), (R, 0)], 0.0
+    while z - p > -(L - 0.8):
+        prof += [(r, z - p / 2), (R, z - p)]
+        z -= p
+    prof += [(R, -(L - 0.8)), (R - 0.8, -L), (0, -L), (0, 0)]
+    pts = [V(x, 0, zz) for x, zz in prof]
+    body = Part.Face(Part.makePolygon(pts)).revolve(V(0, 0, 0), V(0, 0, 1), 360)
+    return head.fuse(Part.Solid(Part.Shell(body.Faces)) if body.ShapeType != "Solid" else body)
+
+
+def coin_shape():
+    """A coin (Ø 23.25 × 2.33, a euro) on edge in the camera screw's slot: its faces across the slot (local y)."""
+    return Part.makeCylinder(23.25 / 2, 2.33, V(0, -2.33 / 2, 23.25 / 2), V(0, 1, 0))
+
+
 def peg_cam_set():
     """A cam on its base (the parts pages)."""
     a = part("peg_base_h12").copy()
@@ -950,6 +974,7 @@ FAST = {  # kind: (Fasteners type, diameter, length or None, screw length for th
     "w25": ("ISO7089", "M2.5", None, 0),              # DIN 125 / ISO 7089 washer
     "insert": ("IUTHeatInsert", "M3", None, 0),
 }
+PRINTED_SCREWS = {"camera_screw": POD["screw"]["length"] if POD.get("screw") else 0}   # kind: length (dashed axis)
 
 
 def node_holes_carrier():
@@ -1026,16 +1051,23 @@ def instances():
         cx, cy = cam["mount"][0], cam["mount"][1]
         for name, pos in cam["parts"]:
             inst["k_" + name] = (name, mc.multiply(m_tr(*pos)))
-        for n, (dx, dy) in enumerate(POD.get("inserts", [])):          # into the ceiling, and the pod's 4 x M3 x 6
+        pod = mc.multiply(m_tr(*next(pos for name, pos in cam["parts"] if name == "camera_pod")))   # the pod's frame
+        for n, (dx, dy) in enumerate(POD.get("inserts", [])):          # the ceiling's four inserts
             inst[f"i_k{n}"] = ("insert", mc.multiply(m_tr(cx + dx, cy + dy, 0)).multiply(FLIP))
-            inst[f"s_k{n}"] = ("m3x6", mc.multiply(m_tr(cx + dx, cy + dy, -POD_PLATE_T)).multiply(FLIP))
+        for n, (dx, dy) in enumerate(POD.get("diagonal", [])):         # the pod's 2 x M3 x 8 into two of them
+            inst[f"s_k{n}"] = ("m3x8", mc.multiply(m_tr(cx + dx, cy + dy, -POD_PLATE_T + POD_CB)).multiply(FLIP))
         for n, (hx, hy) in enumerate(POD.get("holes", [])):            # up through the diffuser's posts and the board
             inst[f"s_kd{n}"] = ("pt26x14", mc.multiply(m_tr(cx + hx, cy + hy, POD["under"])).multiply(FLIP))
+        if POD.get("screw"):                     # the printed screw, its head in the plate's counterbore; a coin
+            inst["k_camera_screw"] = ("camera_screw", pod.multiply(m_tr(*POD["screw"]["at"])))
+            inst["kcoin"] = ("coin", pod.multiply(m_tr(*POD["screw"]["at"])).multiply(m_tr(0, 0, POD["screw"]["head"][1] - 1.0)))
         inst["kl0"] = ("camera_lead", m_row(0, T + CL))
-        if cam.get("xh"):
+        if cam.get("xh"):                        # the XH -> Dupont cable: its lead, and its Dupont end on J2
             inst["kx0"] = ("camera_xh", m_row(0, T + CL))
+            inst["kxd0"] = ("podpcb_dupont", pod)
     inst["pcx"] = ("peg_cam_set", m_tr(0, 0, 0))   # thumbnails: a cam on its base, the pod board with its parts
     inst["kbx"] = ("pod_board_set", m_tr(0, 0, 0))
+    inst["ksx"] = ("camera_screw", m_tr(0, 0, 0))
     inst["klx"] = ("lead_alone", m_tr(0, 0, 0))
     power_box_instances(inst, child)
     return inst, child
@@ -1081,6 +1113,10 @@ def shape_of(iid):
         s = camera_lead_shape()
     elif name == "camera_xh":
         s = camera_xh_shape()
+    elif name == "camera_screw":
+        s = camera_screw_shape()
+    elif name == "coin":
+        s = coin_shape()
     elif name == "peg_cam_set":
         s = peg_cam_set()
     elif name == "pod_board_set":
@@ -1197,7 +1233,14 @@ STEPS = {
 # ------------------------------------------------------------------ docs/assembly.md §4: each tray fitted at the bench
 FRAME0 = ["lb0", "lb1", "fp0", "bb0", "la0", "la1"]
 TRAY0, TRAY1 = ["tr0", "nd0", "dr0"] + CHAIN0, ["tr1", "nd1", "dr1"] + CHAIN1   # with their children: the fitted trays
-POD0 = [i for i in INST if i.startswith("k_")]
+POD0 = [i for i in INST if i.startswith("k_")]                      # the camera pod, the Mega and its screw
+POD_BOARD = ["k_camera_pod", "k_podpcb", "k_podpcb_parts", "k_camera_diffuser", "s_kd0", "s_kd1"]   # after step 1
+POD_M3 = [i for i in INST if i.startswith("s_k") and not i.startswith("s_kd")]   # the pod's 2 x M3 x 8
+CEIL = A("la0", "la1", "lc0", "lc1", "cp0", "tr0") + [f"i_k{n}" for n in range(4)]   # the ceiling and its inserts
+XH = [i for i in ("kx0", "kxd0") if i in INST]                       # the XH -> Dupont cable
+MEGA_GAP, SCREW_GAP = 30, 24                                         # their approaches at the bench (step k1m)
+_N = V(*NORMAL)
+_ks = seat_point("k_camera_screw") if "k_camera_screw" in INST else _N
 
 
 def at_tray(x, y, z):
@@ -1232,26 +1275,35 @@ STEPS.update({
     "b3r": {"view": ISO_R, "old": BAY0 + A("lb2", "fp1", "bb1"), "add": {"la2": (0, 0, 70)}, "clic": True},
     "b3t": {"view": ISO_R, "old": BAY0 + A("lb2", "fp1", "bb1", "la2"), "add": {i: u_(-150) for i in TRAY1}, "clic": True,
             "arrow_ids": ["tr1"], "fitted": True, "dim": PLATE[1]},
-    # the camera (docs/assembly.md §6): the pod at the bench, under the ceiling, its lead
+    # the camera (docs/assembly.md §6), at the bench: the pod board on its standoffs, the diffuser under it
     "k1": {"view": (-0.6, -1.2, -0.8), "old": [], "add": {"k_camera_pod": (0, 0, 0), "k_podpcb": n_(-14), "k_podpcb_parts": n_(-14),
            "k_camera_diffuser": n_(-28), "s_kd0": n_(-46), "s_kd1": n_(-46)}, "arrows": False},
-    # the pod under the ceiling first (the drawer out), then the XH onto J2 and into the Mega, the Mega up into the
-    # sleeve: the XH's mated plug sits under the pod's front-left screw (docs/assembly.md §6)
-    "k2": {"view": (-0.6, -1.3, -0.7), "old": A("la0", "la1", "lc0", "lc1", "cp0", "tr0") + [f"i_k{n}" for n in range(4)],
-           "add": {**{i: n_(-30) for i in POD0 if i != "k_mega_camera"}, "s_kd0": n_(-30), "s_kd1": n_(-30),
-                   **{f"s_k{n}": n_(-48) for n in range(4)}},
+    # the Mega up into the frame, lens down, its XH to the open side; the printed screw down through the plate
+    # into its tripod thread (its axis, on into the Mega, shows the way: an arrow would hide it)
+    "k1m": {"view": (-0.75, -1.3, -0.3), "old": POD_BOARD, "add": {"k_mega_camera": n_(-MEGA_GAP), "k_camera_screw": n_(SCREW_GAP)},
+            "arrow_ids": ["k_mega_camera"], "detail": True,
+            "axes": [(tuple(_ks - _N * 3), tuple(_ks - _N * (1 + MEGA_GAP + 3)))] if "k_camera_screw" in INST else []},
+    # its detail: the screw home, its head flush in the counterbore, a coin in its slot
+    "coin": {"view": (-0.3, -0.98, 0.18), "old": ["k_camera_pod"], "add": {"k_camera_screw": (0, 0, 0), "kcoin": (0, 0, 0)},
+             "focus": {"at": tuple(_ks + _N * 9), "size": 38}, "arrows": False},
+    # at the rack, the drawer out: the pod under the ceiling, 2 x M3 x 8 on a diagonal into the inserts
+    "k2": {"view": (-0.6, -1.3, -0.7), "old": CEIL,
+           "add": {**{i: n_(-30) for i in POD0}, "s_kd0": n_(-30), "s_kd1": n_(-30), **{i: n_(-48) for i in POD_M3}},
            "arrow_ids": ["k_camera_pod"]},
-    "k2m": {"view": (-0.6, -1.3, -0.7), "old": A("la0", "la1", "lc0", "lc1", "cp0", "tr0") + [f"i_k{n}" for n in range(4)]
-            + [i for i in POD0 if i != "k_mega_camera"] + ["s_kd0", "s_kd1"] + [f"s_k{n}" for n in range(4)],
-            "add": {"k_mega_camera": n_(-40), **{i: n_(-40) for i in ("kx0",) if i in INST}},
-            "arrow_ids": ["k_mega_camera"], "clic": True,
-            "frame": {"at": tuple(shape_of("k_mega_camera").BoundBox.Center + V(*n_(-30))) if "k_mega_camera" in INST else (0, 0, 0),
-                      "size": 150}},                 # on the Mega, half way up
+    # the XH -> Dupont cable onto J2 and into the Mega's side: its plug sits under the pod's front-left screw
+    "k2x": {"view": (-0.6, -1.3, -0.7), "old": CEIL + POD0 + ["s_kd0", "s_kd1"] + POD_M3,
+            "add": {i: n_(-12) for i in XH}, "arrow_ids": ["kxd0"],
+            "frame": {"at": tuple((shape_of("k_mega_camera").BoundBox.Center + shape_of("kxd0").BoundBox.Center) * 0.5 + V(*n_(-10)))
+                      if "kxd0" in INST else (0, 0, 0), "size": 150}},
     # from the left, a little below the ceiling, the drawer out; the near ladders left out: the lead in full
     "k3": {"view": (-1.6, 0.25, -0.12),
-           "old": [i for i in BAY0 if i not in ("dr0", "lb0", "la0", "lc0")] + POD0 + ["s_kd0", "s_kd1"] + [f"s_k{n}" for n in range(4)]
-           + [i for i in ("kx0",) if i in INST],
-           "add": {"kl0": (0, 0, 0)}, "arrows": False, "frame": {"at": at_tray(80, 140, 92), "size": 265}},
+           "old": [i for i in BAY0 if i not in ("dr0", "lb0", "la0", "lc0")] + POD0 + ["s_kd0", "s_kd1"] + POD_M3 + XH,
+           "add": {"kl0": (0, 0, 0)}, "arrows": False, "frame": {"at": at_tray(80, 140, 92), "size": 265}, "slot": "single"},
+    # the bay with its camera (the "last" page's finished view): from the front, level with the pod; what this view
+    # can't show left out (the node and the chain behind the drawer, its plate under its floor, the lead)
+    "k_done": {"view": (-0.6, -1.3, -0.55), "old": [],
+               "add": {i: (0, 0, 0) for i in [i for i in BAY0 if i not in ["nd0"] + CHAIN0] + POD0 + ["s_kd0", "s_kd1"] + POD_M3 + XH},
+               "hide": PLATE[0], "slot": "finished", "frame": {"at": tuple(_ks - _N * 40), "size": 210}},
 })
 if PB:                                  # the power box, under A1
     BOX = ["pb", "hb", "pl"]
@@ -1273,7 +1325,7 @@ if PB:                                  # the power box, under A1
     })
 ORDER = ["cover", "a1", "a2", "a3", "pin", "a4", "hook", "t1", "a9b", "a10o", "t2", "a12s", "t3", "p1", "clip", "p2", "p3", "p4",
          "t4", "a6", "a7", "b1", "b2", "pin_b", "b3r", "b3t", "b4", "b5a", "done", "c0", "c1", "c2", "c3", "c4", "c5", "c_done",
-         "k1", "k2", "k2m", "k3"]                # notice.yaml's: check.py finds each screw's first step in it
+         "k1", "k1m", "coin", "k2", "k2x", "k3", "k_done"]   # notice.yaml's: check.py finds each screw's first step in it
 STEPS = {**{k: STEPS[k] for k in ORDER if k in STEPS}, **{k: v for k, v in STEPS.items() if k not in ORDER}}
 
 
@@ -1371,9 +1423,9 @@ def step_scene(step):
             items.append((iid + "~w", "add", w, "w"))
     if cut:
         items = [(i, k, sh.common(region), f) for i, k, sh, f in items]
-    axes = []                               # from the screw tip (approach position) into its hole
-    for iid, o in add.items():
-        L = FAST.get(INST[iid][0], (0, 0, 0, 0))[3]
+    axes = [Part.makeLine(V(*a), V(*b)) for a, b in step.get("axes", ())]   # a step's own, then each screw's:
+    for iid, o in add.items():                                               # from its tip (approach) into its hole
+        L = FAST.get(INST[iid][0], (0, 0, 0, 0))[3] or PRINTED_SCREWS.get(INST[iid][0], 0)
         if L and math.sqrt(sum(x * x for x in o)) > 1 and not step.get("fitted"):   # a fitted tray's: already in
             seat, ax = seat_point(iid), seat_axis(iid)
             axes.append(Part.makeLine(seat + V(*o) - ax * (L + 0.2), seat - ax * (L - 2.5)))
@@ -1493,11 +1545,12 @@ def project(name, items, view_dir, axes=(), arrows=(), focus=None):
             gadd.append(kind == "add")
     geoms, gadd = np.array(geoms, dtype=object), np.array(gadd)
     tree = STRtree(geoms)
+    x0, y0, x1, y1 = shapely.total_bounds(geoms) if len(geoms) else (-1e9, -1e9, 1e9, 1e9)
     axl = None
     if axes:
         axl = MultiLineString([[(p.x, p.y) for p in TechDraw.projectEx(a, view.d)[0].Edges[0].discretize(2)] for a in axes])
     layers = {}
-    edges, mids = [], []
+    edges, mids, stray = [], [], 0
     for e in vis:
         pts = polylines(e, 0.01)
         if not pts:
@@ -1505,6 +1558,9 @@ def project(name, items, view_dir, axes=(), arrows=(), focus=None):
         mid = e.valueAt((e.FirstParameter + e.LastParameter) / 2)
         if axl is not None and all(axl.distance(Point(p[0], p[1])) < 0.02 for p in (pts[0][0], (mid.x, mid.y), pts[-1][-1])):
             layers.setdefault("dash", []).extend(pts)          # a piece of a screw axis (all of it on the axis)
+            continue
+        if any(not (x0 - 2 < x < x1 + 2 and y0 - 2 < y < y1 + 2) for q in pts for x, y in q):
+            stray += 1                     # outside every part's own projection: the hidden-line pass went astray
             continue
         edges.append(pts)
         mids.append((mid.x, mid.y))
@@ -1526,7 +1582,7 @@ def project(name, items, view_dir, axes=(), arrows=(), focus=None):
     unk = int((best > 0.08).sum())
     for pts, j in zip(edges, owner):
         layers.setdefault(gkey[j] if j >= 0 else "old", []).extend(pts)
-    log(name, "classified", {k: len(v) for k, v in layers.items()}, "unmatched", unk, f"{time.time() - t0:.1f}s")
+    log(name, "classified", {k: len(v) for k, v in layers.items()}, "unmatched", unk, "stray", stray, f"{time.time() - t0:.1f}s")
     data = {"layers": {k: [[[round(c, 4) for c in view.screen(x, y)] for x, y in p] for p in v] for k, v in layers.items()},
             "arrows": [[view.point(a), view.point(b)] for a, b in arrows]}
     if focus:
@@ -1604,8 +1660,9 @@ def cached(name):
 
 
 # ------------------------------------------------------------------ jobs
-# page slots (px): two steps a page; A-05's single step; the cover and its small copy; B-04
-SLOTS = {"step": (682, 412), "single": (682, 583), "cover": (666, 762), "cover_small": (562, 300), "done": (682, 867)}
+# page slots (px): two steps a page; a last page's single step and its finished view; the cover and its small copy; B-04
+SLOTS = {"step": (682, 412), "single": (682, 583), "cover": (666, 762), "cover_small": (562, 300), "done": (682, 867),
+         "finished": (562, 300)}
 
 
 def job_step(n):
@@ -1626,6 +1683,9 @@ def job_step(n):
     if slot == "cover":
         render(n, data, SLOTS["cover"], w)
         render(n + "_small", data, SLOTS["cover_small"], (1.0, 1.1))
+        return
+    if slot == "finished":                                 # a "last" page's finished view, as the cover's small copy
+        render(n, data, SLOTS[slot], (1.0, 1.1), fade="frame" in st)
         return
     W, H = SLOTS[slot]
     ko = ([("circle", W - 115, H - 115, 125)] if st.get("detail") else []) + ([("rect", -10, H - 70, 150, H + 10)] if st.get("clic") else [])
@@ -1698,7 +1758,7 @@ THUMBS = {
     "hx": ("pl0", ISO), "ps": ("pg0_1", (-0.9, -1.2, 0.8)), "pc": ("pcx", (-0.9, -1.2, 0.8)), "po": ("pg0_10", (-0.9, -1.2, 0.8)),
     "pp": ("pg1_1", (-0.9, -1.2, 0.8)),
     "kp": ("k_camera_pod", (-0.9, -1.2, -0.9)), "kd": ("k_camera_diffuser", (-0.9, -1.2, -0.9)), "kb": ("kbx", (-0.9, -1.2, -0.9)),
-    "km": ("k_mega_camera", (-0.9, -1.2, -0.9)), "kl": ("klx", (0.1, -0.55, 1.0)),
+    "km": ("k_mega_camera", (-0.9, -1.2, -0.9)), "ks": ("ksx", (-0.9, -1.2, 0.3)), "kl": ("klx", (0.1, -0.55, 1.0)),
 }
 FLAT_THUMBS = {"xt", "kl"}                            # thumbnails of flat leads (job_thumb)
 HW_VIEW = {"*": (-0.5, -1.0, 0.35), "jumper": (0.1, -0.55, 1.0), "usbc": (0.1, -1.0, 0.35)}   # a flat lead: from above

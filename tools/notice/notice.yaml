@@ -49,6 +49,7 @@ parts:                 # thumbnail key (notice.py THUMBS): name on the pages
   kd: Diffuser
   kb: Pod board
   km: Arducam Mega
+  ks: Camera screw
   kl: Camera lead (JST PH 8)
 
 hardware:              # icon key (notice.py hw_shape): name on the parts pages, label on the step chips
@@ -279,15 +280,16 @@ pages:
     alt: Bay with its power box
     note: "Power up: the PD LED breathes, then each row's ON LED lights."
 
-  # bom/rack-bom.csv: the pod hardware (2 x PT 2.6x14, ties), 4 x M3x6 into the bay's ceiling inserts
+  # bom/rack-bom.csv: the pod hardware (2 x PT 2.6x14, ties), 2 x M3x8 on a diagonal into the bay's ceiling inserts;
+  # the camera screw is printed (pod_pegs_petg)
   - file: D-pieces.dc.html
     board: {title: "Camera: parts", row: titleD}
     kind: parts
     title: Camera, parts
     page: 22
     footer: "{name} · camera"
-    parts: {kp: 1, kd: 1, kb: 1, km: 1, kl: 1}
-    hardware: {m3x6: 4, pt26x14: 2, tie: 4}
+    parts: {kp: 1, kd: 1, kb: 1, km: 1, ks: 1, kl: 1}
+    hardware: {m3x8: 2, pt26x14: 2, tie: 4}
     note: "Any bay takes a camera: its ceiling has the 4 inserts. Fit the LN018 M12 lens in the Mega first; its XH → Dupont cable goes with it."
 
   - file: D-01.dc.html
@@ -297,8 +299,8 @@ pages:
     page: 23
     footer: "{name} · camera"
     steps:
-      - {n: 1, drawing: k1, alt: "At the bench: the pod board behind the sleeve, LEDs down, the diffuser under it; 2 screws up through its posts and the board", parts: {kp: 1, kb: 1, kd: 1}, hardware: {pt26x14: 2}}
-      - {n: 2, drawing: k2, alt: "Drawer out. The pod under the ceiling, 4 screws into the inserts", hardware: {m3x6: 4}}
+      - {n: 1, drawing: k1, alt: "At the bench: the pod board on its two standoffs behind the frame, LEDs down, against the baffle; the diffuser under it, 2 screws up through its posts and the board", parts: {kp: 1, kb: 1, kd: 1}, hardware: {pt26x14: 2}}
+      - {n: 2, drawing: k1m, alt: "The Mega's case up into the frame, lens down, its XH to the open side; the printed screw down through the plate into its tripod thread, tightened with a coin until the case sits flat", parts: {km: 1, ks: 1}, detail: coin}
 
   - file: D-02.dc.html
     board: {title: "Camera: 3–4", row: titleD}
@@ -307,5 +309,14 @@ pages:
     page: 24
     footer: "{name} · camera"
     steps:
-      - {n: 3, drawing: k2m, alt: "The XH cable onto J2 by name and into the Mega's side; the Mega up into the sleeve until the lips click, lens down, the XH up through the open side", parts: {km: 1}, clic: true}
-      - {n: 4, drawing: k3, alt: "Drawer out. The lead from the node's J6, back through the plenum and the tray's rear slot, up behind the tray, forwards under the ceiling into the pod's J1, a tie every ~5 cm", parts: {kl: 1}, hardware: {tie: 4}}
+      - {n: 3, drawing: k2, alt: "Drawer out. The pod under the ceiling, 2 screws on a diagonal into the inserts", hardware: {m3x8: 2}}
+      - {n: 4, drawing: k2x, alt: "The XH → Dupont cable onto J2 by name and into the Mega's side"}
+
+  - file: D-03.dc.html
+    board: {title: "Camera: 5", row: titleD}
+    kind: last
+    title: Camera, step 5
+    page: 25
+    footer: "{name} · camera"
+    step: {n: 5, drawing: k3, alt: "Drawer out. The lead from the node's J6, back through the plenum and the tray's rear slot, up behind the tray, forwards under the ceiling into the pod's J1, a tie every ~5 cm", parts: {kl: 1}, hardware: {tie: 4}}
+    finished: {drawing: k_done, alt: The bay with its camera}
