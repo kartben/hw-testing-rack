@@ -81,9 +81,10 @@ def hook_tips(k: int) -> list[tuple[float, float]]:
 # ------------------------------------------------------------------ the plates
 
 
-def obj(label: str, parts: list, x: float, y: float) -> dict:
-    """An object centred at (x, y) on the bed: parts [(STL name, filament 1-based, rotation about z in degrees)]."""
-    return {"label": label, "parts": parts, "x": x, "y": y}
+def obj(label: str, parts: list, x: float, y: float, **own: str) -> dict:
+    """An object centred at (x, y) on the bed: parts [(STL name, filament 1-based, rotation about z in degrees)],
+    and its own process settings (Bambu Studio's keys), if any."""
+    return {"label": label, "parts": parts, "x": x, "y": y, "own": own}
 
 
 PEGS = ["peg_cam"] * 4 + ["peg_stop_h6"] * 4 + ["peg_base_h6"] * 2 + ["peg_base_h9"] * 2 + ["peg_pin_d21_h9"] * 2
@@ -105,7 +106,8 @@ PLATES = {
         obj("cradle_1", [("x4_cradle", 1, 0)], 165, 95), obj("cradle_2", [("x4_cradle", 1, 0)], 165, 140),
         obj("strip_1", [("x4_strip", 1, 0)], 165, 175), obj("strip_2", [("x4_strip", 1, 0)], 165, 190)]),
     "pod_pegs_petg": ("petg", [BLACK], 1, [obj("camera_pod", [("camera_pod", 1, 0)], 62, 160),
-                                           obj("camera_screw", [("camera_screw", 1, 0)], 240, 170)]
+                                           # its thread's lower flank overhangs 0.6 mm in 0.35 mm of height
+                                           obj("camera_screw", [("camera_screw", 1, 0)], 240, 170, layer_height="0.12")]
                       + [obj(f"{n}_{k}", [(n, 1, 0)], 140 + 20 * (k % 9), 145 + 25 * (k // 9)) for k, n in enumerate(PEGS)]),
     "covers_petg": ("petg", [BLACK], 1, [obj("cover_1", [("cover_box4", 1, 0)], 165, 120),
                                          obj("cover_2", [("cover_box4", 1, 0)], 165, 200)]),
@@ -207,16 +209,16 @@ def project(name: str) -> bytes:
                     '</components></object>')
         items.append(f'<item objectid="{top_id}" p:UUID="{uid(k, "item")}" transform="1 0 0 0 1 0 0 0 1 '
                      f'{fmt(o["x"])} {fmt(o["y"])} {fmt((hi[2] - lo[2]) / 2)}" printable="1"/>')
-        own = {}
+        own = dict(o["own"])
         if o["label"].startswith("peg_") and not o["label"].startswith("peg_cam"):
-            own = {"brim_type": "outer_only", "brim_width": "5", "brim_object_gap": "0.1"}   # they stand on their plug
+            own |= {"brim_type": "outer_only", "brim_width": "5", "brim_object_gap": "0.1"}   # they stand on their plug
         tips = []
         for pname, _, rot in o["parts"]:
             if pname in HOOKED:
                 cr, sr = math.cos(math.radians(rot)), math.sin(math.radians(rot))
                 tips += [(x * cr - y * sr, x * sr + y * cr) for x, y in hook_tips(HOOKED[pname])]
         if tips:
-            own = {"brim_type": "brim_ears"}
+            own |= {"brim_type": "brim_ears"}
             # object coordinates, at the bed (z at or under it, or Bambu Studio skips the ear)
             ears.append(f"object_id={k}|" + " ".join(f"{x - c[0]:f} {y - c[1]:f} {lo[2] - c[2] - 0.001:f} {EAR_R:f}"
                                                      for x, y in tips))

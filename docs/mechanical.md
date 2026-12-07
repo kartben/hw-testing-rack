@@ -228,7 +228,8 @@ does not give the tripod socket's depth, the M12 holder or the XH (`TRIPOD_L`,
 `MEGA_*`): measure them on the first camera before printing.  The camera runs
 from the bay's **own** node (J6, JST-PH 8), its lead through the tray's rear
 slot and up under the ceiling ([cabling.md](cabling.md)).  Print the pod upside
-down, the screw head down, the diffuser floor down; no supports.
+down, the screw head down at 0.12 mm layers, the diffuser floor down; no
+supports.
 
 ## Power box
 
