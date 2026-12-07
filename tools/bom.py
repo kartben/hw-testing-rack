@@ -1027,6 +1027,11 @@ def printed(rack) -> tuple[list[dict], list[dict]]:
         counts[f"cap_plate{side(u)}"] += 1
     for bay in rack.bays():
         counts[f"tray{side(bay.unit)}"] += 1
+    # a front clip on each ladder's front edge, over the floor plates and over the cap plates
+    for level in ("floor", "cap"):
+        counts[f"clip_{level}_left"] += 1
+        counts[f"clip_{level}_right"] += 1
+        counts[f"clip_{level}_middle"] += cols - 1
     for row in rack.rows:
         counts[f"ladder_{row['id'].lower()}"] += cols + 1
         counts[f"brace_{row['id'].lower()}"] += cols

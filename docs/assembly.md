@@ -15,6 +15,9 @@ the latest CI run).
   `ladder_b`, `ladder_c`: their heights differ) and a `ladder_cap`.
 * Per column: `floor_plate`, `cap_plate`, one brace per level (`brace_base`,
   `brace_a` …).
+* Front clips, one per ladder over the floor plates and one over the cap
+  plates: `clip_floor_left` and `clip_cap_left` on the rack's left ladder,
+  `_right` on its right ladder, `_middle` on each ladder between two bays.
 * Per bay: `tray`, `drawer` and `drawer_front`, `chain_foot`, `chain_anchor`, the board `plate`
   and the pegs its boards need (`python tools/plate_layout.py <bay>`), its label
   (`bay_label_<bay>` and `bay_label_<bay>_inlay`, one object in two colours:
@@ -52,12 +55,20 @@ rack's side.  In the rack's left half use `tray.stl`, `floor_plate.stl` and
 6. More rows: steps 3–5 again.
 7. **Cap strips** on the top ladders; the **cap plate** slides into their grooves
    until its latch clicks.
+8. **Front clips**: one on each ladder's front edge, over the floor plate
+   (`clip_floor_left`, `clip_floor_right`) and over the cap plate
+   (`clip_cap_left`, `clip_cap_right`).  Drop each one in from above: its bar
+   goes in front of the ladder, its leg down behind the plate's front lip,
+   against the plate's side wall, and its arm along the ladder's outer face.
+   They stop the ladders from moving apart at the front.
 
 ## 3. The next bay
 
 It shares the middle ladder: one more ladder per level.  Base ladder on the
 right and floor plate; base brace into the free nuts of the shared ladder
 (its 1st and 3rd); then row ladders, trays and braces; cap strip and cap plate.
+Move the `_right` clips to the new right ladder, and put `_middle` clips on
+the shared ladder: each one's legs go into both bays' plates.
 
 ## 4. Inside each bay
 
@@ -146,7 +157,8 @@ The power box ([mechanical.md](mechanical.md#power-box)):
    connector next to the front-left hole leaves no room for a 5.5 mm socket).
 3. Lid on: its rim inside the walls, 4 × M3×8 into the spacers.
 4. Lift the box over the floor plate's front lip under A1 and let its sockets
-   drop over the bosses.
+   drop over the bosses.  Lift its left front corner over the front clip's
+   leg too, or put the clip on after the box.
 5. The charger's 5 A e-marked USB-C cable into the rear port, out of the back
    through the base brace, to a dedicated single-port USB PD charger (100 W at
    20 V by default, [power.md](power.md#the-charger)).

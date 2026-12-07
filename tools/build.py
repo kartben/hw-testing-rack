@@ -107,6 +107,9 @@ def part_jobs(rack) -> list[tuple[str, str, dict]]:
         ("floor_plate_right", "parts/tray.scad", {"PART": "floor_plate", "LATCH": "right"}),
         ("cap_plate", "parts/tray.scad", {"PART": "cap_plate"}),
         ("cap_plate_right", "parts/tray.scad", {"PART": "cap_plate", "LATCH": "right"}),
+        # the front clips, on each ladder's front edge over the floor and cap plates' lips
+        *[(f"clip_{p}_{s}", "parts/front_clip.scad", {"PART": p, "SIDE": s})
+          for p in ("floor", "cap") for s in ("middle", "left", "right")],
         ("drawer", "parts/drawer.scad", {}),
         ("drawer_sled", "parts/drawer.scad", {"PART": "sled"}),
         ("drawer_front", "parts/drawer.scad", {"PART": "front"}),

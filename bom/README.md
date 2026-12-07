@@ -140,6 +140,12 @@ One rack (12 bay-node, 1 power-hub, 10 data-port-x6, 2 camera-pod, 1 data-port-x
 | cap_plate_right | 2 | 40.0 | `mechanical/stl/cap_plate_right.stl` |
 | chain_anchor | 11 | 1.4 | `mechanical/stl/chain_anchor.stl` |
 | chain_foot | 11 | 1.4 | `mechanical/stl/chain_foot.stl` |
+| clip_cap_left | 1 | 1.0 | `mechanical/stl/clip_cap_left.stl` |
+| clip_cap_middle | 3 | 1.3 | `mechanical/stl/clip_cap_middle.stl` |
+| clip_cap_right | 1 | 1.0 | `mechanical/stl/clip_cap_right.stl` |
+| clip_floor_left | 1 | 0.9 | `mechanical/stl/clip_floor_left.stl` |
+| clip_floor_middle | 3 | 1.1 | `mechanical/stl/clip_floor_middle.stl` |
+| clip_floor_right | 1 | 0.9 | `mechanical/stl/clip_floor_right.stl` |
 | drawer | 11 | 35.6 | `mechanical/stl/drawer.stl` |
 | drawer_block | 1 | 17.1 | `mechanical/stl/drawer_block.stl` |
 | drawer_front | 12 | 14.3 | `mechanical/stl/drawer_front.stl` |

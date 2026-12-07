@@ -114,6 +114,10 @@ PLATES = {
                                        for k, n in enumerate(PEGS)]),
     # the camera's window in clear PETG: its outer face on the textured plate comes out matte
     "diffuser_petg_clear": ("petg", [CLEAR], 1, [obj("diffuser", [("camera_diffuser", 1, 0)], 165, 160)]),
+    # the front clips: floor (front row) and cap (back row), on the left, middle and right ladders
+    "clips_petg": ("petg", [BLACK], 1, [obj(f"clip_{p}_{s}", [(f"clip_{p}_{s}", 1, 0)], 130 + 35 * i, 150 + 25 * j)
+                                        for j, p in enumerate(("floor", "cap"))
+                                        for i, s in enumerate(("left", "middle", "right"))]),
     "covers_petg": ("petg", [BLACK], 1, [obj("cover_1", [("cover_box4", 1, 0)], 165, 120),
                                          obj("cover_2", [("cover_box4", 1, 0)], 165, 200)]),
     # A1 (left latch) and A2 (right latch)
