@@ -27,6 +27,7 @@ PART = "floor";     // floor | cap: the plate it sits on
 SIDE = "middle";    // middle | left | right: the ladder it sits on
 CHECK = false;
 PREVIEW = false;    // the clip in place, with the ladder and plates round it
+IN_PLACE = false;   // the clip alone, in the clip frame (the web viewer: tools/webscene.py)
 
 assert(PART == "floor" || PART == "cap", "PART: floor or cap");
 assert(SIDE == "middle" || SIDE == "left" || SIDE == "right", "SIDE: middle, left or right");
@@ -128,4 +129,5 @@ module oriented() mirror([SIDE == "right" ? 1 : 0, 0, 0]) children();
 
 if (CHECK) intersection() { clip(); context(); }
 else if (PREVIEW) oriented() { color("orange") clip(); color("silver") context(); }
+else if (IN_PLACE) oriented() clip();
 else oriented() translate([0, 0, Z_TOP]) mirror([0, 0, 1]) clip();   // top face on the bed

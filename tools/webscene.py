@@ -44,6 +44,9 @@ WEB_PARTS = {
     "power_box_base": ("parts/power_box.scad", {"PART": "base"}),
     "power_box_lid": ("parts/power_box.scad", {"PART": "lid"}),
     "power_box_labels": ("parts/power_box.scad", {"PART": "labels"}),
+    # the front clips, in the clip frame: x from the ladder's mid-plane, y from the plate's front, z from its bottom
+    **{f"clip_{p}_{s}": ("parts/front_clip.scad", {"PART": p, "SIDE": s, "IN_PLACE": True})
+       for p in ("floor", "cap") for s in ("middle", "left", "right")},
 }
 
 # USB cable plugs (mm), the single source for parts/usb_plugs.scad (which draws them) and for the
@@ -255,7 +258,11 @@ def render_web_stl(name: str, scad: str, defines: dict, fn: int = 28, sub: str =
     cmd = base + ["--export-format", "binstl", "-D", f"$fn={fn}",
                   "-o", (f"build/{sub}/{name}.stl" if docker else str(out))]
     for k, v in defines.items():
-        cmd += ["-D", f'{k}="{v}"' if isinstance(v, str) else f"{k}={v}"]
+        if isinstance(v, bool):
+            v = "true" if v else "false"
+            cmd += ["-D", f"{k}={v}"]
+        else:
+            cmd += ["-D", f'{k}="{v}"' if isinstance(v, str) else f"{k}={v}"]
     cmd.append(src if docker else str(MECH / src))
     p = subprocess.run(cmd, capture_output=True, text=True, cwd=MECH)
     if p.returncode != 0 or not out.exists():
@@ -1197,6 +1204,11 @@ def build(rack) -> Path:
         for k, r in enumerate(rack.rows):
             add(f"brace_{r['id'].lower()}", (xc, 0, 0), space="frame", row=k, layer="braces")
         add("cap_plate", (rack.unit_x(u), 0, 0), row=n_rows, layer="frameplates")
+    for i in range(rack.units + 1):            # a front clip on each ladder's front edge, over the floor and cap plates
+        side = "left" if i == 0 else "right" if i == rack.units else "middle"
+        x = i * pitch + T / 2
+        add(f"clip_floor_{side}", (x, floor_y0, 0), space="frame", layer="clips")
+        add(f"clip_cap_{side}", (x, 0, 0), row=n_rows, layer="clips")
 
     port_wall_y = d["depth"] - d["rear_bay"]
     port_z = d["bottom"] + 8.5            # lib/carrier.scad › PORT_Z: the DATA ports' axis

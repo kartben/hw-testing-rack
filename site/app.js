@@ -174,6 +174,7 @@ function partMaterial(name) {
   if (name.startsWith('brace_')) return MAT.braces;
   if (name === 'tray') return MAT.trays;
   if (name === 'floor_plate' || name === 'cap_plate') return MAT.framePlates;
+  if (name.startsWith('clip_')) return MAT.braces;          // the front clips: ties, as the braces
   if (name.startsWith('drawer')) return MAT.drawers;      // a drawer, or a sled bay's sled and port block
   if (name.startsWith('chain_')) return MAT.chainParts;
   if (name === 'plate' || name.startsWith('plate_') || name === 'slot_bin') return MAT.plates;   // a dense bay's bin too
@@ -287,6 +288,7 @@ rectAreaLight.color *= bayMask( rectAreaLight.position );
 // ------------------------------------------------------------------ layers
 const LAYERS = [
   ['ladders', 'Ladders', true], ['braces', 'Rear braces', true], ['frameplates', 'Floor & cap plates', true],
+  ['clips', 'Front clips', true],
   ['trays', 'Trays', true], ['drawers', 'Drawers', true], ['plates', 'Board plates', true], ['boards', 'Dev boards', true],
   ['nodes', 'Bay nodes', true], ['chain', 'Drag chains', true], ['cables', 'USB cables', true], ['power', 'Row cables', true],
   ['cameras', 'Cameras', true], ['labels', 'Bay labels', true],
@@ -842,6 +844,7 @@ function applyTransforms() {
     } else if (u.layer === 'braces') {
       o.position.y += explode * 60;
     }
+    if (u.layer === 'clips') o.position.z += explode * 40;   // lifted off the lips they drop onto
   }
   for (const { inst, ch } of chainInstances) layoutChain(inst, ch, drawerFrac[ch.bay]);
   for (const rig of Object.values(rigs)) if (rig.level > 0) refreshRigShadows(rig);
