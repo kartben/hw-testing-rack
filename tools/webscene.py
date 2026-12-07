@@ -194,6 +194,7 @@ def x4v2_parts(usb_x, hdr_x) -> list[tuple]:
 # "assembly" variant rendered with the print rotation undone.
 ASSEMBLY_WRAPPERS = {
     "camera_pod": "use <parts/camera_pod.scad>\ninclude <lib/carrier.scad>\npod();\n",
+    "camera_diffuser": "use <parts/camera_pod.scad>\ninclude <lib/carrier.scad>\ndiffuser();\n",
     "chain_foot": "use <parts/chain_parts.scad>\ninclude <lib/carrier.scad>\nfoot();\n",
     "power_box_lid": "use <parts/power_box.scad>\nlid();\n",
 }
@@ -213,8 +214,8 @@ def print_up(name: str) -> list[int]:
         return [1, 0, 0]
     if name.startswith("brace_"):
         return [0, -1, 0]
-    if name == "camera_diffuser":
-        return [0, 0, 1]
+    if name == "camera_diffuser":                  # its outer face on the bed, leaning with the pod board
+        return [0, round(math.sin(math.radians(POD_TILT)), 3), round(math.cos(math.radians(POD_TILT)), 3)]
     if name.startswith("camera_"):
         return [0, 0, -1]
     if name == "chain_foot":
@@ -701,25 +702,31 @@ def lead_to_board(e, mouth, z_low, x_run, depth=7.0, lift=4.0, drop=None, head=N
 POD_CASE = (34.0, 34.0, 16.5)           # the Mega's case: x, y, height under the 3 mm plate
 POD_XH = (15.0, 6.0, 7.0)               # its XH 6-pin on the case's right side
 POD_FENCE_Y = 34.0 + 2 * 0.3 + 2 * 1.6  # the frame round the case, across y
-POD_FACE_Z = -3.0 - 2.0 - 1.6           # the pod board's component face (down)
+POD_FACE_Z = -3.0 - 2.0 - 1.6 - 7.0     # the pod board's component face (down) at its LED edge (BOARD_DROP)
+POD_TILT = 22.0                         # the board turned about that edge, its far edge down (BOARD_TILT)
+POD_DIFF = (3.0, 1.5)                   # the window: under the LEDs' face, thick (DIFF_GAP, DIFF_T)
+
+
+def pod_board(b0, kx, ky, dz=0.0):
+    """A point of the pod board (KiCad x, y; dz out of its component face, negative below it) in the pod frame."""
+    t = math.radians(POD_TILT)
+    return (b0[0] + kx, b0[1] + ky * math.cos(t) + dz * math.sin(t), POD_FACE_Z - ky * math.sin(t) + dz * math.cos(t))
 
 
 POD_LENS_DROP = 3.0 + POD_CASE[2] + 6.0 + 9.5  # plate, case, M12 holder, the LN018 lens: its tip under the ceiling
-POD_LED_Z = POD_FACE_Z - 0.8                    # the 2835 LEDs' face
-
-
 def camera_view(x0, lens, cp):
     """What site/camera.js needs to light the pod and look through it (the pod's meshes are instances): the
     lens (row i+1 coordinates, its tip POD_LENS_DROP under the ceiling) and the light under the LED row, in
-    the lens' frame: the pod board's LED edge behind the frame, its LEDs centred on the lens, the diffuser's
-    floor 7 mm under them (drawn 0.1 mm lower than the printed one, which hides it)."""
-    ly = POD_FENCE_Y / 2 + 0.5 + cp["led_y"]       # the LED row, behind the lens axis
+    the board's frame: its pivot (the LED edge on the component face, behind the frame, in the lens' frame),
+    its tilt, the LEDs centred on the lens and the window POD_DIFF under them (drawn 0.1 mm lower than the
+    printed one, which hides it)."""
     half = (cp["leds"][-1] - cp["leds"][0]) / 2
     leds = [[round(k - (cp["leds"][0] + cp["leds"][-1]) / 2, 2), 0] for k in cp["leds"]]
     return {"lens": [round(x0 + lens[0], 2), lens[1], -POD_LENS_DROP], "instances": True,
             "fov": 145, "aspect": 4 / 3,   # the LN018: 145° diagonal
-            "lights": [{"at": [0, round(ly, 2)], "size": [round(2 * half + 8, 2), 10], "gap": 7, "diffuser": 1.0,
-                        "leds": leds, "led_z": round(POD_LED_Z - 0.1, 2)}]}
+            "lights": [{"pivot": [round(POD_FENCE_Y / 2 + 0.5, 2), round(POD_FACE_Z, 2)], "tilt": POD_TILT,
+                        "at": [0, cp["led_y"]], "size": [round(2 * half + 8, 2), 10],
+                        "gap": POD_DIFF[0], "diffuser": POD_DIFF[1], "leds": leds, "led_z": -0.9}]}
 
 
 def camera_lead(j6, x0, row_h, tilt, lens, mount, depth, cp):
@@ -737,23 +744,25 @@ def camera_lead(j6, x0, row_h, tilt, lens, mount, depth, cp):
     pod = lambda q: (x0 + mount[0] + q[0], up_y + mount[1] + q[1], up_z + q[2])     # pod frame → row
     lx, ly = lens[0] - mount[0], lens[1] - mount[1]
     b0 = (lx - (cp["leds"][0] + cp["leds"][-1]) / 2, ly + POD_FENCE_Y / 2 + 0.5)    # the board's KiCad origin
-    board = lambda kx, ky, z: pod((b0[0] + kx, b0[1] + ky, z))
+    board = lambda kx, ky, dz: pod(pod_board(b0, kx, ky, dz))
     p0, d = plug_exit(j6)
     xs, top = x0 + 76.0, up_z - 2.0       # the rear slot's right end: 30 mm from the node's antenna (cabling.md)
     zr = 12.0                                         # along the plenum floor, through the rear slot
     yc = depth + 2.5                                  # the climb, just behind the tray's rear wall
-    j1 = board(cp["size"][0], cp["lead"], POD_FACE_Z - 2.8)
-    end = {"at": [round(v, 2) for v in j1], "dir": [-1, 0, 0], "up": [0, 0, -1], "type": "ph8"}
+    j1 = board(cp["size"][0], cp["lead"], -2.8)
+    t = math.radians(POD_TILT)
+    end = {"at": [round(v, 2) for v in j1], "dir": [-1, 0, 0], "up": [0, round(-math.sin(t), 3), round(-math.cos(t), 3)],
+           "type": "ph8"}
     q, _ = plug_exit(end)
     xu = x0 + mount[0] - 24.0                         # under the ceiling: right of the node above, left of its chain
-    behind = board(cp["size"][0] + 8, cp["size"][1] + 6, POD_FACE_Z - 2.8)
+    behind = board(cp["size"][0] + 8, cp["size"][1] + 6, -2.8)
     pts = [p0, p0 + d * 1.5, (xs, p0[1] + 12, p0[2] + 1.5), (xs, p0[1] + 30, zr), (xs, depth - 5, zr), (xs, yc, zr),
            (xs, yc, top), (xu, yc - 10, top), (xu, behind[1] + 12, top), (behind[0], behind[1], behind[2]),
            (q[0] + 3, q[1] + 3, q[2]), q]
     xh = pod((lx + POD_CASE[0] / 2 + POD_XH[1] + 8, ly, -3.0 - POD_CASE[2] / 2))
-    hdr = board(cp["header"][0], cp["header"][1], POD_FACE_Z - 16.5)
-    mega = [xh, (xh[0] + 6, xh[1] + 8, xh[2] - 3), board(cp["size"][0] - 6, 4, POD_FACE_Z - 13),
-            (hdr[0] + 6, hdr[1] + 6, hdr[2] - 2.5), (hdr[0], hdr[1], hdr[2] - 2.5), hdr]   # above the lens tip
+    hdr, out = board(cp["header"][0], cp["header"][1], -16.5), board(cp["header"][0], cp["header"][1], -19)
+    mega = [xh, (xh[0] + 6, xh[1] + 8, xh[2] - 3), board(cp["size"][0] - 6, 4, -13),
+            (out[0] + 6, out[1] + 6, out[2]), out, hdr]   # out of the Dupont square to the board, then up
     rnd = lambda q: [[round(float(v), 2) for v in p] for p in q]
     return rnd(rounded_path(pts, 6.0)), end, rnd(rounded_path(mega, 5.0))
 
@@ -1811,14 +1820,14 @@ def build(rack) -> Path:
             pod_parts = ("camera_pod", "camera_diffuser", "mega_camera", "podpcb", "podpcb_parts")
             if (SITE_ASSETS / "pcb" / "camera-pod.glb").exists():
                 # the routed pod board (tools/pcb_glb.py), components down: turned over about x, so KiCad's y
-                # runs along the carrier's (camera_pod.scad › board()); its back POD_GAP under the plate.  The
-                # Mega's Dupont housing on J2 stays an instance
+                # runs along the carrier's, then leaning POD_TILT about its LED edge (camera_pod.scad ›
+                # on_board()); its origin is on its back.  The Mega's Dupont housing on J2 stays an instance
                 cp, lens = raw["pcb"]["camera_pod"], raw["bay"]["camera_lens"]
                 b0 = (lens[0] - cm[0] - (cp["leds"][0] + cp["leds"][-1]) / 2, lens[1] - cm[1] + POD_FENCE_Y / 2 + 0.5)
+                o = pod_board(b0, 0, 0, cp["thickness"])
                 items["pcbs"].append({"board": "camera-pod", "bay": b.id, "row": i + 1, "space": "row",
-                                      "layer": "cameras", "rot": [180, 0, 0],
-                                      "pos": [round(x0 + cm[0] + b0[0], 3), round(cm[1] + b0[1], 3),
-                                              round(POD_FACE_Z + cp["thickness"], 3)]})
+                                      "layer": "cameras", "rot": [180 - POD_TILT, 0, 0],
+                                      "pos": [round(x0 + cm[0] + o[0], 3), round(cm[1] + o[1], 3), round(o[2], 3)]})
                 pod_parts = pod_parts[:3] + ("podpcb_dupont",)
             for part in pod_parts:
                 add(part, (x0 + cm[0], cm[1], 0), row=i + 1, layer="cameras", bay=b.id)

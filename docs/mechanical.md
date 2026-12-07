@@ -212,23 +212,29 @@ solder).
   walls, its XH side open), which holds it square.  The lens tip is ≈ 35 mm
   under the ceiling (Z ≈ 120, well over the DUT cables' ≤ 105 mm arches).  The
   frame's rear wall goes on down as the baffle between the LEDs and the lens.
-  The pod board sits behind it, components down, its LED edge against it
-  (`pcb.camera_pod`).
+  The pod board hangs behind it on two cone-shaped standoffs (7 mm at the
+  board, 14 mm at the plate), components down, its LED edge against it
+  (`pcb.camera_pod`): the LEDs just under the case's face, the board tilted
+  22° (its far edge down) so the light leans past the case into the side it
+  shades.  Everything that glows stays above the lens tip, out of the lens's
+  view.  About 600 lux on the DUT, 72 mm under the lens (an estimate).
 * The **screw** (dark PETG) holds the case up against the plate: a printed
-  1/4"-20 screw down through the plate from its ceiling face, 4.5 mm into the
+  1/4"-20 screw down through the plate from its ceiling face, 3.9 mm into the
   case's tripod thread (centred on its back, so on the lens axis).  Its slotted
   head sits flush in a counterbore: turn it with a coin, the pod off the
   ceiling.
-* The **diffuser** (white PETG) is a 1 mm floor 7 mm under the LEDs (glare on
-  screens and glossy boards) on two posts that clamp the board to its standoffs
-  (2 × PT 2.6×14 through both), open round J2's Dupont housing.
+* The **window** (`camera_diffuser`, clear PETG) is 1.5 mm thick, 3 mm under
+  the LEDs and parallel to the board, on two posts that clamp the board to its
+  standoffs (2 × PT 2.6×14 through both), open round J2's Dupont housing.  Its
+  outer face, printed on the textured plate, is matte: it softens the LEDs'
+  glare on screens and glossy boards.
 
 The Mega's case follows Arducam's drawing (34 × 34 × 16.5 mm).  The drawing
-does not give the tripod socket's depth, the M12 holder or the XH (`TRIPOD_L`,
-`MEGA_*`): measure them on the first camera before printing.  The camera runs
+does not give the M12 holder or the XH (`MEGA_*`): measure them on the first
+camera before printing.  The camera runs
 from the bay's **own** node (J6, JST-PH 8), its lead through the tray's rear
 slot and up under the ceiling ([cabling.md](cabling.md)).  Print the pod upside
-down, the screw head down at 0.12 mm layers, the diffuser floor down; no
+down, the screw head down at 0.12 mm layers, the window's outer face down; no
 supports.
 
 ## Power box

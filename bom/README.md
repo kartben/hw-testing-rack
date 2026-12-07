@@ -134,7 +134,7 @@ One rack (12 bay-node, 1 power-hub, 10 data-port-x6, 2 camera-pod, 1 data-port-x
 | brace_base | 4 | 6.4 | `mechanical/stl/brace_base.stl` |
 | brace_c | 4 | 5.9 | `mechanical/stl/brace_c.stl` |
 | camera_diffuser | 2 | 0.6 | `mechanical/stl/camera_diffuser.stl` |
-| camera_pod | 2 | 11.1 | `mechanical/stl/camera_pod.stl` |
+| camera_pod | 2 | 14.1 | `mechanical/stl/camera_pod.stl` |
 | camera_screw | 2 | 0.2 | `mechanical/stl/camera_screw.stl` |
 | cap_plate | 2 | 40.0 | `mechanical/stl/cap_plate.stl` |
 | cap_plate_right | 2 | 40.0 | `mechanical/stl/cap_plate_right.stl` |

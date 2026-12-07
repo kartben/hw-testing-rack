@@ -9,7 +9,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 RectAreaLightUniformsLib.init();
 
 const deg = THREE.MathUtils.degToRad;
-const LED_WHITE = new THREE.Color(1.0, 0.96, 0.9);   // ~5500 K behind white PETG
+const LED_WHITE = new THREE.Color(1.0, 0.96, 0.9);   // ~5500 K behind the matte window
 
 // Printed parts get the viewer's layer-line shader; it needs each vertex's build-plate normal.
 function printed(geo, up = [0, 0, 1]) {
@@ -23,8 +23,8 @@ function boxAt(w, l, h, mat, x, y, z) {          // centred in x/y, z = its bott
   return m;
 }
 
-// The diffuser's glow: the LEDs (offsets along the box) 8 mm behind 1 mm of white PETG spread into soft
-// overlapping spots, a little brighter where the box's white walls send light back in; drawn once.
+// The diffuser's glow: the LEDs (offsets along the box) `gap` behind the matte clear PETG window spread into
+// soft overlapping spots; drawn once.
 function diffuserTexture(size, leds, gap) {
   const [w, l] = size;
   const c = document.createElement('canvas');
@@ -131,31 +131,35 @@ export function makeCameraRig(cam, M) {
     g.add(boxAt(qw, ql, qt, M.pcb, qx, qy, zq), boxAt(6, 7.6, 4.8, M.whitePlastic, qx + qw / 2 - 6, qy + ql / 2 - 4.5, zq - 4.8),
       boxAt(2.5, 15.2, 2.5, M.blackPlastic, qx + 2, qy + 2, zq - 2.5));
   }
-  // the light box: white walls (the baffle towards the lens), the diffuser 8 mm in front of the LEDs
+  // the light box: the LEDs, the diffuser (a window) in front of them, the light.  With a pivot, in the pod
+  // board's frame: the LED edge on its component face, leaning L.tilt about x (its far edge down)
   const lights = [];
   for (const L of cam.lights) {
     const [ax, ay] = L.at, [w, l] = L.size;
     const t = 1.2, zLed = L.led_z ?? zq - 0.8, zDiff = zLed - L.gap - L.diffuser;
+    const lb = new THREE.Group();
+    if (L.pivot) { lb.position.set(0, L.pivot[0], L.pivot[1]); lb.rotation.x = -deg(L.tilt ?? 0); }
+    g.add(lb);
     if (!cam.instances) for (const [x, y, ww, ll] of [[ax - w / 2 - t / 2, ay, t, l + 2 * t], [ax + w / 2 + t / 2, ay, t, l + 2 * t],
       [ax, ay - l / 2 - t / 2, w, t], [ax, ay + l / 2 + t / 2, w, t]]) {
-      g.add(boxAt(ww, ll, zq - zDiff, M.cameras, x, y, zDiff));
+      lb.add(boxAt(ww, ll, zq - zDiff, M.cameras, x, y, zDiff));
     }
     const ledMat = new THREE.MeshStandardMaterial({ color: 0xf6f3e8, emissive: LED_WHITE, emissiveIntensity: 0, roughness: 0.3 });
     for (const d of L.leds) {                     // offsets along the box (2.8 × 3.5 across it), or [x, y]
       const [dx, dy] = Array.isArray(d) ? d : [0, d];
-      g.add(Array.isArray(d) ? boxAt(3.5, 2.8, 0.8, ledMat, ax + dx, ay + dy, zLed) : boxAt(2.8, 3.5, 0.8, ledMat, ax, ay + dy, zLed));
+      lb.add(Array.isArray(d) ? boxAt(3.5, 2.8, 0.8, ledMat, ax + dx, ay + dy, zLed) : boxAt(2.8, 3.5, 0.8, ledMat, ax, ay + dy, zLed));
     }
     const glow = diffuserTexture(L.size, L.leds, L.gap);
-    const diffMat = new THREE.MeshStandardMaterial({ color: 0xf1efe8, roughness: 0.62, emissive: LED_WHITE, emissiveMap: glow, emissiveIntensity: 0 });
+    const diffMat = new THREE.MeshStandardMaterial({ color: 0xe4ecef, roughness: 0.75, emissive: LED_WHITE, emissiveMap: glow, emissiveIntensity: 0 });
     const diff = boxAt(w, l, L.diffuser, diffMat, ax, ay, zDiff);
-    g.add(diff);
+    lb.add(diff);
     const glareMat = new THREE.MeshBasicMaterial({ map: glareTexture(L.size, 12), transparent: true, opacity: 0,
       blending: THREE.AdditiveBlending, depthWrite: false });
     const glare = new THREE.Mesh(new THREE.PlaneGeometry(w + 24, l + 24), glareMat);
     glare.rotation.x = Math.PI;                    // faces down, like the diffuser
     glare.position.set(ax, ay, zDiff - 0.2);
     glare.renderOrder = 2;
-    g.add(glare);
+    lb.add(glare);
     // the light: an area light the size of the diffuser (soft, no cone), plus a wide spot from the same
     // spot for the shadows an area light cannot cast in three.js
     const area = new THREE.RectAreaLight(LED_WHITE, 0, w, l);
@@ -170,7 +174,7 @@ export function makeCameraRig(cam, M) {
     spot.shadow.bias = -0.0006;
     spot.shadow.normalBias = 0.4;
     spot.shadow.autoUpdate = false;
-    g.add(area, spot, spot.target);
+    lb.add(area, spot, spot.target);
     lights.push({ area, spot, diffMat, ledMat, glareMat });
   }
   // the lens' frame: x along the bay's depth (the sensor's long side), y towards the bay's left, looking down
@@ -185,8 +189,8 @@ export function makeCameraRig(cam, M) {
 }
 
 // Light level 0..1 (fades like a driver's soft start).  Sized from the parts: the pod board runs its four 2835
-// LEDs at ~32 mA (~0.1 W, ~11 lm each); behind 1 mm of white PETG (~60 % through) that is ~27 lm from 7 × 26 mm,
-// some 1 000 lux on a board 10 cm below — about 2.5× what the room puts on surfaces in the open.  In the viewer's units (the sun is 2.2) that is ~10 on the board:
+// LEDs at ~22 mA (~10 lm each); through the matte clear window, leaning towards the lens, some 600 lux over the
+// board 72 mm under the lens (docs/mechanical.md › Cameras) — about 1.5× what the room puts on surfaces in the open.  In the viewer's units (the sun is 2.2) that is ~10 on the board:
 // half from the area lights (soft, wide, no cone), half from the spots, which cast the shadows.  The
 // diffuser is far brighter than the board it lights; it is drawn just short of clipping, so its spread
 // (three soft spots merging) still shows, with a glare rim round it.

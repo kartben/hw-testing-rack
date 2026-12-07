@@ -35,10 +35,22 @@
   "grams": 41.6,
   "outside": false
  },
- "pod_pegs_petg": {
+ "pod_petg": {
   "copies": 1,
-  "time_s": 3826,
-  "grams": 21.1,
+  "time_s": 2891,
+  "grams": 16.9,
+  "outside": false
+ },
+ "pegs_petg": {
+  "copies": 1,
+  "time_s": 1977,
+  "grams": 7.4,
+  "outside": false
+ },
+ "diffuser_petg_clear": {
+  "copies": 1,
+  "time_s": 337,
+  "grams": 1.1,
   "outside": false
  },
  "covers_petg": {
@@ -103,8 +115,8 @@
  },
  "power_box": {
   "copies": 1,
-  "time_s": 9221,
-  "grams": 67.2,
+  "time_s": 8106,
+  "grams": 64.4,
   "outside": false
  },
  "power_box_lid": {

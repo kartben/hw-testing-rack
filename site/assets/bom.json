@@ -4522,7 +4522,7 @@
 "qty": 4.4,
 "unit": "kg",
 "unit_eur": 20.0,
-"notes": "≈3.9 kg estimated + 10 % waste, 245 parts",
+"notes": "≈4.0 kg estimated + 10 % waste, 245 parts",
 "ext_eur": 88.0
 },
 {
@@ -5105,14 +5105,14 @@
 "part": "camera_diffuser",
 "qty": 2,
 "grams_each": 0.6,
-"grams_total": 1.1,
+"grams_total": 1.2,
 "stl": "mechanical/stl/camera_diffuser.stl"
 },
 {
 "part": "camera_pod",
 "qty": 2,
-"grams_each": 11.1,
-"grams_total": 22.2,
+"grams_each": 14.1,
+"grams_total": 28.2,
 "stl": "mechanical/stl/camera_pod.stl"
 },
 {

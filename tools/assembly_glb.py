@@ -40,6 +40,7 @@ MATS = {
     "psu": ([0.72, 0.74, 0.77, 1], 0.9, 0.3),
     "powerbox": ([0.075, 0.08, 0.09, 1], 0.0, 0.55),
     "powerlabels": ([0.93, 0.92, 0.89, 1], 0.0, 0.6),
+    "clear": ([0.89, 0.93, 0.94, 1], 0.0, 0.75),       # matte clear PETG, drawn frosted
     "pcbgreen": ([0.06, 0.24, 0.14, 1], 0.1, 0.42),
     "silver": ([0.78, 0.8, 0.82, 1], 0.95, 0.25),
     "plug": ([0.11, 0.115, 0.13, 1], 0.0, 0.72),        # matte black overmold
@@ -193,8 +194,10 @@ def part_category(name):
         return "powerlabels"
     if name in ("mega_camera", "podpcb_dupont"):
         return "black"
-    if name in ("camera_diffuser", "podpcb_parts"):          # white PETG, the LEDs and connectors
+    if name == "podpcb_parts":                               # the LEDs and connectors
         return "powerlabels"
+    if name == "camera_diffuser":                            # clear PETG
+        return "clear"
     if name == "podpcb":
         return "pcbgreen"
     if name == "peg_cam":                                    # the honeycomb plate's cams (orange: you turn them)

@@ -52,7 +52,7 @@ PRESETS = {                             # name: (process, filament)
     "pla": ("0.20mm Standard @BBL H3C", "Bambu PLA Basic @BBL H3C"),
     "pla_016": ("0.16mm Standard @BBL H3C", "Bambu PLA Basic @BBL H3C"),   # the power box's labels
 }
-BLACK, WHITE = "#000000", "#FFFFFF"
+BLACK, WHITE, CLEAR = "#000000", "#FFFFFF", "#E8F1F5"
 
 # ------------------------------------------------------------------ the stacking hooks' tips
 # For its first layers a hook stands alone on the bed, cut off from the band by its reliefs: a brim ear (Bambu Studio's
@@ -101,14 +101,19 @@ PLATES = {
     # the rear braces of one bay (base and row A): one plate per bay
     "braces_petg": ("petg", [BLACK], 2, [obj("brace_a", [("brace_a", 1, 0)], 165, 101.05),
                                          obj("brace_base", [("brace_base", 1, 0)], 165, 218.95)]),
-    # the DATA board cradles, the camera pod, the pegs
+    # the DATA board cradles
     "cradles_petg": ("petg", [BLACK], 1, [
         obj("cradle_1", [("x4_cradle", 1, 0)], 165, 95), obj("cradle_2", [("x4_cradle", 1, 0)], 165, 140),
         obj("strip_1", [("x4_strip", 1, 0)], 165, 175), obj("strip_2", [("x4_strip", 1, 0)], 165, 190)]),
-    "pod_pegs_petg": ("petg", [BLACK], 1, [obj("camera_pod", [("camera_pod", 1, 0)], 62, 160),
-                                           # its thread's lower flank overhangs 0.6 mm in 0.35 mm of height
-                                           obj("camera_screw", [("camera_screw", 1, 0)], 240, 170, layer_height="0.12")]
-                      + [obj(f"{n}_{k}", [(n, 1, 0)], 140 + 20 * (k % 9), 145 + 25 * (k // 9)) for k, n in enumerate(PEGS)]),
+    # the camera pod and its screw
+    "pod_petg": ("petg", [BLACK], 1, [obj("camera_pod", [("camera_pod", 1, 0)], 150, 160),
+                                      # its thread's lower flank overhangs 0.6 mm in 0.35 mm of height
+                                      obj("camera_screw", [("camera_screw", 1, 0)], 235, 160, layer_height="0.12")]),
+    # the board plates' pegs
+    "pegs_petg": ("petg", [BLACK], 1, [obj(f"{n}_{k}", [(n, 1, 0)], 85 + 20 * (k % 9), 147.5 + 25 * (k // 9))
+                                       for k, n in enumerate(PEGS)]),
+    # the camera's window in clear PETG: its outer face on the textured plate comes out matte
+    "diffuser_petg_clear": ("petg", [CLEAR], 1, [obj("diffuser", [("camera_diffuser", 1, 0)], 165, 160)]),
     "covers_petg": ("petg", [BLACK], 1, [obj("cover_1", [("cover_box4", 1, 0)], 165, 120),
                                          obj("cover_2", [("cover_box4", 1, 0)], 165, 200)]),
     # A1 (left latch) and A2 (right latch)
@@ -126,12 +131,11 @@ PLATES = {
     "floor_plate_right": ("pla", [BLACK], 1, [obj("floor_plate_right", [("floor_plate_right", 1, 0)], 165, 160)]),
     "cap_plate": ("pla", [BLACK], 1, [obj("cap_plate", [("cap_plate", 1, 0)], 165, 160)]),
     "cap_plate_right": ("pla", [BLACK], 1, [obj("cap_plate_right", [("cap_plate_right", 1, 0)], 165, 160)]),
-    # the power box, its labels and the bay labels inlaid in white, the camera's diffuser
+    # the power box, its labels and the bay labels inlaid in white
     "power_box": ("pla_016", [BLACK, WHITE], 1, [
         obj("power_box_base", [("power_box_base", 1, 0), ("power_box_labels", 2, 0)], 165, 160),
         obj("label_a1", [("bay_label_a1", 1, 0), ("bay_label_a1_inlay", 2, 0)], 250, 120),
-        obj("label_a2", [("bay_label_a2", 1, 0), ("bay_label_a2_inlay", 2, 0)], 250, 145),
-        obj("diffuser", [("camera_diffuser", 2, 0)], 250, 190)]),
+        obj("label_a2", [("bay_label_a2", 1, 0), ("bay_label_a2_inlay", 2, 0)], 250, 145)]),
     "power_box_lid": ("pla", [BLACK], 1, [obj("power_box_lid", [("power_box_lid", 1, 0)], 165, 160)]),
 }
 
@@ -320,7 +324,7 @@ def table() -> str:
                 if not pname.endswith(("_inlay", "_labels")):
                     counts[pname] = counts.get(pname, 0) + 1
         parts = ", ".join(f"`{p}`" + (f" ×{c}" if c > 1 else "") for p, c in counts.items())
-        fil = ("PETG" if preset == "petg" else "PLA") + " " + " + ".join({BLACK: "black", WHITE: "white"}[c] for c in colours)
+        fil = ("PETG" if preset == "petg" else "PLA") + " " + " + ".join({BLACK: "black", WHITE: "white", CLEAR: "clear"}[c] for c in colours)
         s = summary.get(n, {})
         rows.append(f"| `{n}` | {parts} | {fil} | {copies or 'spare'} | {hm(s['time_s']) if s else ''} | {s.get('grams', '')} |")
         if s:

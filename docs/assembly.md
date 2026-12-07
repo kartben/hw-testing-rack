@@ -162,8 +162,8 @@ ladder's window, run them up the left side and into each row's first node.
 At the bench:
 
 1. The pod board on its two standoffs behind the frame, LEDs down, against
-   the baffle, and the diffuser under it (2 × PT 2.6×14 up through its posts
-   and the board).
+   the baffle, and the clear window under it, matte face out (2 × PT 2.6×14
+   up through its posts and the board).
 2. The Mega's case up into the frame, lens down, its XH to the open side.
    The printed screw down through the plate from the ceiling side into its
    tripod thread; tighten it with a coin until the case sits flat against the
