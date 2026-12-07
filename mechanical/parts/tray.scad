@@ -83,9 +83,10 @@ module side_wall(d, h, ly, runner_end) {
     // grooves take the same chamfer, lib/panels.scad › GROOVE_LIP)
     translate([0, runner_end, 0]) rotate([90, 0, 0]) linear_extrude(runner_end - RUNNER_Y0)
         polygon([[-RUNNER_OUT, RUNNER_Z[0] + EPS], [EPS, RUNNER_Z[0] + EPS], [EPS, RUNNER_Z[0] - RUNNER_OUT]]);
-    if (!is_undef(ly)) translate([-RUNNER_OUT, ly, RUNNER_Z[0]]) hull() {      // barb: square catch face, ramp behind
-        translate([-EPS, 0, 0]) cube([EPS, 4, rh]);
-        translate([-BARB, 0, 0]) cube([BARB, 1.5, rh]);
+    if (!is_undef(ly)) translate([-RUNNER_OUT, ly, RUNNER_Z[0]]) hull() {      // barb: square catch face, ramp behind,
+        translate([-EPS, 0, 0]) cube([EPS, 4, rh]);                           // its tip's underside chamfered
+        translate([-BARB + BARB_CHAMFER, 0, 0]) cube([BARB - BARB_CHAMFER, 1.5, rh]);
+        translate([-BARB, 0, BARB_CHAMFER]) cube([BARB, 1.5, rh - BARB_CHAMFER]);
     }
 }
 

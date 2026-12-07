@@ -49,13 +49,13 @@
  },
  "tray": {
   "copies": 1,
-  "time_s": 12639,
+  "time_s": 12658,
   "grams": 121.2,
   "outside": false
  },
  "tray_right": {
   "copies": 1,
-  "time_s": 12610,
+  "time_s": 12611,
   "grams": 120.9,
   "outside": false
  },
@@ -79,25 +79,25 @@
  },
  "floor_plate": {
   "copies": 1,
-  "time_s": 6437,
+  "time_s": 6442,
   "grams": 59.0,
   "outside": false
  },
  "floor_plate_right": {
   "copies": 1,
-  "time_s": 6431,
+  "time_s": 6443,
   "grams": 59.0,
   "outside": false
  },
  "cap_plate": {
   "copies": 1,
-  "time_s": 6601,
+  "time_s": 6597,
   "grams": 60.7,
   "outside": false
  },
  "cap_plate_right": {
   "copies": 1,
-  "time_s": 6586,
+  "time_s": 6598,
   "grams": 60.7,
   "outside": false
  },

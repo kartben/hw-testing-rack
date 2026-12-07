@@ -31,11 +31,11 @@ infill, X-Y hole compensation 0.1 mm, thick bridges at 90 % flow and
 | `plate_slot_bin` | `plate`, `slot_bin` | PLA black | 1 | 4 h 05 | 141.7 |
 | `floor_plate` | `floor_plate` | PLA black | 1 | 1 h 47 | 59.0 |
 | `floor_plate_right` | `floor_plate_right` | PLA black | 1 | 1 h 47 | 59.0 |
-| `cap_plate` | `cap_plate` | PLA black | 1 | 1 h 50 | 60.7 |
+| `cap_plate` | `cap_plate` | PLA black | 1 | 1 h 49 | 60.7 |
 | `cap_plate_right` | `cap_plate_right` | PLA black | 1 | 1 h 49 | 60.7 |
 | `power_box` | `power_box_base`, `bay_label_a1`, `bay_label_a2`, `camera_diffuser` | PLA black + white | 1 | 2 h 33 | 67.2 |
 | `power_box_lid` | `power_box_lid` | PLA black | 1 | 0 h 39 | 21.2 |
-| **All** | | | | **43 h 22** | **1402** |
+| **All** | | | | **43 h 23** | **1402** |
 
 Times and weights are Bambu Studio's estimates.  "All" counts each plate as
 many times as its copies.

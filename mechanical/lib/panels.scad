@@ -57,6 +57,7 @@ LATCH_ARM = 32;
 LATCH_SLOT = 1.0;                        // in front of the arm, and over it at the root
 LATCH_FLOOR = 2.0;                       // the slit in the floor along the arm's inner face (1.2 of travel)
 BARB = 1.2;
+BARB_CHAMFER = 0.5;                      // 45° under the barb's tip: less of its first layer in the air, clear of the groove's floor
 LATCH_WIN = 6;
 
 // ladder-to-ladder snap hooks, in the ladder plane, hanging from a ladder's bottom edge
