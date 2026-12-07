@@ -229,12 +229,12 @@ def panel_parts(rack) -> dict:
     n = len(rack.rows)
     out = {
         "ladder_base": ("parts/ladder.scad", {}, f"use <parts/ladder.scad>\n{LADDER_UP} ladder_base();\n"),
-        "ladder_cap": ("parts/ladder.scad", {}, f"use <parts/ladder.scad>\n{LADDER_UP} ladder_cap({n}, ears = false);\n"),
+        "ladder_cap": ("parts/ladder.scad", {}, f"use <parts/ladder.scad>\n{LADDER_UP} ladder_cap({n});\n"),
         "brace_base": ("parts/brace.scad", {}, f"include <lib/panels.scad>\nuse <parts/brace.scad>\n{BRACE_UP} brace(-1);\n"),
     }
     for k, row in enumerate(rack.rows):
         rid = row["id"].lower()
-        out[f"ladder_{rid}"] = ("parts/ladder.scad", {}, f"use <parts/ladder.scad>\n{LADDER_UP} ladder_row({k}, ears = false);\n")
+        out[f"ladder_{rid}"] = ("parts/ladder.scad", {}, f"use <parts/ladder.scad>\n{LADDER_UP} ladder_row({k});\n")
         out[f"brace_{rid}"] = ("parts/brace.scad", {}, f"include <lib/panels.scad>\nuse <parts/brace.scad>\n{BRACE_UP} brace({k});\n")
     return out
 
