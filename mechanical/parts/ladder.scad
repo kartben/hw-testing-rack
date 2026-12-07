@@ -40,6 +40,13 @@ module hook_relief_local()           // frees the beam root inside the ladder's 
         square([1, HOOK_ROOT]);
         translate([0.5, HOOK_ROOT]) circle(r = HOOK_RELIEF_R, $fn = 24);
     }
+// a print aid: for its first layers a hook stands alone on the bed, cut off from the band by its reliefs, its tip
+// 9 mm past the band (a PETG cap lost one that way).  A 0.4 mm ear under the tip, overlapping only its last mm,
+// holds it down; snap it off and trim the tip after printing.  -D HOOK_EARS=false: none (the web scene passes ears = false)
+HOOK_EARS = true;
+HOOK_EAR = [5, 0.4];                 // radius, thickness
+module hook_ear_local() translate([0, -HOOK_DROP - HOOK_EAR[0] + 1]) circle(r = HOOK_EAR[0], $fn = 48);
+module hook_ears3(k, ears) if (ears) linear_extrude(HOOK_EAR[1]) each_hook(k) hook_ear_local();
 module hook_slot_local() {           // receiving slot in the lower ladder's top band
     translate([-HOOK_W / 2 - 1.2, -HOOK_NECK - 0.01]) square([HOOK_W + 1.4, HOOK_NECK + 1]);
     translate([-HOOK_W / 2 - 1.2, -(HOOK_DROP + 1)]) square([HOOK_W + 1.2 + HOOK_BARB + 1.0, HOOK_DROP + 1 - HOOK_NECK]);
@@ -119,7 +126,7 @@ module row_marks3(k) translate([0, 0, PANEL_T]) {
 }
 
 // ------------------------------------------------------------------ parts
-module ladder_row(k) {
+module ladder_row(k, ears = HOOK_EARS) {
     difference() {
         union() {
             linear_extrude(PANEL_T) difference() {
@@ -134,6 +141,7 @@ module ladder_row(k) {
                 jumper_2d(k);
             }
             ridge3(k + 1);
+            hook_ears3(k, ears);
         }
         grooves3(k);
         notch3(k);
@@ -160,15 +168,18 @@ module ladder_base() {
     }
 }
 
-module ladder_cap(k) {
+module ladder_cap(k, ears = HOOK_EARS) {
     difference() {
-        linear_extrude(PANEL_T) difference() {
-            union() {
-                offset(r = VL_R[0]) offset(delta = -VL_R[0]) band_quad(k, 0, k, BAND_B);   // R3, as the rows
-                each_hook(k) hook_local();
+        union() {
+            linear_extrude(PANEL_T) difference() {
+                union() {
+                    offset(r = VL_R[0]) offset(delta = -VL_R[0]) band_quad(k, 0, k, BAND_B);   // R3, as the rows
+                    each_hook(k) hook_local();
+                }
+                each_hook(k) hook_relief_local();
+                latch_windows_2d(k);
             }
-            each_hook(k) hook_relief_local();
-            latch_windows_2d(k);
+            hook_ears3(k, ears);
         }
         grooves3(k);
         notch3(k);
