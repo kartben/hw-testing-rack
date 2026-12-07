@@ -159,19 +159,30 @@ ladder's window, run them up the left side and into each row's first node.
 
 ## 6. Cameras (optional)
 
-At the bench: the pod board on its two standoffs behind the sleeve, LEDs
-down, against the baffle, and the diffuser under it (2 × PT 2.6×14 up through
-its posts and the board).  Pod under the ceiling, 2 × M3×8 on a diagonal into the camera
-inserts (the tray above, or the cap plate), the bay's drawer pulled out (a
-closed drawer and its DUT cable leave no room for the hand).  Then the XH →
-Dupont cable onto J2 by name and into the Mega's side (only now: the XH plug
-sits right under the front-left screw), and push the Mega's case up into the
-sleeve until the lips click, lens down, the XH and its plug up through the
-open side.  The lead
-([cabling.md](cabling.md)) into the bay's own node (J6), back through the
-plenum and the tray's rear slot, straight up behind the tray, forwards under
-the ceiling (a cable tie every ~5 cm) and into the board's J1, only once the
-pod is screwed: its plug covers the rear-left screw.
+At the bench:
+
+1. The pod board on its two standoffs behind the frame, LEDs down, against
+   the baffle, and the diffuser under it (2 × PT 2.6×14 up through its posts
+   and the board).
+2. The Mega's case up into the frame, lens down, its XH to the open side.
+   The printed screw down through the plate from the ceiling side into its
+   tripod thread; tighten it with a coin until the case sits flat against the
+   plate.
+
+At the rack, the bay's drawer pulled out (a closed drawer and its DUT cable
+leave no room for the hand):
+
+3. The pod under the ceiling, 2 × M3×8 on a diagonal into the camera inserts
+   (the tray above, or the cap plate).
+4. The XH → Dupont cable onto J2 by name and into the Mega's side.  Only now:
+   the XH plug sits right under the front-left screw.
+5. The lead ([cabling.md](cabling.md)) into the bay's own node (J6), back
+   through the plenum and the tray's rear slot, straight up behind the tray,
+   forwards under the ceiling (a cable tie every ~5 cm) and into the board's
+   J1.  Only once the pod is screwed: its plug covers the rear-left screw.
+
+To change the camera: unplug the XH and J1, take the pod down (2 × M3), and
+turn the screw out.
 
 ## 7. Bring-up
 

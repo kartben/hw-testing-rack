@@ -1010,7 +1010,7 @@ def printed(rack) -> tuple[list[dict], list[dict]]:
         "drawer": n_drawer, "chain_foot": n_drawer, "chain_anchor": n_drawer,
         "drawer_sled": n_sled, "drawer_block": n_sled,
         "drawer_front": n_drawer + n_sled,          # its own part, printed face down, on a drawer or a sled
-        "camera_pod": cams, "camera_diffuser": cams,
+        "camera_pod": cams, "camera_screw": cams, "camera_diffuser": cams,
         # each bay's label: its body and its ID's inlay (the H2D's second filament), printed as one object
         **{f"bay_label_{b.id.lower()}{s}": 1 for b in rack.bays() for s in ("", "_inlay")},
         # every bay's DATA board (the DATA ×6, or a converted bay's DATA ×4 v2) stands in its printed cradle at the

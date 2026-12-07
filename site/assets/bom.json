@@ -4522,7 +4522,7 @@
 "qty": 4.4,
 "unit": "kg",
 "unit_eur": 20.0,
-"notes": "≈3.9 kg estimated + 10 % waste, 243 parts",
+"notes": "≈3.9 kg estimated + 10 % waste, 245 parts",
 "ext_eur": 88.0
 },
 {
@@ -5111,9 +5111,16 @@
 {
 "part": "camera_pod",
 "qty": 2,
-"grams_each": 12.2,
-"grams_total": 24.4,
+"grams_each": 11.1,
+"grams_total": 22.2,
 "stl": "mechanical/stl/camera_pod.stl"
+},
+{
+"part": "camera_screw",
+"qty": 2,
+"grams_each": 0.2,
+"grams_total": 0.5,
+"stl": "mechanical/stl/camera_screw.stl"
 },
 {
 "part": "cap_plate",
@@ -5188,15 +5195,15 @@
 {
 "part": "ladder_a",
 "qty": 5,
-"grams_each": 47.9,
-"grams_total": 239.7,
+"grams_each": 49.2,
+"grams_total": 246.2,
 "stl": "mechanical/stl/ladder_a.stl"
 },
 {
 "part": "ladder_b",
 "qty": 5,
-"grams_each": 47.9,
-"grams_total": 239.7,
+"grams_each": 49.2,
+"grams_total": 246.2,
 "stl": "mechanical/stl/ladder_b.stl"
 },
 {
@@ -5209,15 +5216,15 @@
 {
 "part": "ladder_c",
 "qty": 5,
-"grams_each": 43.5,
-"grams_total": 217.6,
+"grams_each": 44.5,
+"grams_total": 222.7,
 "stl": "mechanical/stl/ladder_c.stl"
 },
 {
 "part": "ladder_cap",
 "qty": 5,
 "grams_each": 14.7,
-"grams_total": 73.4,
+"grams_total": 73.5,
 "stl": "mechanical/stl/ladder_cap.stl"
 },
 {

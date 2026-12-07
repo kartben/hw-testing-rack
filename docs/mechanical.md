@@ -197,27 +197,38 @@ peg of their layouts, and the PCBs with their mounting holes.
 
 ## Cameras
 
-`camera_pod.scad`: two printed parts under the ceiling (the bottom of the tray
+`camera_pod.scad`: three printed parts under the ceiling (the bottom of the tray
 above, or the cap plate) for an Arducam Mega 3MP SPI camera in its case (B0434,
 the 145° LN018 M12 lens) and the pod board right behind it
 ([electronics/camera-pod](../electronics/camera-pod/): the PH-8 lead's J1, the
 Mega's header J2, four white LEDs along the edge beside the camera: nothing to
-solder).  The **pod** (dark PETG, opaque) takes 2 × M3×8 on a diagonal into the camera
-inserts (`bay.camera_mount`: a 30 mm square right of the node above, clear of
-its drag chain, on the cap plate's grid, so one pod fits every row) and reaches
-45 mm left to the lens spot (`bay.camera_lens`, bay (64, 84) below): a sleeve
-the Mega's case snaps into from below (two lips, its XH side open), lens down,
-the lens tip ≈ 30 mm under the ceiling (Z ≈ 125, well over the DUT cables'
-≤ 105 mm arches).  The sleeve's rear wall goes on down as the baffle between the
-LEDs and the lens; the pod board sits behind it, components down, its LED edge
-against it (`pcb.camera_pod`).  The **diffuser** (white PETG) is a 1 mm floor
-7 mm under the LEDs (glare on screens and glossy boards) on two posts that clamp
-the board to its standoffs (2 × PT 2.6×14 through both), open round J2's Dupont
-housing.  The Mega's case is a placeholder (`MEGA_*`: Arducam gives 33 × 33 mm,
-35 mm with the stock M12, no drawing): measure the first one before printing.
-The camera runs from the bay's **own** node (J6, JST-PH 8), its lead through
-the tray's rear slot and up under the ceiling ([cabling.md](cabling.md)).  Print
-the pod upside down, the diffuser floor down; no supports.
+solder).
+
+* The **pod** (dark PETG, opaque) takes 2 × M3×8 on a diagonal into the camera
+  inserts (`bay.camera_mount`: a 30 mm square right of the node above, clear
+  of its drag chain, on the cap plate's grid, so one pod fits every row).  It
+  reaches 45 mm left to the lens spot (`bay.camera_lens`, bay (64, 84) below).
+  There the Mega's case sits lens down in a 5 mm frame (front, left and rear
+  walls, its XH side open), which holds it square.  The lens tip is ≈ 35 mm
+  under the ceiling (Z ≈ 120, well over the DUT cables' ≤ 105 mm arches).  The
+  frame's rear wall goes on down as the baffle between the LEDs and the lens.
+  The pod board sits behind it, components down, its LED edge against it
+  (`pcb.camera_pod`).
+* The **screw** (dark PETG) holds the case up against the plate: a printed
+  1/4"-20 screw down through the plate from its ceiling face, 4.5 mm into the
+  case's tripod thread (centred on its back, so on the lens axis).  Its slotted
+  head sits flush in a counterbore: turn it with a coin, the pod off the
+  ceiling.
+* The **diffuser** (white PETG) is a 1 mm floor 7 mm under the LEDs (glare on
+  screens and glossy boards) on two posts that clamp the board to its standoffs
+  (2 × PT 2.6×14 through both), open round J2's Dupont housing.
+
+The Mega's case follows Arducam's drawing (34 × 34 × 16.5 mm).  The drawing
+does not give the tripod socket's depth, the M12 holder or the XH (`TRIPOD_L`,
+`MEGA_*`): measure them on the first camera before printing.  The camera runs
+from the bay's **own** node (J6, JST-PH 8), its lead through the tray's rear
+slot and up under the ceiling ([cabling.md](cabling.md)).  Print the pod upside
+down, the screw head down, the diffuser floor down; no supports.
 
 ## Power box
 

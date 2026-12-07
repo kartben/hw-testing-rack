@@ -134,7 +134,8 @@ One rack (12 bay-node, 1 power-hub, 10 data-port-x6, 2 camera-pod, 1 data-port-x
 | brace_base | 4 | 6.4 | `mechanical/stl/brace_base.stl` |
 | brace_c | 4 | 5.9 | `mechanical/stl/brace_c.stl` |
 | camera_diffuser | 2 | 0.6 | `mechanical/stl/camera_diffuser.stl` |
-| camera_pod | 2 | 12.2 | `mechanical/stl/camera_pod.stl` |
+| camera_pod | 2 | 11.1 | `mechanical/stl/camera_pod.stl` |
+| camera_screw | 2 | 0.2 | `mechanical/stl/camera_screw.stl` |
 | cap_plate | 2 | 40.0 | `mechanical/stl/cap_plate.stl` |
 | cap_plate_right | 2 | 40.0 | `mechanical/stl/cap_plate_right.stl` |
 | chain_anchor | 11 | 1.4 | `mechanical/stl/chain_anchor.stl` |
@@ -145,10 +146,10 @@ One rack (12 bay-node, 1 power-hub, 10 data-port-x6, 2 camera-pod, 1 data-port-x
 | drawer_sled | 1 | 19.1 | `mechanical/stl/drawer_sled.stl` |
 | floor_plate | 2 | 38.9 | `mechanical/stl/floor_plate.stl` |
 | floor_plate_right | 2 | 38.9 | `mechanical/stl/floor_plate_right.stl` |
-| ladder_a | 5 | 47.9 | `mechanical/stl/ladder_a.stl` |
-| ladder_b | 5 | 47.9 | `mechanical/stl/ladder_b.stl` |
+| ladder_a | 5 | 49.2 | `mechanical/stl/ladder_a.stl` |
+| ladder_b | 5 | 49.2 | `mechanical/stl/ladder_b.stl` |
 | ladder_base | 5 | 48.4 | `mechanical/stl/ladder_base.stl` |
-| ladder_c | 5 | 43.5 | `mechanical/stl/ladder_c.stl` |
+| ladder_c | 5 | 44.5 | `mechanical/stl/ladder_c.stl` |
 | ladder_cap | 5 | 14.7 | `mechanical/stl/ladder_cap.stl` |
 | peg_base_h11 | 3 | 0.5 | `mechanical/stl/peg_base_h11.stl` |
 | peg_base_h12 | 5 | 0.5 | `mechanical/stl/peg_base_h12.stl` |

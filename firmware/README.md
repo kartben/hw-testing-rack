@@ -462,7 +462,7 @@ effects, exposure compensation (the driver's is broken: every value ends as
 the default), mirroring (not in the driver: use `rotation`), focus (below).
 
 **Focusing the lens.**  The 3 MP Mega's M12 lens has no autofocus: it is
-focused once, by hand, at the real distance (lens tip to board ≈ 75–80 mm).
+focused once, by hand, at the real distance (lens tip to board ≈ 70–75 mm).
 
 1. Pod mounted, drawer in, a board on the plate (or a printed target:
    small text, a ruler) at its working height.

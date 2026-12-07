@@ -4,9 +4,13 @@
 // Mega's 3.3 V and header, four white LEDs along the edge beside the camera), so nothing is soldered.
 //
 //   -D 'PART="pod"'       the printed pod (dark PETG, opaque): a plate screwed to the ceiling's four
-//                         camera inserts on a diagonal (2 × M3×8 from below), a sleeve the Mega's case snaps into, lens
-//                         down at the lens spot, its rear wall carried down as the baffle between the
-//                         LEDs and the lens, and the pod board's two standoffs behind it
+//                         camera inserts on a diagonal (2 × M3×8 from below); under it the Mega's case,
+//                         lens down at the lens spot, held square in a frame (front, left and rear walls,
+//                         its XH side open) and up against the plate by one printed screw; the frame's
+//                         rear wall carried down as the baffle between the LEDs and the lens, and the pod
+//                         board's two standoffs behind it
+//   -D 'PART="screw"'     the printed 1/4"-20 screw (dark PETG): down through the plate from its ceiling
+//                         face, its head flush in a counterbore, into the case's tripod thread
 //   -D 'PART="diffuser"'  white PETG: a 1 mm floor DIFF_GAP under the LEDs on two posts, which clamp the
 //                         board to its standoffs (2 × PT 2.6×14 through both), open round J2's housing
 //   -D 'PART="mega"', "podpcb", "podpcb_parts"   the camera and the board, for the viewer and the renders
@@ -16,9 +20,11 @@
 // bay.camera_lens; the inserts sit right of the node above and clear of its drag chain, on the cap
 // plate's 30 mm grid, so one pod fits every row.  The board: config/rack.yaml › pcb.camera_pod,
 // components (LEDs) down, its LED edge (KiCad y = 0) against the baffle, KiCad x = carrier x.
-// PLACEHOLDERS: the Mega's case (MEGA_*): Arducam gives 33 × 33 mm and 35 mm overall with the stock
-// M12, no drawing; measure the first one (the case, the XH's side and height) before printing.
-// Print: the pod upside down (the ceiling face on the bed), the diffuser floor down; no supports.
+// The Mega's case (MEGA_CASE) is Arducam's drawing (the Mega datasheet, Physical Specifications): 34 × 34
+// × 16.5 mm, a 1/4"-20 tripod mount centred on its back, so on the lens axis.  PLACEHOLDERS, to measure on
+// the first one: the tripod socket's depth (TRIPOD_L, not on the drawing), the M12 holder and the XH.
+// Print: the pod upside down (the ceiling face on the bed), the screw head down, the diffuser floor down;
+// no supports.
 include <../lib/carrier.scad>
 
 PART = "pod";
@@ -27,16 +33,22 @@ PLATE_T = 3;
 P = CAM_MOUNT[2] / 2;
 PAD = P + 6;                            // the plate's half-width around the insert square
 
-MEGA_CASE = [34, 34, 12];               // the case: x × y × height, its back against the plate (PLACEHOLDER)
+MEGA_CASE = [34, 34, 16.5];             // the case: x × y × height, its back against the plate
 MEGA_HOLDER = [14, 6];                  // the M12 holder under the case: square, height (PLACEHOLDER)
 MEGA_OPTIC = [14, 9.5];                 // the LN018 lens: Ø, length out of the holder (10 mm overall)
 MEGA_XH = [15, 6, 7];                   // its white XH 6-pin on the case's right side: along y, out, height (PLACEHOLDER)
-// the sleeve's window on the XH's side, open from the case's face: the XH and its plug slide up through it as the
-// case goes in; 3 mm wider than the XH each side and 1 mm over its top (width along y, height over the case's face)
-XH_WIN = [MEGA_XH[0] + 6, (MEGA_CASE[2] + MEGA_XH[2]) / 2 + 1];
-FIT = 0.3;                              // the sleeve's clearance round the case, per side
-SW = 1.6;                               // the sleeve's walls
-LIP = 0.8;                              // its snap lips under the case, front and rear
+FIT = 0.3;                              // the frame's clearance round the case, per side
+SW = 1.6;                               // the frame's walls
+FENCE_H = 5;                            // their height under the plate: they hold the case square
+
+TRIPOD_PITCH = 25.4 / 20;               // the case's tripod thread, 1/4"-20 UNC
+TRIPOD_L = 4.5;                         // the screw's thread into it (PLACEHOLDER: the socket's depth)
+SCREW_D = [6.1, 4.9];                   // the printed thread: crests and roots (nominal 6.35 and 4.98-5.26 inside)
+SCREW_HEAD = [14, 1.6];                 // its head: Ø, thickness
+SCREW_SLOT = [1.8, 1.0];                // a coin's or a flat screwdriver's slot across it: width, depth
+// the head's counterbore in the ceiling face: Ø, depth (0.4 to spare: the floor's first layer over it may sag)
+CBORE = [SCREW_HEAD[0] + 0.6, SCREW_HEAD[1] + 0.4];
+SCREW_HOLE = 6.9;                       // the thread's hole through the plate's floor under it
 
 POD_GAP = 2;                            // the plate → the pod board's bare back
 LED_H = 0.8;                            // 2835 LEDs
@@ -45,9 +57,9 @@ DIFF_T = 1;
 
 CASE_Z = -PLATE_T - MEGA_CASE[2];       // the case's lens face
 LENS_Z = CASE_Z - MEGA_HOLDER[1] - MEGA_OPTIC[1];   // the lens tip
-SLEEVE = [MEGA_CASE[0] + 2 * FIT + 2 * SW, MEGA_CASE[1] + 2 * FIT + 2 * SW];
+FENCE = [MEGA_CASE[0] + 2 * FIT + 2 * SW, MEGA_CASE[1] + 2 * FIT + 2 * SW];
 BOARD0 = [LENS[0] - (POD_LEDS[0] + POD_LEDS[len(POD_LEDS) - 1]) / 2,   // KiCad (0, 0): the LEDs centred on
-          LENS[1] + SLEEVE[1] / 2 + 0.5];                               // the lens, the LED edge at the baffle
+          LENS[1] + FENCE[1] / 2 + 0.5];                                // the lens, the LED edge at the baffle
 PCB_Z = -PLATE_T - POD_GAP;             // the board's back
 FACE_Z = PCB_Z - POD_PCB_T;             // its component face (down)
 DIFF_Z = FACE_Z - LED_H - DIFF_GAP;     // the diffuser floor's top face
@@ -59,39 +71,74 @@ function board(k) = BOARD0 + k;         // KiCad → pod frame (components down,
 
 module plate_2d() hull() {
     square(2 * PAD, center = true);
-    translate(LENS) square(SLEEVE, center = true);
+    translate(LENS) square(FENCE, center = true);
     translate(BOARD0) square(POD_PCB_SIZE);
 }
 
 module pod() {
-    s = SLEEVE;
+    s = FENCE;
     difference() {
         union() {
             translate([0, 0, -PLATE_T]) linear_extrude(PLATE_T) offset(r = 3) offset(delta = -3) plate_2d();
-            // the sleeve, its rear wall down past the diffuser: the baffle
-            translate([LENS[0], LENS[1], 0]) difference() {
-                union() {
-                    translate([-s[0] / 2, -s[1] / 2, CASE_Z]) cube([s[0], s[1], MEGA_CASE[2] + EPS]);
-                    translate([-s[0] / 2, s[1] / 2 - SW, BAFFLE_Z]) cube([s[0], SW, CASE_Z - BAFFLE_Z + EPS]);
-                    // the lips under the case: the rear one on the baffle's inner face, the front one carried
-                    // under its wall (it touched the wall only along an edge: a loose sliver in the print)
-                    translate([-8, s[1] / 2 - SW - LIP, CASE_Z - 1.2]) cube([16, LIP, 1.2]);
-                    translate([-8, -s[1] / 2, CASE_Z - 1.2]) cube([16, SW + LIP, 1.2]);
-                }
-                translate([-s[0] / 2 + SW, -s[1] / 2 + SW, CASE_Z - EPS]) cube([s[0] - 2 * SW, s[1] - 2 * SW, MEGA_CASE[2] + EPS]);
-                // the XH's side (XH_WIN)
-                translate([s[0] / 2 - SW - EPS, -XH_WIN[0] / 2, CASE_Z - EPS]) cube([SW + 2 * EPS, XH_WIN[0], XH_WIN[1] + EPS]);
+            translate([LENS[0], LENS[1], 0]) {
+                // the frame: its front and left walls, the XH's side open; the rear wall down past the diffuser: the baffle
+                translate([-s[0] / 2, -s[1] / 2, -PLATE_T - FENCE_H]) cube([s[0], SW, FENCE_H + EPS]);
+                translate([-s[0] / 2, -s[1] / 2, -PLATE_T - FENCE_H]) cube([SW, s[1], FENCE_H + EPS]);
+                translate([-s[0] / 2, s[1] / 2 - SW, BAFFLE_Z]) cube([s[0], SW, -PLATE_T - BAFFLE_Z + EPS]);
             }
             for (h = POD_PCB_HOLES) translate([board(h)[0], board(h)[1], PCB_Z]) cylinder(d = 6, h = POD_GAP + EPS);
         }
         // 2 × M3×8 on a diagonal up into the ceiling's inserts (run on past them: tray.scad), heads in
-        // counterbores: two screws fix a 12 g pod.  No locating rib: the pod prints ceiling face down, so
+        // counterbores: two screws fix the pod.  No locating rib: the pod prints ceiling face down, so
         // nothing can stand proud of that face, and the two screws already set where it sits and its turn
         for (s = [-1, 1]) translate([s * P, s * P, -PLATE_T - EPS]) {
             cylinder(d = M3_CLEAR, h = PLATE_T + 2 * EPS);
             cylinder(d = 6.2, h = 1.6);
         }
         for (h = POD_PCB_HOLES) translate([board(h)[0], board(h)[1], PCB_Z - EPS]) cylinder(d = 2.1, h = POD_GAP + PLATE_T - 0.8);
+        // the screw: its head's counterbore in the ceiling face, the hole on through the floor.  The pod prints
+        // with that face on the bed, so the floor bridges the counterbore: a slot, then a square, then the round
+        // hole, one 0.2 mm layer each, give every layer a bridge held at both ends
+        translate([LENS[0], LENS[1], 0]) {
+            translate([0, 0, -CBORE[1]]) cylinder(d = CBORE[0], h = CBORE[1] + EPS, $fn = 64);
+            intersection() {
+                translate([0, 0, -CBORE[1] - 0.2]) cylinder(d = CBORE[0], h = 0.2 + EPS, $fn = 64);
+                translate([-CBORE[0] / 2, -SCREW_HOLE / 2, -CBORE[1] - 0.2]) cube([CBORE[0], SCREW_HOLE, 0.2 + EPS]);
+            }
+            translate([-SCREW_HOLE / 2, -SCREW_HOLE / 2, -CBORE[1] - 0.4]) cube([SCREW_HOLE, SCREW_HOLE, 0.2 + EPS]);
+            translate([0, 0, -PLATE_T - EPS]) cylinder(d = SCREW_HOLE, h = PLATE_T, $fn = 48);
+        }
+    }
+}
+
+// the screw's thread, single start, right-handed: its section across the axis has at angle a the radius
+// the 60° profile has a / 360 of a pitch along it (crest, flank, root, flank), turned with the height
+function thread_r(u) = let(R = SCREW_D[0] / 2, r = SCREW_D[1] / 2, d = R - r,
+                           f = d * tan(30) / TRIPOD_PITCH,          // a flank, in pitches
+                           c = (1 - 2 * f) * 0.3)                   // the crest's flat (the root gets the rest)
+    u < c ? R : u < c + f ? R - d * (u - c) / f : u < 1 - f ? r : r + d * (u - 1 + f) / f;
+module thread(h) {
+    n = 72;
+    linear_extrude(h, twist = -360 * h / TRIPOD_PITCH, slices = ceil(36 * h / TRIPOD_PITCH), convexity = 4)
+        polygon([for (i = [0 : n - 1]) let(a = 360 * i / n, r = thread_r(i / n)) [r * cos(a), r * sin(a)]]);
+}
+
+// the screw as it prints: its head on the bed, the slot down; through the floor under the counterbore, then
+// TRIPOD_L into the case, the tip chamfered to start
+module screw() {
+    h = SCREW_HEAD[1] + (PLATE_T - CBORE[1]) + TRIPOD_L;
+    difference() {
+        union() {
+            cylinder(d = SCREW_HEAD[0], h = SCREW_HEAD[1], $fn = 64);
+            intersection() {
+                translate([0, 0, SCREW_HEAD[1] - EPS]) thread(h - SCREW_HEAD[1] + EPS);
+                union() {
+                    cylinder(d = SCREW_D[0] + 1, h = h - 0.8, $fn = 48);
+                    translate([0, 0, h - 0.8 - EPS]) cylinder(d1 = SCREW_D[0] + 0.02, d2 = SCREW_D[0] - 1.6, h = 0.8 + EPS, $fn = 48);
+                }
+            }
+        }
+        translate([-SCREW_HEAD[0] / 2 - 1, -SCREW_SLOT[0] / 2, -EPS]) cube([SCREW_HEAD[0] + 2, SCREW_SLOT[0], SCREW_SLOT[1] + EPS]);
     }
 }
 
@@ -135,6 +182,7 @@ module podpcb_dupont() translate([BOARD0[0], BOARD0[1], FACE_Z])
     translate([POD_HEADER[0] - 7.62, POD_HEADER[1] - 1.27, -2.5 - 14]) cube([15.24, 2.54, 14]);
 
 if (PART == "pod") rotate([180, 0, 0]) pod();
+else if (PART == "screw") screw();
 else if (PART == "diffuser") diffuser();
 else if (PART == "podpcb") podpcb();
 else if (PART == "podpcb_parts") { podpcb_parts(); podpcb_dupont(); }

@@ -696,11 +696,11 @@ def lead_to_board(e, mouth, z_low, x_run, depth=7.0, lift=4.0, drop=None, head=N
 
 
 # the camera pod, in its frame (origin at the ceiling's insert square, carrier axes, z down from the ceiling):
-# these mirror parts/camera_pod.scad (MEGA_CASE, the sleeve, POD_GAP...); the pod board's own geometry comes
+# these mirror parts/camera_pod.scad (MEGA_CASE, the frame, POD_GAP...); the pod board's own geometry comes
 # from config/rack.yaml › pcb.camera_pod
-POD_CASE = (34.0, 34.0, 12.0)           # the Mega's case: x, y, height under the 3 mm plate
+POD_CASE = (34.0, 34.0, 16.5)           # the Mega's case: x, y, height under the 3 mm plate
 POD_XH = (15.0, 6.0, 7.0)               # its XH 6-pin on the case's right side
-POD_SLEEVE_Y = 34.0 + 2 * 0.3 + 2 * 1.6 # the sleeve round the case, across y
+POD_FENCE_Y = 34.0 + 2 * 0.3 + 2 * 1.6  # the frame round the case, across y
 POD_FACE_Z = -3.0 - 2.0 - 1.6           # the pod board's component face (down)
 
 
@@ -711,9 +711,9 @@ POD_LED_Z = POD_FACE_Z - 0.8                    # the 2835 LEDs' face
 def camera_view(x0, lens, cp):
     """What site/camera.js needs to light the pod and look through it (the pod's meshes are instances): the
     lens (row i+1 coordinates, its tip POD_LENS_DROP under the ceiling) and the light under the LED row, in
-    the lens' frame: the pod board's LED edge behind the sleeve, its LEDs centred on the lens, the diffuser's
+    the lens' frame: the pod board's LED edge behind the frame, its LEDs centred on the lens, the diffuser's
     floor 7 mm under them (drawn 0.1 mm lower than the printed one, which hides it)."""
-    ly = POD_SLEEVE_Y / 2 + 0.5 + cp["led_y"]       # the LED row, behind the lens axis
+    ly = POD_FENCE_Y / 2 + 0.5 + cp["led_y"]       # the LED row, behind the lens axis
     half = (cp["leds"][-1] - cp["leds"][0]) / 2
     leds = [[round(k - (cp["leds"][0] + cp["leds"][-1]) / 2, 2), 0] for k in cp["leds"]]
     return {"lens": [round(x0 + lens[0], 2), lens[1], -POD_LENS_DROP], "instances": True,
@@ -736,7 +736,7 @@ def camera_lead(j6, x0, row_h, tilt, lens, mount, depth, cp):
     up_y, up_z = row_h * math.sin(t), row_h * math.cos(t)
     pod = lambda q: (x0 + mount[0] + q[0], up_y + mount[1] + q[1], up_z + q[2])     # pod frame → row
     lx, ly = lens[0] - mount[0], lens[1] - mount[1]
-    b0 = (lx - (cp["leds"][0] + cp["leds"][-1]) / 2, ly + POD_SLEEVE_Y / 2 + 0.5)    # the board's KiCad origin
+    b0 = (lx - (cp["leds"][0] + cp["leds"][-1]) / 2, ly + POD_FENCE_Y / 2 + 0.5)    # the board's KiCad origin
     board = lambda kx, ky, z: pod((b0[0] + kx, b0[1] + ky, z))
     p0, d = plug_exit(j6)
     xs, top = x0 + 76.0, up_z - 2.0       # the rear slot's right end: 30 mm from the node's antenna (cabling.md)
@@ -1814,7 +1814,7 @@ def build(rack) -> Path:
                 # runs along the carrier's (camera_pod.scad › board()); its back POD_GAP under the plate.  The
                 # Mega's Dupont housing on J2 stays an instance
                 cp, lens = raw["pcb"]["camera_pod"], raw["bay"]["camera_lens"]
-                b0 = (lens[0] - cm[0] - (cp["leds"][0] + cp["leds"][-1]) / 2, lens[1] - cm[1] + POD_SLEEVE_Y / 2 + 0.5)
+                b0 = (lens[0] - cm[0] - (cp["leds"][0] + cp["leds"][-1]) / 2, lens[1] - cm[1] + POD_FENCE_Y / 2 + 0.5)
                 items["pcbs"].append({"board": "camera-pod", "bay": b.id, "row": i + 1, "space": "row",
                                       "layer": "cameras", "rot": [180, 0, 0],
                                       "pos": [round(x0 + cm[0] + b0[0], 3), round(cm[1] + b0[1], 3),

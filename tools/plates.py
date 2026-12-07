@@ -104,7 +104,8 @@ PLATES = {
     "cradles_petg": ("petg", [BLACK], 1, [
         obj("cradle_1", [("x4_cradle", 1, 0)], 165, 95), obj("cradle_2", [("x4_cradle", 1, 0)], 165, 140),
         obj("strip_1", [("x4_strip", 1, 0)], 165, 175), obj("strip_2", [("x4_strip", 1, 0)], 165, 190)]),
-    "pod_pegs_petg": ("petg", [BLACK], 1, [obj("camera_pod", [("camera_pod", 1, 0)], 62, 160)]
+    "pod_pegs_petg": ("petg", [BLACK], 1, [obj("camera_pod", [("camera_pod", 1, 0)], 62, 160),
+                                           obj("camera_screw", [("camera_screw", 1, 0)], 240, 170)]
                       + [obj(f"{n}_{k}", [(n, 1, 0)], 140 + 20 * (k % 9), 145 + 25 * (k // 9)) for k, n in enumerate(PEGS)]),
     "covers_petg": ("petg", [BLACK], 1, [obj("cover_1", [("cover_box4", 1, 0)], 165, 120),
                                          obj("cover_2", [("cover_box4", 1, 0)], 165, 200)]),
