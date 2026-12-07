@@ -11,7 +11,8 @@
 // brace.  Stacking: the lower ladder's top edge carries a ridge, the upper one's bottom edge
 // the matching notch and two snap hooks in its own plane; the hooks face opposite ways, which
 // also locates the ladders along the slope.  Release a hook by pushing its barb through the
-// window.  Print: flat as modelled (the profile is in XY), PETG, 3 walls, 15 % infill.
+// window.  Print: flat as modelled (the profile is in XY), PETG, 3 walls, 15 % infill, a brim ear on each hook's
+// tip: its reliefs cut it off from the band, so for its first layers it stands alone on the bed.
 include <../lib/panels.scad>
 
 PART = "row";       // row | base | cap
