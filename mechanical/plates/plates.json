@@ -1,0 +1,110 @@
+{
+ "ladders_base_petg": {
+  "copies": 1,
+  "time_s": 10412,
+  "grams": 89.7,
+  "outside": false
+ },
+ "ladder_base_petg": {
+  "copies": 1,
+  "time_s": 5221,
+  "grams": 44.9,
+  "outside": false
+ },
+ "ladder_a_cap_petg": {
+  "copies": 3,
+  "time_s": 7895,
+  "grams": 67.8,
+  "outside": false
+ },
+ "ladder_cap_petg": {
+  "copies": 0,
+  "time_s": 2328,
+  "grams": 18.1,
+  "outside": false
+ },
+ "cradles_braces_petg": {
+  "copies": 1,
+  "time_s": 10875,
+  "grams": 58.3,
+  "outside": false
+ },
+ "braces_pod_pegs_petg": {
+  "copies": 1,
+  "time_s": 5495,
+  "grams": 38.9,
+  "outside": false
+ },
+ "covers_petg": {
+  "copies": 1,
+  "time_s": 7795,
+  "grams": 106.0,
+  "outside": false
+ },
+ "tray": {
+  "copies": 1,
+  "time_s": 12639,
+  "grams": 121.2,
+  "outside": false
+ },
+ "tray_right": {
+  "copies": 1,
+  "time_s": 12610,
+  "grams": 120.9,
+  "outside": false
+ },
+ "drawer": {
+  "copies": 1,
+  "time_s": 5048,
+  "grams": 54.3,
+  "outside": false
+ },
+ "drawer_fronts": {
+  "copies": 1,
+  "time_s": 9981,
+  "grams": 95.0,
+  "outside": false
+ },
+ "plate_slot_bin": {
+  "copies": 1,
+  "time_s": 14728,
+  "grams": 141.7,
+  "outside": false
+ },
+ "floor_plate": {
+  "copies": 1,
+  "time_s": 6437,
+  "grams": 59.0,
+  "outside": false
+ },
+ "floor_plate_right": {
+  "copies": 1,
+  "time_s": 6431,
+  "grams": 59.0,
+  "outside": false
+ },
+ "cap_plate": {
+  "copies": 1,
+  "time_s": 6601,
+  "grams": 60.7,
+  "outside": false
+ },
+ "cap_plate_right": {
+  "copies": 1,
+  "time_s": 6586,
+  "grams": 60.7,
+  "outside": false
+ },
+ "power_box": {
+  "copies": 1,
+  "time_s": 9221,
+  "grams": 67.2,
+  "outside": false
+ },
+ "power_box_lid": {
+  "copies": 1,
+  "time_s": 2341,
+  "grams": 21.2,
+  "outside": false
+ }
+}

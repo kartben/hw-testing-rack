@@ -266,6 +266,7 @@ bearing faces.
 | Material | PETG |
 | Layer | 0.2 mm, 3 walls, 15 % gyroid (braces: 100 %, they are mostly perimeter) |
 | Slicer | Bambu Studio, H2D, 0.20 mm Standard with three changes (`docs/printed-parts-fdm-review.md`, item 2): elephant-foot compensation 0.15 mm (`elefant_foot_compensation`), X-Y hole compensation 0.1 mm (`xy_hole_compensation`: the inserts' Ø4.0 holes and the bed-side screw holes come out true), `max_bridge_length` 30 mm (PETG bridges the lips' and windows' spans; at 10 the slicer asks for supports nothing needs).  Supports off, everywhere; the auto brim stays on (it only triggers on the DATA ×4 cradle) |
+| Plates | Bambu Studio projects for the first rack (A1 + A2) on a Bambu Lab H3C, in `mechanical/plates/`: see [print plates](print-plates.md) |
 | Inserts | Ruthex-type M3 × 5.7 (Ø4.0 holes), M2.5, M2 |
 | Filament | see the BOM.  Sliced (Bambu Studio, H2D, 0.20 mm Standard, PETG): a bay on its own ≈ 487 g, each bay added beside it ≈ 382 g, each extra cell in a large grid ≈ 217 g (tray 100 g, drawer 49 g and its front 14 g, ladder 44 g, brace 8 g) |
 

@@ -1,0 +1,44 @@
+# Print plates
+
+`mechanical/plates/` holds one Bambu Studio project per print plate for the
+first rack: A1 (DATA ×4 and the camera) and A2 (DATA ×6 and the slot bin)
+side by side in one row.  They are laid out for a Bambu Lab H3C (330 × 320 mm
+bed, Textured PEI plate).
+
+To print one, open it in Bambu Studio, pick the filament's AMS slot in the
+send window, and print.  Each project carries its process, its filament and
+colour, a brim on the pegs, and a brim ear on each ladder hook's tip: peel
+them off after printing.
+
+Process: 0.20 mm Standard (0.16 mm for the power box), with 3 walls, gyroid
+infill, X-Y hole compensation 0.1 mm, thick bridges at 90 % flow and
+25 mm/s, and sparse infill at 8000 mm/s².
+
+| Plate | Parts | Filament | Copies | Time | g |
+|---|---|---|---|---|---|
+| `ladders_base_petg` | `ladder_base` ×2 | PETG black | 1 | 2 h 53 | 89.7 |
+| `ladder_base_petg` | `ladder_base` | PETG black | 1 | 1 h 27 | 44.9 |
+| `ladder_a_cap_petg` | `ladder_a`, `ladder_cap` | PETG black | 3 | 2 h 11 | 67.8 |
+| `ladder_cap_petg` | `ladder_cap` | PETG black | spare | 0 h 38 | 18.1 |
+| `cradles_braces_petg` | `brace_a`, `brace_base`, `x4_cradle` ×2, `x4_strip` ×2 | PETG black | 1 | 3 h 01 | 58.3 |
+| `braces_pod_pegs_petg` | `brace_a`, `brace_base`, `camera_pod`, `peg_cam` ×4, `peg_stop_h6` ×4, `peg_base_h6` ×2, `peg_base_h9` ×2, `peg_pin_d21_h9` ×2 | PETG black | 1 | 1 h 31 | 38.9 |
+| `covers_petg` | `cover_box4` ×2 | PETG black | 1 | 2 h 09 | 106.0 |
+| `tray` | `tray` | PLA black | 1 | 3 h 30 | 121.2 |
+| `tray_right` | `tray_right` | PLA black | 1 | 3 h 30 | 120.9 |
+| `drawer` | `drawer` | PLA black | 1 | 1 h 24 | 54.3 |
+| `drawer_fronts` | `drawer`, `drawer_front_plain` ×2, `chain_foot` ×2, `chain_anchor` ×2 | PLA black | 1 | 2 h 46 | 95.0 |
+| `plate_slot_bin` | `plate`, `slot_bin` | PLA black | 1 | 4 h 05 | 141.7 |
+| `floor_plate` | `floor_plate` | PLA black | 1 | 1 h 47 | 59.0 |
+| `floor_plate_right` | `floor_plate_right` | PLA black | 1 | 1 h 47 | 59.0 |
+| `cap_plate` | `cap_plate` | PLA black | 1 | 1 h 50 | 60.7 |
+| `cap_plate_right` | `cap_plate_right` | PLA black | 1 | 1 h 49 | 60.7 |
+| `power_box` | `power_box_base`, `bay_label_a1`, `bay_label_a2`, `camera_diffuser` | PLA black + white | 1 | 2 h 33 | 67.2 |
+| `power_box_lid` | `power_box_lid` | PLA black | 1 | 0 h 39 | 21.2 |
+| **All** | | | | **43 h 21** | **1402** |
+
+Times and weights are Bambu Studio's estimates.  "All" counts each plate as
+many times as its copies.
+
+After changing a part, rebuild its STL (`python tools/build.py stl`), then
+the plates: `python tools/plates.py`.  `--slice` also updates the times and
+weights (`mechanical/plates/plates.json`), and `--table` prints this table.
