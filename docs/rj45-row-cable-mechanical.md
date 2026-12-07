@@ -57,7 +57,7 @@ wall, the shared ladder and B3's left wall: its body sits in the windows and its
 plenum, x 147–162.  Between the boots the cord runs 46 mm straight, at y 20, z 14.7.
 
 - **Windows: no change.**  With its latch the plug is 11.7 × 10.5.  The tray windows are 26 × 13.1
-  (y 3.5–29.5, z 7.5–20.6) and the ladder's 26 × 20.  Clearances:
+  (y 3.5–29.5, z 7.5–20.6), and the ladder's hole is 0.4 mm taller.  Clearances:
   - 0.7 mm from the latch to a tray window's bottom;
   - 1.2 mm to the ladder;
   - 1.9 mm to a window's top.

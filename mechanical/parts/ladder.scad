@@ -16,11 +16,18 @@ include <../lib/panels.scad>
 
 PART = "row";       // row | base | cap
 ROW = 0;            // row whose trays the ladder holds (A = 0); for "cap": the row above the last
+MARKS = false;      // a row ladder's row letter and FRONT arrow, debossed on its top face
 
 FLOOR_BAND = 22;                         // base ladder bottom band (frame Z)
 FLOOR_Y0 = PF + 1;                       // floor plate front edge (frame Y)
 FLOOR_D = PR - 2 - FLOOR_Y0;             // floor plate depth (its rear end = the groove end)
 HOOK_DIR = [1, -1];                      // barb towards +y / -y (locates the ladders along y)
+// the row cable's hole through a row ladder's bottom band (lib/panels.scad › JUMPER_Y): up to 0.4 over the trays'
+// windows (their top is under the ledge, tray.scad), 6 mm of front post kept before it and a 6 mm lintel over it, so
+// the front post and the brace stay tied to the band round it
+JUMPER_Z1 = CARRIER_PLENUM - 2.5 + 0.4;
+JUMPER_POST = 6;
+JUMPER_LINTEL = 6;
 
 // ------------------------------------------------------------------ snap hooks (2D, local: x = row y - hy)
 module hook_local() {
@@ -41,7 +48,7 @@ module each_hook(k) for (i = [0 : len(HOOK_Y) - 1])
     in_row(k) translate([HOOK_Y[i], 0]) mirror([HOOK_DIR[i] < 0 ? 1 : 0, 0]) children();
 
 // ------------------------------------------------------------------ 2D features
-module windows_2d(k0, d0, k1, d1, z0 = undef) {
+module windows_2d(k0, d0, k1, d1, z0 = undef) {      // children: kept out of the window
     y0 = PF + POST_W;
     y1 = PR - POST_W;
     a = is_undef(z0) ? [y0, line_z(k0, d0, y0)] : [y0, z0];
@@ -52,12 +59,18 @@ module windows_2d(k0, d0, k1, d1, z0 = undef) {
             translate(a) circle(d = BRACE_W);
             translate([y1, line_z(k1, d1, y1)]) circle(d = BRACE_W);
         }
+        children();
     }
 }
 module latch_windows_2d(k) for (ly = LATCH_Y)
     in_row(k) translate([ly - 0.2, GROOVE_Z[0]]) square([LATCH_WIN, GROOVE_Z[1] - GROOVE_Z[0]]);
 module jumper_2d(k)
-    in_row(k) translate([JUMPER_Y[0], JUMPER_Z0 - 0.5]) square([JUMPER_Y[1] - JUMPER_Y[0], BAND_B + 2]);
+    offset(r = VL_R[1]) offset(delta = -VL_R[1]) intersection() {
+        in_row(k) translate([JUMPER_Y[0], JUMPER_Z0 - 0.5]) square([JUMPER_Y[1] - JUMPER_Y[0], JUMPER_Z1 - JUMPER_Z0 + 0.5]);
+        translate([PF + JUMPER_POST, -1000]) square([1000, 3000]);
+    }
+module jumper_lintel_2d(k)           // the band round the hole, kept out of the window above it
+    in_row(k) translate([-100, -100]) square([JUMPER_Y[1] + JUMPER_LINTEL + 100, JUMPER_Z1 + JUMPER_LINTEL + 100]);
 
 // ------------------------------------------------------------------ 3D features
 module ridge3(k)                     // along line z = 0 of row k (a top edge), short of the rounded corners
@@ -114,7 +127,7 @@ module ladder_row(k) {
                     offset(r = VL_R[0]) offset(delta = -VL_R[0]) band_quad(k, 0, k + 1, 0);   // R3 corners
                     each_hook(k) hook_local();
                 }
-                windows_2d(k, BAND_B, k + 1, -BAND_T);
+                windows_2d(k, BAND_B, k + 1, -BAND_T) jumper_lintel_2d(k);
                 each_hook(k) hook_relief_local();
                 each_hook(k + 1) hook_slot_local();
                 latch_windows_2d(k);
@@ -125,7 +138,7 @@ module ladder_row(k) {
         grooves3(k);
         notch3(k);
         brace_holes3(brace_z(k));
-        row_marks3(k);
+        if (MARKS) row_marks3(k);
     }
 }
 
