@@ -153,7 +153,7 @@ PLATES = {
     "floor_plate": ("pla", [BLACK], 1, [obj("floor_plate", [("floor_plate", 1, 0)], 165, 160)]),
     "floor_plate_right": ("pla", [BLACK], 1, [obj("floor_plate_right", [("floor_plate_right", 1, 0)], 165, 160)]),
     "cap_plate": ("pla", [BLACK], 1, [obj("cap_plate", [("cap_plate", 1, 0)], 165, 160)]),
-    "cap_plate_right": ("pla", [BLACK], 1, [obj("cap_plate_right", [("cap_plate_right", 1, 0)], 165, 160)]),
+    "cap_plate_right_petg": ("petg", [BLACK], 1, [obj("cap_plate_right", [("cap_plate_right", 1, 0)], 165, 160)]),
     # the power box, its labels and the bay labels inlaid in white
     "power_box": ("pla_016", [BLACK, WHITE], 1, [
         obj("power_box_base", [("power_box_base", 1, 0), ("power_box_labels", 2, 0)], 165, 160),

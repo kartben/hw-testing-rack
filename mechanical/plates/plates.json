@@ -149,10 +149,10 @@
   "grams": 60.7,
   "outside": false
  },
- "cap_plate_right": {
+ "cap_plate_right_petg": {
   "copies": 1,
-  "time_s": 6598,
-  "grams": 60.7,
+  "time_s": 6826,
+  "grams": 58.4,
   "outside": false
  },
  "power_box": {

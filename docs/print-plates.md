@@ -41,10 +41,10 @@ bridges at 90 % flow and 25 mm/s, and sparse infill at 8000 mm/s².
 | `floor_plate` | `floor_plate` | PLA black | 1 | 1 h 47 | 59.0 |
 | `floor_plate_right` | `floor_plate_right` | PLA black | 1 | 1 h 47 | 59.0 |
 | `cap_plate` | `cap_plate` | PLA black | 1 | 1 h 49 | 60.7 |
-| `cap_plate_right` | `cap_plate_right` | PLA black | 1 | 1 h 49 | 60.7 |
+| `cap_plate_right_petg` | `cap_plate_right` | PETG black | 1 | 1 h 53 | 58.4 |
 | `power_box` | `power_box_base`, `bay_label_a1`, `bay_label_a2` | PLA black + white | 1 | 2 h 15 | 64.4 |
 | `power_box_lid` | `power_box_lid` | PLA black | 1 | 0 h 39 | 21.2 |
-| **All** | | | | **45 h 22** | **1436** |
+| **All** | | | | **45 h 26** | **1434** |
 
 Times and weights are Bambu Studio's estimates.  "All" counts each plate as
 many times as its copies.  Print `chain_test_petg` before `chain_petg`: one
