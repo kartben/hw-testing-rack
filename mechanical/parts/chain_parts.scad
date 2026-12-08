@@ -13,6 +13,17 @@
 include <../lib/carrier.scad>
 
 PART = "foot";
+// How a link closes on the U's outside (PART = "link"); the test links set it (tools/build.py):
+//   "bar"    a bar that slides into two pockets from the outside (PART = "bar")
+//   "hinge"  a bar printed in place on a film hinge, HINGE_T thick (2 or 3 layers), along the lower plate's outer
+//            edge: lift its free end with a fingernail, lay the lead in, push it shut.  A tooth on the free end,
+//            TOOTH deep into the channel, swings against the upper plate's face on the way: it clicks shut
+//   "slot"   a lip off each plate, SLOT_W apart: press the lead in through the slot
+CLOSE = "bar";
+HINGE_T = 0.4;
+TOOTH = 0.9;
+SLOT_W = 2.5;
+MARKS = 0;                            // dots on the fixed bar, to tell the test links apart
 TONGUE = [6, 10];                     // X × Y of the foot's tongue in the drawer's groove
 TONGUE_H = 2.1;                       // the groove is 2.3 deep
 PILOT = PT_PILOT;                     // a PT 2.3 × 8 thread-forming screw's pilot
@@ -149,17 +160,50 @@ module link_plate() {             // bottom plate, z = 0 .. LINK_T
             translate([LINK_P, 0, 0]) pin();
         }
         translate([0, 0, -EPS]) cylinder(d = PIN_HOLE, h = LINK_T / 2 + 2 * EPS);                 // the previous link's pin
-        translate([LINK_MID[0] - EPS, LINK_R - LINK_B - 0.15, LINK_T - POCKET]) cube([LINK_MID[1] - LINK_MID[0] + 2 * EPS, LINK_B + 0.15 + EPS, POCKET + EPS]);
+        if (CLOSE == "bar")
+            translate([LINK_MID[0] - EPS, LINK_R - LINK_B - 0.15, LINK_T - POCKET]) cube([LINK_MID[1] - LINK_MID[0] + 2 * EPS, LINK_B + 0.15 + EPS, POCKET + EPS]);
     }
 }
+// The hinged bar and the lips run from the middle over the male end, where the inner faces are this link's own
+// plates; the U's outside opens as the chain bends, so they keep clear of the next link.
+CLOSE_X = [LINK_MID[0], LINK_P - 1];
+HINGE_SLOT = 0.6;                     // between the bar's root and the lower plate, over the hinge
+HINGE_GAP = 0.3;                      // between its free end and the upper plate
+NAIL = 1;                             // the free end's outer corner, at 45°: a fingernail goes in there
+// Profiles across the outer side, (y, z): y outwards, z from the lower plate's underside
+module hinge_bar_2d() {
+    y0 = LINK_R - LINK_B;
+    zA = LINK_T;
+    zE = CHAIN_W - LINK_T - HINGE_GAP;
+    translate([LINK_R - HINGE_T, zA - EPS]) square([HINGE_T, HINGE_SLOT + 2 * EPS]);
+    polygon([[y0, zA + HINGE_SLOT], [LINK_R, zA + HINGE_SLOT], [LINK_R, zE - NAIL], [LINK_R - NAIL, zE],
+             [y0 - TOOTH, zE], [y0 - TOOTH, zE - 0.8], [y0, zE - 0.8]]);
+}
+module slot_lips_2d() {
+    y0 = LINK_R - LINK_B;
+    zs = (CHAIN_W - SLOT_W) / 2;      // the lower lip's edge
+    for (m = [0, 1]) translate([0, m * CHAIN_W]) scale([1, 1 - 2 * m])
+        polygon([[y0, LINK_T - EPS], [LINK_R, LINK_T - EPS], [LINK_R, zs - 0.5], [LINK_R - 0.5, zs], [y0, zs]]);
+}
 module link() {
-    link_plate();
-    translate([0, 0, CHAIN_W]) mirror([0, 0, 1]) link_plate();
-    translate([LINK_MID[0], -LINK_R, LINK_T - EPS]) cube([LINK_MID[1] - LINK_MID[0], LINK_B, CHAIN_W - 2 * LINK_T + 2 * EPS]);
+    difference() {
+        union() {
+            link_plate();
+            translate([0, 0, CHAIN_W]) mirror([0, 0, 1]) link_plate();
+            translate([LINK_MID[0], -LINK_R, LINK_T - EPS]) cube([LINK_MID[1] - LINK_MID[0], LINK_B, CHAIN_W - 2 * LINK_T + 2 * EPS]);
+            if (CLOSE != "bar")
+                translate([CLOSE_X[0], 0, 0]) rotate([90, 0, 90]) linear_extrude(CLOSE_X[1] - CLOSE_X[0])
+                    if (CLOSE == "hinge") hinge_bar_2d(); else slot_lips_2d();
+        }
+        // the marks: dots in the fixed bar's outer face
+        if (MARKS > 0) for (k = [0 : MARKS - 1]) translate([(LINK_MID[0] + LINK_MID[1]) / 2, -LINK_R - EPS, CHAIN_W / 2 + (k - (MARKS - 1) / 2) * 2.4])
+            rotate([-90, 0, 0]) cylinder(d = 1.4, h = 0.5);
+    }
 }
 module bar() cube([LINK_MID[1] - LINK_MID[0] - 0.2, CHAIN_INNER[1] + 2 * POCKET - 0.1, LINK_B]);
 
 if (PART == "foot") rotate([90, 0, 0]) foot();
 else if (PART == "anchor") rotate([90, 0, 0]) anchor();
 else if (PART == "bar") bar();
-else rotate([90, 0, 0]) link();
+else if (CLOSE == "bar") rotate([90, 0, 0]) link();       // on its fixed bar
+else rotate([-90, 0, 0]) link();                          // on its outer side: the hinged bar or the lips flat on the bed

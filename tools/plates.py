@@ -131,6 +131,11 @@ PLATES = {
         obj("anchor", [("chain_anchor", 1, 0)], 140, 160), obj("foot", [("chain_foot", 1, 0)], 165, 160),
         *[obj(f"link_{k + 1}", [("chain_link", 1, 0)], 195, 149 + 22 * k) for k in range(2)],
         *[obj(f"bar_{k + 1}", [("chain_bar", 1, 0)], 220 + 10 * k, 160) for k in range(2)]]),
+    # other ways to close the links, one test link each: a hinged bar (soft, firm) and a slot between two lips
+    # (2 mm, 2.5 mm); the soft one and the 2 mm one carry one dot, the others two
+    "chain_closure_test_petg": ("petg", [BLACK], 0, [
+        obj(n, [(f"chain_link_{n}", 1, 0)], x, y)
+        for n, x, y in (("hinge_soft", 150, 150), ("hinge_firm", 185, 150), ("slot_2", 150, 172), ("slot_2_5", 185, 172))]),
     # A2's slot bin: PETG, its thin walls stand on the bed, their feet across the layers
     "slot_bin_petg": ("petg", [BLACK], 1, [obj("slot_bin", [("slot_bin", 1, 0)], 165, 160)]),
     # A1 (left latch) and A2 (right latch)

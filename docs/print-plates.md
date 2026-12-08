@@ -29,6 +29,7 @@ bridges at 90 % flow and 25 mm/s, and sparse infill at 8000 mm/s².
 | `covers_petg` | `cover_box4` ×2 | PETG black | 1 | 2 h 09 | 106.0 |
 | `chain_petg` | `chain_anchor` ×2, `chain_foot` ×2, `chain_link` ×16, `chain_bar` ×16 | PETG black | 1 | 1 h 40 | 34.2 |
 | `chain_test_petg` | `chain_anchor`, `chain_foot`, `chain_link` ×2, `chain_bar` ×2 | PETG black | test | 0 h 43 | 9.8 |
+| `chain_closure_test_petg` | `chain_link_hinge_soft`, `chain_link_hinge_firm`, `chain_link_slot_2`, `chain_link_slot_2_5` | PETG black | test | 0 h 16 | 5.2 |
 | `slot_bin_petg` | `slot_bin` | PETG black | 1 | 2 h 01 | 81.4 |
 | `tray` | `tray` | PLA black | 1 | 3 h 30 | 121.2 |
 | `tray_right` | `tray_right` | PLA black | 1 | 3 h 30 | 120.9 |
@@ -46,7 +47,11 @@ bridges at 90 % flow and 25 mm/s, and sparse infill at 8000 mm/s².
 Times and weights are Bambu Studio's estimates.  "All" counts each plate as
 many times as its copies.  Print `chain_test_petg` before `chain_petg`: one
 short chain, to check that the links snap together, onto the anchor and into
-the foot, and that their bars hold.  If it works, its parts go in a drawer.
+the foot.  `chain_closure_test_petg` tries other ways to close a link: a bar
+on a printed hinge, soft (one dot on the inner bar) and firm (two dots), and a
+slot between two lips, 2 mm (one dot) and 2.5 mm (two dots).  Lift the hinged
+bar's free end with a fingernail, lay a wire in, push it shut: it should
+click.  Press a wire through a slot: it should go in and stay in.
 
 After changing a part, rebuild its STL (`python tools/build.py stl`), then
 the plates: `python tools/plates.py`.  `--slice` also updates the times and
