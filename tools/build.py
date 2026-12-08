@@ -139,6 +139,7 @@ def part_jobs(rack) -> list[tuple[str, str, dict]]:
           for n, w, m in (("1", 1.0, 1), ("1_2", 1.2, 2), ("1_4", 1.4, 3))],
         ("plate", "parts/board_plate.scad", {}),                                # the honeycomb plate
         ("slot_bin", "parts/slot_bin.scad", {}),                                # a dense bay's bin, in its place
+        ("slot_bin_test", "parts/slot_bin.scad", {"PART": "test"}),            # a piece of its wall, to break
         ("camera_pod", "parts/camera_pod.scad", {"PART": "pod"}),
         ("camera_screw", "parts/camera_pod.scad", {"PART": "screw"}),
         ("camera_diffuser", "parts/camera_pod.scad", {"PART": "diffuser"}),

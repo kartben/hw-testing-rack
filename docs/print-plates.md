@@ -32,6 +32,7 @@ bridges at 90 % flow and 25 mm/s, and sparse infill at 8000 mm/s².
 | `chain_closure_test_petg` | `chain_link_hinge_soft`, `chain_link_hinge_firm` | PETG black | test | 0 h 12 | 2.7 |
 | `chain_slot_test_petg` | `chain_link_slot_1`, `chain_link_slot_1_2`, `chain_link_slot_1_4` | PETG black | test | 0 h 14 | 3.9 |
 | `slot_bin_petg` | `slot_bin` | PETG black | 1 | 2 h 01 | 81.4 |
+| `slot_bin_test_petg` | `slot_bin_test` ×3 | PETG black | test | 0 h 33 | 8.6 |
 | `tray` | `tray` | PLA black | 1 | 3 h 30 | 121.2 |
 | `tray_right` | `tray_right` | PLA black | 1 | 3 h 30 | 120.9 |
 | `drawer` | `drawer` | PLA black | 1 | 1 h 24 | 54.3 |
@@ -55,6 +56,12 @@ fingernail, lay a wire in, push it shut; it should hold shut.
 wires (Ø 1.4 mm), 1 mm (one dot), 1.2 mm (two dots) and 1.4 mm (three
 dots): press one wire at a time through the slot; it should go in and stay
 in when the chain bends.
+`slot_bin_test_petg` prints three pieces of the slot bin's wall, to break:
+hold a piece's floor down at both ends, tie a string through the hole and
+pull it square to the wall with a luggage scale until the wall breaks at its
+foot.  The bin's walls break, pushed sideways at their top, at about 0.65
+times that force at a rear corner and 1.5 times half-way along
+(`slot_bin.scad` › `test_piece`).
 
 After changing a part, rebuild its STL (`python tools/build.py stl`), then
 the plates: `python tools/plates.py`.  `--slice` also updates the times and

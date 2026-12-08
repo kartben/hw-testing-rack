@@ -1,6 +1,7 @@
 // Slot bin — a dense bay's "porte-revues": one printed part in the board plate's place (population › plate: slots).
 //
 //   openscad -o slot_bin.stl parts/slot_bin.scad
+//   -D 'PART="test"'   a piece of one wall on a strip of its floor, to break (test_piece below)
 //
 // Its boards stand on edge in six equal lanes, USB to the port wall, lane k (from the left) for the DATA ×6's port k
 // (config/rack.yaml › drawer.slot_bin).  The rack's tilt slides each board forwards to the front stop; a thin one leans
@@ -14,6 +15,7 @@
 // Print: as it stands, PETG (tools/plates.py › slot_bin_petg), no support.
 include <../lib/carrier.scad>
 
+PART = "bin";
 FLOOR = SLOT_BIN_FLOOR;
 T = SLOT_BIN_WALL;
 R = SLOT_BIN_ROOT;
@@ -66,4 +68,25 @@ module slot_bin() {
     }
 }
 
-slot_bin();
+// The test piece: 20 mm of a wall (as thick, its foot rounded the same, 20 mm high) on 50 mm of the floor, printed
+// the same way (tools/plates.py › slot_bin_test_petg).  Hold the floor's ends down and pull a string through the
+// hole, 16 mm up, square to the wall, until the wall breaks at its foot.  At F there, the bin's walls break pushed
+// sideways at their top at about 0.65 F at a rear corner and 1.5 F half-way along.  A plate model of each, held at its
+// foot (and by the front stop), puts 3.85 MPa a newton at the piece's foot, under the hole, and 6.0 and 2.6 at the
+// bin's.  Bambu's PETG Basic sheet (bending across the layers: 64 MPa) gives F about 14 N.
+TEST_W = 20;                                       // the wall's piece, long
+TEST_H = 20;                                       // and high over the floor: its layers' time is the printer's least
+TEST_L = 50;                                       // the floor's strip, across the wall
+TEST_HOLE = [3, 16];                               // the string's hole: diameter, height over the floor
+module test_piece() difference() {
+    union() {
+        translate([-TEST_L / 2, 0, 0]) cube([TEST_L, TEST_W, FLOOR]);
+        translate([-T / 2, 0, FLOOR - EPS]) cube([T, TEST_W, TEST_H + EPS]);
+        for (s = [0, 1]) mirror([s, 0, 0]) translate([T / 2, 0, 0]) root_round(R, 0, TEST_W, FLOOR);
+    }
+    translate([-T, TEST_W / 2, FLOOR + TEST_HOLE[1]]) rotate([0, 90, 0])
+        cylinder(d = TEST_HOLE[0], h = 2 * T, $fn = 24);
+}
+
+if (PART == "test") test_piece();
+else slot_bin();

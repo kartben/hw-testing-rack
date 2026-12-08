@@ -95,6 +95,12 @@
   "grams": 81.4,
   "outside": false
  },
+ "slot_bin_test_petg": {
+  "copies": 0,
+  "time_s": 2016,
+  "grams": 8.6,
+  "outside": false
+ },
  "tray": {
   "copies": 1,
   "time_s": 12658,

@@ -139,6 +139,9 @@ PLATES = {
         obj(f"slot_{n}", [(f"chain_link_slot_{n}", 1, 0)], x, 160) for n, x in (("1", 132.5), ("1_2", 167.5), ("1_4", 202.5))]),
     # A2's slot bin: PETG, its thin walls stand on the bed, their feet across the layers
     "slot_bin_petg": ("petg", [BLACK], 1, [obj("slot_bin", [("slot_bin", 1, 0)], 165, 160)]),
+    # three pieces of its wall, to break: how strong its walls really are across the layers (slot_bin.scad › test_piece)
+    "slot_bin_test_petg": ("petg", [BLACK], 0, [obj(f"wall_{k + 1}", [("slot_bin_test", 1, 0)], 105 + 60 * k, 160)
+                                                for k in range(3)]),
     # A1 (left latch) and A2 (right latch)
     "tray": ("pla", [BLACK], 1, [obj("tray", [("tray", 1, 0)], 165, 160)]),
     "tray_right": ("pla", [BLACK], 1, [obj("tray_right", [("tray_right", 1, 0)], 165, 160)]),
