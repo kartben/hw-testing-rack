@@ -36,7 +36,7 @@ solid (`csg2part`), `proto/overhang.py` (as built: `review/overhang_built.json`)
 |---|---|---|---|---|---|
 | 1 | Tray | lip underside at 45° from the guide wall, 0.4 over the flange's outer edge (anti-tip unchanged, measured: contact at a 0.42 lift); lip 2 mm higher, screw heads counterbored to the old height; ledges start on the fascia, raised 0.5 to meet them; gussets either side of every gap | — | — | **no gusset at y 10**: it would hang in the row cable's window (no wall under it there, y 3.5–29.5).  The ledge over the window is a bridge from the fascia instead; on the left it runs on past the node's C1 (the 8 × 10 bulk electrolytic, 1.5 under the ledge, which a gusset just behind the window reached into: found 2026-10-21), a 38 mm bridge to the first gusset |
 | 7 | Tray | latch arm 32, the three slots' ends round | 1.14 → 0.76 % | 52 → 40 MPa | — |
-| 9 | Tray, anchor | bosses 7.5 (1.8 of floor under the pockets) | — | — | the anchor block keeps its underside 3 mm over the floor, pocketed over the bosses, so the end piece's pilots keep their 3 mm wall; `webscene.py` and the notice place it 2 mm higher |
+| 9 | Tray, anchor | bosses 7.5 (1.8 of floor under the pockets) | — | — | the anchor block keeps its underside 3 mm over the floor, pocketed over the bosses; `webscene.py` and the notice place it 2 mm higher |
 | 2 | Cradle | finger 40 free, hook 0.8, slit 1.0, R0.8 round at the slit's foot | 0.72 → 0.21 % | 29 → 11.5 MPa | — |
 | 4 | Pegs | relief Ø4.4 × 2 in the column's top, split 6.5 | 1.44 → 0.69 % | 38 → 26 MPa (the 64 drawn, scaled to y 0.15: linear) | **head kept at Ø3.9**: the half-pins bend (head − the cam's 3.6 bore) / 2 = 0.15, not (head − pin) / 2; a Ø3.7 head would hold the cam by 0.05 a side |
 | 8 | Pegs | `SKIN_H` 3.4, the slot run 0.15 past the flat's corner (3.7 free) | 2.33 → 1.53 % | — | — |
@@ -123,10 +123,10 @@ insert's worst case, not the brace's load (≈ 50 N of preload).
 | Tray → chain anchor | 2 inserts, 5.5 mm bosses | fix the depth (9); then integrate the anchor (10) |
 | Floor / cap plates, 24 bosses each | insert at any crossing | keep (only where used) |
 | Power box standoffs, lid | 4 inserts + 4 male-female spacers, 4 × M3 × 6 | keep: one spacer holds the hub and takes the lid's screw |
-| Cradle, DATA boards, chain tabs, foot | PT 2.6 × 8 into pilots | keep thread-forming; one size (13) |
+| Cradle, DATA boards, foot | PT 2.6 × 8 into pilots | keep thread-forming; one size (13) |
 | Guide-lip stop and locks | PT 2.3 × 8 | keep (the Ø4.5 head is what fits beside the drawer's wall) |
 
-Screws: 6 types today (M3 inserts aside: M3 × 8, M3 × 6, spacers, PT 2.6 × 8, PT 2.3 × 8, M2.5 washers).
+Screws: 5 types today (M3 inserts aside: M3 × 8, M3 × 6, spacers, PT 2.6 × 8, PT 2.3 × 8).
 M3 × 6 → M3 × 8: the node's bosses are 7.5 mm tall over a 5.7 mm insert (a screw reaches 6.4 mm past
 the PCB: inside), the pod's inserts take 5 mm, the spacers' threads 6 mm.  PT 2.6 → PT 2.3: nothing a PT
 2.6 holds here sees more than a few newtons.  Result: 4 types, and 142 → 68 inserts with findings 3

@@ -403,6 +403,14 @@ DUT_CABLES = {
 CAMERA_SETS = 2
 
 
+def chain_links(rack) -> int:
+    """Links in a drawer's chain: between the anchor's and the foot's pivots, round the U of the closed
+    drawer (tools/notice/notice.py › chain_links)."""
+    c = rack.chain
+    length = (c["bend_y"] - c["fixed"][1]) + math.pi * c["radius"] + (c["bend_y"] - c["moving_y"])
+    return max(1, round((length - 2 * c["end_length"]) / c["pitch"]))
+
+
 def bay_mounts(rack) -> tuple[int, int]:
     """(drawer bays, sled bays): a fixed bay is a sled bay screwed down (config/rack.yaml › population › mount)."""
     ms = [rack.mount(b.id) for b in rack.bays()]
@@ -1008,6 +1016,7 @@ def printed(rack) -> tuple[list[dict], list[dict]]:
         # an X brace per column and level
         "ladder_base": cols + 1, "ladder_cap": cols + 1, "brace_base": cols,
         "drawer": n_drawer, "chain_foot": n_drawer, "chain_anchor": n_drawer,
+        "chain_link": chain_links(rack) * n_drawer, "chain_bar": chain_links(rack) * n_drawer,   # its drag chain
         "drawer_sled": n_sled, "drawer_block": n_sled,
         "drawer_front": n_drawer + n_sled,          # its own part, printed face down, on a drawer or a sled
         "camera_pod": cams, "camera_screw": cams, "camera_diffuser": cams,
@@ -1096,7 +1105,6 @@ def hardware(rack) -> list[dict]:
     braces = cols * (n_rows + 1)
     n_drawer, n_sled = bay_mounts(rack)     # sled bays: no chain, foot, anchor or magnets
     n_fixed = sum(1 for b in rack.bays() if rack.mount(b.id) == "fixed")
-    chain_m = math.ceil(0.19 * n_drawer + 0.3) if n_drawer else 0   # sold by the metre, one pair of end pieces with each
     charger = r["power_box"]["charger"]
     rows = [
         {"category": "Fasteners", "item": "M3 heat-set insert, 5.7 mm (generic brass, Ruthex-compatible holes)",
@@ -1119,13 +1127,12 @@ def hardware(rack) -> list[dict]:
          "notes": "power box: through the hub's holes into the standoff inserts; the lid's M3×8 goes 5.6 mm into "
                   "their tops (a female thread ≥ 6 mm deep)"},
         {"category": "Fasteners", "item": "PT 2.3×8 pan head, thread-forming for plastics (M2.3×8 \"ST\", head ≤ Ø4.5): "
-                                         "every printed pilot.  A drawer bay: the foot lock, 4 for the chain's end pieces, "
-                                         "the guide lip's stop; a sled bay: its stop and 2 port-block locks (and 2 sled "
-                                         "locks if fixed); every bay: 5 for the strip over its DATA board's receptacles "
+                                         "every printed pilot.  A drawer bay: the foot lock and the guide lip's stop; a sled "
+                                         "bay: its stop and 2 port-block locks (and 2 sled locks if fixed); every bay: 5 for the strip over its DATA board's receptacles "
                                          "(its cradle takes M3 × 8 into inserts), 2 that pull its front onto the drawer "
                                          "from inside",
          "supplier": "AliExpress (bulk, HZYUEGOU: M2.3×8 self-tapping pan head, stainless, ≈ €2.13 / 100)",
-         "qty": 6 * n_drawer + 3 * n_sled + 2 * n_fixed + 5 * n_bays + 2 * (n_drawer + n_sled),
+         "qty": 2 * n_drawer + 3 * n_sled + 2 * n_fixed + 5 * n_bays + 2 * (n_drawer + n_sled),
          "unit_eur": 0.02,
          "notes": "pilots Ø1.9 (lib/common.scad › PT_PILOT), clearance Ø2.6; a PT 2.6's Ø5 head would rub the "
                   "drawer's wall at the guide lips (lib/carrier.scad › LIP_SCREW, checked in SolidCraft)"},
@@ -1134,20 +1141,6 @@ def hardware(rack) -> list[dict]:
             "supplier": "AliExpress (bulk)", "qty": 4 * (n_drawer + n_sled), "unit_eur": 0.02,
             "notes": "the stand-offs' thread and depth aren't given (Waveshare 31122): check on arrival "
                      "(config/rack.yaml › drawer.display.screw)"}] if r["drawer"].get("display") else []),
-        {"category": "Fasteners", "item": "M2.5 washer, DIN 125 (chain end pieces: their tab holes can be 4.3 mm)",
-         "supplier": "AliExpress (bulk)", "qty": 4 * n_drawer, "unit_eur": 0.01},
-        {"category": "Motion", "item": "Drag chain 7×7 mm, links open on both sides (outer 13.5 × 10.2 mm, R18), "
-                                      "≈ 180 mm per drawer with its two end pieces",
-         "supplier": "Olimex DRAG-CHAIN-7X7", "qty": chain_m, "unit": "m", "unit_eur": 4.0,
-         "notes": "open the links to lay the DATA lead in (its PH plugs, 12 mm wide, do not pass a 7×7 channel); "
-                  "Olimex publishes only the inner size: outer size and end holes from Electrokit 41017996, "
-                  "measure the bend radius and the end pieces on arrival (config/rack.yaml › chain)"},
-        {"category": "Motion", "item": "End pieces for 7×7 chain (pair: tab with 2 holes 8 mm apart), the drawers "
-                                      "beyond one pair per metre of chain",
-         "supplier": "AliExpress 1005003181041939, \"7x7mm\" (or one more metre of chain per pair)",
-         "qty": max(0, n_drawer - chain_m), "unit_eur": 2.17,
-         "notes": "Olimex does not sell them alone; this generic chain ships with one pair per metre.  The listing "
-                  "is for the non-opening 7×7 type: check one on the open links before buying the lot"},
         # each drawer's DATA board (the DATA ×6, or a converted bay's DATA ×4 v2, in the Electronics lines),
         # standing at the drawer's back, on an 8-wire PH lead from the node's J7 through the drag chain (USB,
         # the node's I²C and its switched 20 V): the camera's lead too, one type for both

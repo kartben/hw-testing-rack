@@ -27,10 +27,11 @@ bridges at 90 % flow and 25 mm/s, and sparse infill at 8000 mm/s².
 | `diffuser_petg_clear` | `camera_diffuser` | PETG clear | 1 | 0 h 05 | 1.1 |
 | `clips_petg` | `clip_floor_left`, `clip_floor_middle`, `clip_floor_right`, `clip_cap_left`, `clip_cap_middle`, `clip_cap_right` | PETG black | 1 | 0 h 22 | 9.4 |
 | `covers_petg` | `cover_box4` ×2 | PETG black | 1 | 2 h 09 | 106.0 |
+| `chain_petg` | `chain_anchor` ×2, `chain_foot` ×2, `chain_link` ×16, `chain_bar` ×16 | PETG black | 1 | 1 h 40 | 34.2 |
 | `tray` | `tray` | PLA black | 1 | 3 h 30 | 121.2 |
 | `tray_right` | `tray_right` | PLA black | 1 | 3 h 30 | 120.9 |
 | `drawer` | `drawer` | PLA black | 1 | 1 h 24 | 54.3 |
-| `drawer_fronts` | `drawer`, `drawer_front_plain` ×2, `chain_foot` ×2, `chain_anchor` ×2 | PLA black | 1 | 2 h 46 | 95.0 |
+| `drawer_fronts` | `drawer`, `drawer_front_plain` ×2 | PLA black | 1 | 2 h 24 | 87.6 |
 | `plate_slot_bin` | `plate`, `slot_bin` | PLA black | 1 | 4 h 05 | 141.7 |
 | `floor_plate` | `floor_plate` | PLA black | 1 | 1 h 47 | 59.0 |
 | `floor_plate_right` | `floor_plate_right` | PLA black | 1 | 1 h 47 | 59.0 |
@@ -38,7 +39,7 @@ bridges at 90 % flow and 25 mm/s, and sparse infill at 8000 mm/s².
 | `cap_plate_right` | `cap_plate_right` | PLA black | 1 | 1 h 49 | 60.7 |
 | `power_box` | `power_box_base`, `bay_label_a1`, `bay_label_a2` | PLA black + white | 1 | 2 h 15 | 64.4 |
 | `power_box_lid` | `power_box_lid` | PLA black | 1 | 0 h 39 | 21.2 |
-| **All** | | | | **43 h 54** | **1412** |
+| **All** | | | | **45 h 12** | **1439** |
 
 Times and weights are Bambu Studio's estimates.  "All" counts each plate as
 many times as its copies.

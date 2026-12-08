@@ -115,19 +115,15 @@ plate_grid:              # the board plate: one honeycomb for every board, and c
   cam: { r0: 3.0, r1: 6.75, arc: 270, under: 20 }   # the cam's spiral band (radius r0 → r1 over arc°), its
                          # 20° undercut presses the PCB's top edge down; the stops place, the cams clamp
 
-chain:                   # drag chain lying flat in the plenum (bends in the XY plane)
-                         # reference: Olimex DRAG-CHAIN-7X7, links open on both sides.  Olimex gives
-                         # only the inner size; outer size and end holes are Electrokit's figures for
-                         # the same generic chain (art. 41017996).  Measure yours on arrival.
-  inner: [7, 7]          # 7×7 mm, the common 3D-printer size
+chain:                   # drag chain lying flat in the plenum (bends in the XY plane): printed links
+                         # (parts/chain_parts.scad); the anchor and the foot carry its two end joints
+  inner: [7, 7]          # 7×7 mm inside
   outer: [13.5, 10.2]    # across the side plates (= vertical here) × in the bend plane (= X here)
-  radius: 18             # bend radius to the chain centre line: not published, measure it
-  pitch: 16              # link pitch of the printable link (parts/chain_parts.scad) and the viewer
-  end_holes: [8, 4]      # end pieces: 2 holes 8 mm apart on a tab flush with the outer face of the U,
-                         # the first one 4 mm from the mouth (M2.5 self-tapping + washer)
-  end_length: 26         # rigid end piece, mouth → its pivot on the chain: it must stay in a straight
-                         # run over the whole stroke (checked in lib/carrier.scad).  Measure it.
-  fixed: [100, 87]       # fixed end (the end piece's mouth), carrier XY
+  radius: 18             # bend radius to the chain centre line
+  pitch: 16              # link pitch
+  end_length: 26         # rigid end, mouth → the chain's first pivot (the anchor's stub, the foot's socket):
+                         # it must stay in a straight run over the whole stroke (checked in lib/carrier.scad)
+  fixed: [100, 87]       # fixed end (the anchor's mouth), carrier XY
   moving_x: 136          # X of the moving run (the drawer foot)
   moving_y: 157          # moving end's mouth, measured from the drawer front face
   foot_y: 172            # the foot's lock screw (in the drawer's rear bay), from the drawer front face

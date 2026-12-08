@@ -42,15 +42,15 @@ bay node (plenum)                                 drawer
    a single-port 40 × 17 mm board, retired from the rack on 2026-10-31 and
    kept for the standalone Solo box.)
 2. **The drag chain lies flat in the plenum** and bends in the horizontal
-   plane: Olimex DRAG-CHAIN-7X7, 7 × 7 mm inside, 13.5 × 10.2 mm outside,
-   R18, ≈ 180 mm with its two end pieces.  Its fixed end is screwed to the
-   tray's anchor, its moving end to the drawer foot.  Open the drawer 140 mm
+   plane: 8 printed links, 7 × 7 mm inside, 13.5 × 10.2 mm outside, R18.
+   Its fixed end snaps onto the tray's anchor, its moving end into the
+   drawer foot.  Open the drawer 140 mm
    and the U-bend rolls forward 70 mm: the lead never drags, kinks or snags.
    **Lay the lead in, don't thread it:** its PH plugs (12 mm wide) do not
-   pass a 7 × 7 channel.  Open the links (their bars snap off on both
-   sides), lay the lead in from the fixed end's mouth to the moving end's,
-   with ~3 cm out of the fixed end for the node and the port board's end out
-   of the moving end, then snap the bars back.
+   pass a 7 × 7 channel.  Slide the links' bars out, lay the lead in from
+   the fixed end's mouth to the moving end's, with ~3 cm out of the fixed
+   end for the node and the port board's end out of the moving end, then
+   slide the bars back.
 3. **Drawer → board: a short cable that belongs to the board.**  USB-C on
    the drawer side, a **straight** plug standing in one of the port wall's
    slots (an angled one only if its cable leaves upwards), whatever the

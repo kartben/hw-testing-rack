@@ -716,7 +716,6 @@ def scad_config(rack: Rack) -> str:
         "CHAIN_OUTER": ch["outer"],
         "CHAIN_R": ch["radius"],
         "CHAIN_PITCH": ch["pitch"],
-        "CHAIN_END_HOLES": ch["end_holes"],
         "CHAIN_FIXED": ch["fixed"],
         "CHAIN_MOVING_X": ch["moving_x"],
         "CHAIN_FOOT_Y": ch["foot_y"],

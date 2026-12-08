@@ -198,6 +198,7 @@ def x4v2_parts(usb_x, hdr_x) -> list[tuple]:
 ASSEMBLY_WRAPPERS = {
     "camera_pod": "use <parts/camera_pod.scad>\ninclude <lib/carrier.scad>\npod();\n",
     "camera_diffuser": "use <parts/camera_pod.scad>\ninclude <lib/carrier.scad>\ndiffuser();\n",
+    "chain_anchor": "use <parts/chain_parts.scad>\ninclude <lib/carrier.scad>\nanchor();\n",
     "chain_foot": "use <parts/chain_parts.scad>\ninclude <lib/carrier.scad>\nfoot();\n",
     "power_box_lid": "use <parts/power_box.scad>\nlid();\n",
 }
@@ -212,7 +213,7 @@ LAYER_H = 0.2       # mm, docs/mechanical.md › Printing
 def print_up(name: str) -> list[int]:
     """The build plate's normal in the part's viewer frame (the layer lines run across it):
     LADDER_UP / BRACE_UP turn the print Z into +X / -Y, the camera pod prints upside down
-    (rotate([180, 0, 0])), the chain foot on its side (rotate([0, 90, 0])), the rest as placed."""
+    (rotate([180, 0, 0])), the chain's anchor and foot on their front end (rotate([90, 0, 0])), the rest as placed."""
     if name.startswith("ladder_"):
         return [1, 0, 0]
     if name.startswith("brace_"):
@@ -221,8 +222,8 @@ def print_up(name: str) -> list[int]:
         return [0, round(math.sin(math.radians(POD_TILT)), 3), round(math.cos(math.radians(POD_TILT)), 3)]
     if name.startswith("camera_"):
         return [0, 0, -1]
-    if name == "chain_foot":
-        return [-1, 0, 0]
+    if name in ("chain_anchor", "chain_foot"):
+        return [0, 1, 0]
     if name == "power_box_lid":
         return [0, 0, -1]
     return [0, 0, 1]

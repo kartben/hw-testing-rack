@@ -62,8 +62,8 @@ PARTS = {
     "drawer_light": ("parts/drawer.scad", {}),
     "power_box_base": ("parts/power_box.scad", {"PART": "base"}),
     "power_box_lid": ("parts/power_box.scad", {}, "lid();"),     # as assembled (it prints top face down)
-    "chain_anchor": ("parts/chain_parts.scad", {"PART": "anchor"}),
-    "chain_foot": ("parts/chain_parts.scad", {}, "include <{MECH}/lib/carrier.scad>\nfoot();"),   # as assembled
+    "chain_anchor": ("parts/chain_parts.scad", {}, "include <{MECH}/lib/carrier.scad>\nanchor();"),   # as assembled
+    "chain_foot": ("parts/chain_parts.scad", {}, "include <{MECH}/lib/carrier.scad>\nfoot();"),       # as assembled
     "chain_link": ("parts/chain_parts.scad", {}, "include <{MECH}/lib/carrier.scad>\nlink();"),   # lying as in the rack
     "chain_bar": ("parts/chain_parts.scad", {"PART": "bar"}),
     "plate": ("parts/board_plate.scad", {}),                      # the honeycomb board plate and its pegs
@@ -101,7 +101,7 @@ JOBS = ["done", "b3t", "b5a", "c_done", "t3", "p3", "t4", "b1", "c5", "b2", "t2"
         "pin", "pin_b", "hook", "clip", "coin"] \
        + [f"thumb:{p}" for p in ("lb", "la", "lc", "fp", "tr", "dr", "cp", "bb", "nd", "pb", "pl", "hb", "ch",
                                   "an", "ft", "dc", "xt", "dp", "xc", "xs", "hx", "ps", "pc", "po", "pp", "kp", "kd", "kb", "km", "ks", "kl")] \
-       + [f"hw:{h}" for h in ("m3x8", "m3x6", "pt26x8", "pt23x8", "pt26x14", "w25", "sp12", "mag", "insert", "jumper",
+       + [f"hw:{h}" for h in ("m3x8", "m3x6", "pt26x8", "pt23x8", "pt26x14", "sp12", "mag", "insert", "jumper",
                               "usbc", "tie")]
 
 

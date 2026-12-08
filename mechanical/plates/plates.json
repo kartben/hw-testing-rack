@@ -65,6 +65,12 @@
   "grams": 106.0,
   "outside": false
  },
+ "chain_petg": {
+  "copies": 1,
+  "time_s": 6006,
+  "grams": 34.2,
+  "outside": false
+ },
  "tray": {
   "copies": 1,
   "time_s": 12658,
@@ -85,8 +91,8 @@
  },
  "drawer_fronts": {
   "copies": 1,
-  "time_s": 9981,
-  "grams": 95.0,
+  "time_s": 8640,
+  "grams": 87.6,
   "outside": false
  },
  "plate_slot_bin": {

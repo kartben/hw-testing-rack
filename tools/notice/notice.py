@@ -415,8 +415,8 @@ def bar_placed(out=0.0):
 
 
 def chain_shape(state="closed", open_frac=0.0):
-    """The bought chain's links (Olimex 7 x 7, links open on both sides; drawn as chain_parts.scad's
-    link at its size): "closed" with their bars, "open" without, "bars" the bars alone, pulled out."""
+    """The chain's printed links (chain_parts.scad): "closed" with their bars, "open" without, "bars" the
+    bars alone, pulled out."""
     sols = []
     for m in chain_links(open_frac):
         if state in ("closed", "open"):
@@ -428,27 +428,6 @@ def chain_shape(state="closed", open_frac=0.0):
             s.transformShape(m)
             sols.append(s)
     return Part.makeCompound(sols)
-
-
-def chain_ends_shape(open_frac=0.0):
-    """The two end pieces: rigid U channels, mouth -> pivot along +y, their tab (the U's outer wall,
-    2 holes) against the anchor's inner face (fixed run, -x) and the foot's fin (moving run, +x).
-    Each stops where its first link's round end begins (the real ones interleave at the pivot)."""
-    fx, fy = CH["fixed"]
-    my = CH["moving_y"] + C["DRAWER_Y0"] - C["DRAWER_TRAVEL"] * open_frac
-    z0, e = CHAIN_Z - CHAIN_W / 2, CH["end_length"] - LINK_R - 0.8
-    sols = []
-    for x, y in ((fx, fy), (CH["moving_x"], my)):
-        u = Part.makeBox(CHAIN_H, e, CHAIN_W, V(x - LINK_R, y, z0))
-        u = u.cut(Part.makeBox(CH["inner"][0], e + 2, CHAIN_W, V(x - CH["inner"][0] / 2, y - 1, z0 + LINK_T)))
-        for hy in end_holes(y):
-            u = u.cut(Part.makeCylinder(1.3, CHAIN_H + 2, V(x - LINK_R - 1, hy, CHAIN_Z), V(1, 0, 0)))
-        sols.append(u)
-    return Part.makeCompound(sols)
-
-
-def end_holes(mouth_y):
-    return [mouth_y + CH["end_holes"][1] + k * CH["end_holes"][0] for k in (0, 1)]
 
 
 def slot_y(w, h, y0, y1):
@@ -545,7 +524,7 @@ def _data_lead_shape(part="full"):
         pts = [tuple(m7 + V(0, 0, 1.9)), tuple(m7 + V(0, 0, 9)), (fx, fy - 22, CHAIN_Z + 4), (fx, fy - 8, CHAIN_Z)]
     pts += [(x, y, CHAIN_Z) for x, y in (at(s) for s in [k * L / 24 for k in range(25)])]
     sols = [plug_up(m7, j7["pins"], j7.get("rot", 0.0)) if j7.get("up") else plug(m7, j7["out"], j7["pins"])]
-    if dl:                                   # three sweeps, joined inside the end pieces: J7 -> the fixed mouth,
+    if dl:                                   # three sweeps, joined inside the anchor and the foot: J7 -> the fixed mouth,
         inside = [(x, y, CHAIN_Z) for x, y in (at(s) for s in [k * L / 24 for k in range(25)])]   # the chain,
         lead = [[tuple(q) for q in dl["to_chain"]], inside]                                     # out of it
         if part == "free":
@@ -717,9 +696,9 @@ def x_screw(x, y, z, head):
 
 
 def bay_chain_instances(inst, child, j, mt):
-    """Bay j: the chain anchor (2 x M3 x 8 into the tray's inserts), the chain, its end pieces
-    (2 x PT 2.6 x 8 and washers each, into the anchor and the foot's fin), the chain foot, the
-    extension's cable, its panel socket (rides with the drawer, 2 x PT 2.6 x 8) and the foot's lock."""
+    """Bay j: the chain anchor (2 x M3 x 8 into the tray's inserts), the chain (snapped onto the
+    anchor's stub and into the foot's socket), the chain foot, the extension's cable, its panel
+    socket (rides with the drawer, 2 x PT 2.6 x 8) and the foot's lock."""
     if not CH:
         return
     fx, fy = CH["fixed"]
@@ -736,17 +715,10 @@ def bay_chain_instances(inst, child, j, mt):
     inst[f"ch{j}"] = ("chain", mt)
     inst[f"co{j}"] = ("chain_open", mt)
     inst[f"cb{j}"] = ("chain_bars", mt)
-    inst[f"ce{j}"] = ("chain_ends", mt)
     inst[f"cx{j}"] = ("data_lead", mt)                     # the DATA lead, laid through the chain to the DATA board
     inst[f"cxf{j}"] = ("data_lead_free", mt)               # ... its far end still free (the bench, the tray)
     inst[f"dls{j}"] = ("data_lead_stub", mt)               # ... only its last bit, into the board (the drawer step)
     inst[f"cf{j}"] = ("chain_foot", mt.multiply(m_tr(mx, my, C["PLENUM"])))
-    child[f"ce{j}"] = []
-    for side, (x, mouth, head) in (("a", (x1 + LINK_B, fy, 1)), ("f", (mx + LINK_R - LINK_B, my, -1))):
-        for n, y in enumerate(end_holes(mouth)):            # washer on the tab, the screw's head on it
-            inst[f"w_ce{j}{side}{n}"] = ("w25", mt.multiply(x_screw(x, y, CHAIN_Z, head)))
-            inst[f"s_ce{j}{side}{n}"] = ("pt26x8", mt.multiply(x_screw(x + head * 0.5, y, CHAIN_Z, head)))
-            child[f"ce{j}"] += [(f"w_ce{j}{side}{n}", None, "follow"), (f"s_ce{j}{side}{n}", None, "follow")]
     dmt = mt.multiply(m_tr(C["DRAWER_X0"], C["DRAWER_Y0"], C["PLENUM"]))   # drawer coordinates
     # the DATA ×6, standing in its cradle at the back of the rear bay, its front face (components) towards the
     # port wall: node.py's frame (x, y up from the bottom edge, z out of the front face) turned up about x
@@ -952,7 +924,7 @@ def power_box_instances(inst, child):
     inst["dpx"] = ("data_port", m_tr(0, 0, 0))        # the DATA ×6 on its own
     inst["xcx"] = ("x4_cradle", m_tr(0, 0, 0))        # its cradle and strip on their own
     inst["xsx"] = ("x4_strip", m_tr(0, 0, 0))
-    inst["dcx"] = ("chain_full", m_tr(0, 0, 0))       # the chain with its end pieces, for the parts pages
+    inst["dcx"] = ("chain_full", m_tr(0, 0, 0))       # the chain, for the parts pages
     inst["pdc"] = ("pd_cable", m_tr(0, 0, 0))
     inst["feed"] = ("feed", m_tr(0, 0, 0))
 
@@ -1088,9 +1060,7 @@ def shape_of(iid):
     elif name in ("chain", "chain_open", "chain_bars"):
         s = chain_shape({"chain": "closed", "chain_open": "open", "chain_bars": "bars"}[name])
     elif name == "chain_full":
-        s = Part.makeCompound([chain_shape("closed"), chain_ends_shape()])
-    elif name == "chain_ends":
-        s = chain_ends_shape()
+        s = chain_shape("closed")
     elif name in ("data_lead", "data_lead_free", "data_lead_stub"):
         s = data_lead_shape({"data_lead": "full", "data_lead_free": "free", "data_lead_stub": "stub"}[name])
     elif name == "lead_alone":
@@ -1184,7 +1154,7 @@ CAMS = {j: [i for i in PEGS[j] if INST[i][0] == "peg_cam"] for j in range(2)}
 OPEN = {j: [i + "o" for i in CAMS[j]] for j in range(2)}                 # the cams before the board: open
 PLATE = {j: [i for i in [f"pl{j}"] + PEGS[j] + [f"db{j}", f"du{j}"] if i in INST] for j in range(2)}
 ISO, REAR, ISO_R = (-0.95, -1.45, 0.95), (-0.9, 1.5, 0.85), (0.95, -1.45, 0.95)
-CHAIN0, CHAIN1 = ["ca0", "ch0", "ce0", "cf0", "cx0"], ["ca1", "ch1", "ce1", "cf1", "cx1"]   # anchor, chain, end pieces, foot, extension
+CHAIN0, CHAIN1 = ["ca0", "ch0", "cf0", "cx0"], ["ca1", "ch1", "cf1", "cx1"]   # anchor, chain, foot, extension
 BAY0 = ["lb0", "lb1", "fp0", "bb0", "la0", "la1", "tr0", "nd0", "ba0", "lc0", "lc1", "cp0"] + CHAIN0 + ["dr0"]
 BAY1 = ["lb2", "fp1", "bb1", "la2", "tr1", "nd1", "jumper", "ba1", "lc2", "cp1"] + CHAIN1 + ["dr1"]
 A = lambda *ids: list(ids)
@@ -1201,13 +1171,12 @@ STEPS = {
     "a6": {"view": REAR, "old": A("lb0", "lb1", "fp0", "bb0", "la0", "la1", "tr0", "nd0", "dr0", *CHAIN0), "add": {"ba0": (0, 80, 0)}, "screw_gap": 45},
     "a7": {"view": ISO, "old": A("lb0", "lb1", "fp0", "bb0", "la0", "la1", "tr0", "nd0", "dr0", *CHAIN0, "ba0"),
            "add": {"lc0": (0, 0, 55), "lc1": (0, 0, 55), "cp0": plus(u_(-150), (0, 0, 55))}, "clic": True, "slot": "single"},
-    # at the bench: the end pieces onto the anchor and the foot's fin (PT 2.6 x 8 + washer, from inside the U)
-    "a9b": {"view": (-0.35, -0.9, 1.5), "old": [], "add": {"ca0": (0, 0, 0), "cf0": (0, 0, 0), "ch0": (0, 0, 0), "ce0": (0, 0, 0),
-            **{f"{k}_ce0{sd}{n}": ((g if sd == "a" else -g), 0, 0) for k, g in (("s", 12), ("w", 7)) for sd in "af" for n in (0, 1)}},
+    # at the bench: the chain's first link onto the anchor's stub, its last one into the foot's socket (both towards -y)
+    "a9b": {"view": (-0.35, -0.9, 1.5), "old": [], "add": {"ca0": (0, -14, 0), "cf0": (0, -14, 0), "ch0": (0, 0, 0)},
             "hide": ["s_ca0_0", "s_ca0_1"], "arrows": False,
             "frame": {"at": tuple(m_row(0, T + CL).multVec(V(115, 132, 8))), "size": 250}},
     # open the links, lay the extension's cable in, close them
-    "a10o": {"view": (-1.1, -0.7, 0.75), "old": A("ca0", "cf0", "ce0", "co0"), "add": {"cb0": (0, 0, 0), "cxf0": (0, 0, 0)},
+    "a10o": {"view": (-1.1, -0.7, 0.75), "old": A("ca0", "cf0", "co0"), "add": {"cb0": (0, 0, 0), "cxf0": (0, 0, 0)},
              "hide": ["s_ca0_0", "s_ca0_1"], "frame": {"at": tuple(m_row(0, T + CL).multVec(V(112, 135, 10))), "size": 270}},
     # the drawer's DATA board: on its bosses, 2 x PT 2.6 x 8 from above; the lead up through the window into its PH
     # the drawer's DATA ×6 (docs/assembly.md §4): the cradle onto the three bosses (3 x M3 x 8 into their inserts), the
@@ -1252,7 +1221,7 @@ STEPS.update({
     "t1": {"view": (0.5, -1.2, 1.6), "old": A("tr0"), "add": {"nd0": n_(32), "sd0": n_(48)}, "screw_gap": 16,
            "arrow_ids": ["nd0"], "frame": {"at": at_tray(48, 52, 30), "size": 270}},
     # 8: the anchor into the tray's inserts, the chain on its rails, the lead into J7
-    "t2": {"view": (0.5, -1.2, 1.6), "old": A("tr0", "nd0"), "add": {i: n_(22) for i in ("ca0", "ch0", "ce0", "cf0", "cxf0")},
+    "t2": {"view": (0.5, -1.2, 1.6), "old": A("tr0", "nd0"), "add": {i: n_(22) for i in ("ca0", "ch0", "cf0", "cxf0")},
            "screw_gap": 16, "arrow_ids": ["ch0"], "frame": {"at": at_tray(100, 120, 10), "size": 300},
            "arrows_at": [("cxf0", tuple(j7_top() + V(1.9, 0, 0)), (1, 0, 0), 12, (0, 0, 7))]},   # the lead's plug into J7, from the right
     # 10: the drawer onto the tray's ledges, its groove over the foot: the foot's lock, the stop screw

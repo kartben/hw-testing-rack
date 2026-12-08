@@ -59,7 +59,6 @@ hardware:              # icon key (notice.py hw_shape): name on the parts pages,
   pt26x8: {name: PT 2.6 × 8}                           # thread-forming for plastics (or M2.5 × 8 self-tapping)
   pt23x8: {name: PT 2.3 × 8}                           # self-tapping, head ≤ Ø 4.5: the guide lips' screws
   pt26x14: {name: PT 2.6 × 14}                         # the camera pod's board and diffuser
-  w25: {name: M2.5 washer}
   sp12: {name: M3 × 12 hex spacer, label: Spacer M3 × 12}   # male-female
   mag: {name: Magnet 6 × 3}                            # the drawer's detent: one in the drawer, one in the tray ledge
   tie: {name: Cable tie 2.5 × 100, label: Cable tie}
@@ -79,7 +78,7 @@ pages:
 
   # counts per bay from bom/rack-bom.csv: inserts 4 per ladder, 6 in the tray, 4 under the cap plate (a camera's
   # mount), 3 in the drawer's bosses (the DATA cradle); M3x8 4 per brace + 2 for the chain anchor + 3 for the cradle;
-  # M3x6 the node; PT 2.6x8: 4 chain ends, the foot lock; PT 2.3x8 the stop, the strip's 5; 4 washers.  The plate's pegs: python tools/plate_layout.py A1 (a NUCLEO-64)
+  # M3x6 the node; PT 2.6x8 the foot lock; PT 2.3x8 the stop, the strip's 5.  The plate's pegs: python tools/plate_layout.py A1 (a NUCLEO-64)
   - file: A-pieces.dc.html
     board: {title: "One bay: parts", row: titleA}
     kind: parts
@@ -87,8 +86,8 @@ pages:
     page: 2
     footer: "{name}"
     parts: {lb: 2, la: 2, lc: 2, fp: 1, tr: 1, dr: 1, cp: 1, bb: 2, nd: 1, an: 1, ft: 1, dc: 1, xt: 1, dp: 1, xc: 1, xs: 1, hx: 1, ps: 3, pc: 3, po: 1}
-    hardware: {insert: 29, m3x8: 13, m3x6: 4, pt26x8: 5, pt23x8: 6, w25: 4, mag: 2}
-    note: "First, heat-set the inserts: 4 per ladder (rear edge), 6 in the tray, 4 under the cap plate, 3 in the drawer's bosses. Glue the 2 magnets (drawer, tray ledge) with CA: they must attract. Drag chain: ≈ 180 mm with its two end pieces. Pegs: python tools/plate_layout.py &lt;bay&gt;."
+    hardware: {insert: 29, m3x8: 13, m3x6: 4, pt26x8: 1, pt23x8: 6, mag: 2}
+    note: "First, heat-set the inserts: 4 per ladder (rear edge), 6 in the tray, 4 under the cap plate, 3 in the drawer's bosses. Glue the 2 magnets (drawer, tray ledge) with CA: they must attract. Drag chain: 8 printed links and their bars. Pegs: python tools/plate_layout.py &lt;bay&gt;."
 
   - file: A-01.dc.html
     board: {title: "One bay: 1–2", row: titleA}
@@ -118,7 +117,7 @@ pages:
     footer: "{name}"
     steps:
       - {n: 5, drawing: t1, alt: "At the bench: the node onto the tray's standoffs; its two left screws through the guide's holes, on the magnetic bit", parts: {tr: 1, nd: 1}, hardware: {m3x6: 4}}
-      - {n: 6, drawing: a9b, alt: "The chain's end pieces onto the anchor and the foot's fin, a washer under each screw", parts: {dc: 1, an: 1, ft: 1}, hardware: {pt26x8: 4, w25: 4}}
+      - {n: 6, drawing: a9b, alt: "The chain's first link onto the anchor's stub (pinch its tongues together), its last one into the foot's socket: they click", parts: {dc: 1, an: 1, ft: 1}}
 
   - file: A-04.dc.html
     board: {title: "One bay: 7–8", row: titleA}
@@ -188,7 +187,7 @@ pages:
     footer: "{name} · next bay"
     banner: "The middle ladder is shared. Heat-set the new inserts and glue the magnets (CA, attracting) first."
     parts: {lb: 1, la: 1, lc: 1, fp: 1, tr: 1, dr: 1, cp: 1, bb: 2, nd: 1, an: 1, ft: 1, dc: 1, xt: 1, dp: 1, xc: 1, xs: 1, hx: 1, pp: 1, pc: 2, po: 1}
-    hardware: {jumper: 1, tie: 2, insert: 21, m3x8: 13, m3x6: 4, pt26x8: 5, pt23x8: 6, w25: 4, mag: 2}   # the new lb and la, the tray, the cap plate
+    hardware: {jumper: 1, tie: 2, insert: 21, m3x8: 13, m3x6: 4, pt26x8: 1, pt23x8: 6, mag: 2}   # the new lb and la, the tray, the cap plate
 
   - file: B-01.dc.html
     board: {title: "Next bay: 1–2", row: titleB}
@@ -208,7 +207,7 @@ pages:
     footer: "{name} · next bay"
     steps:
       - {n: 3, drawing: b3r, alt: "Row ladder onto the new base ladder", parts: {la: 1}, clic: true}
-      - {n: 4, drawing: b3t, alt: "Its tray, fitted at the bench as steps 5–14 (its plate's own layout), slides in", parts: {tr: 1, nd: 1, dc: 1, dr: 1, hx: 1}, hardware: {m3x6: 4, m3x8: 5, pt26x8: 5, pt23x8: 6, w25: 4}, clic: true}
+      - {n: 4, drawing: b3t, alt: "Its tray, fitted at the bench as steps 5–14 (its plate's own layout), slides in", parts: {tr: 1, nd: 1, dc: 1, dr: 1, hx: 1}, hardware: {m3x6: 4, m3x8: 5, pt26x8: 1, pt23x8: 6}, clic: true}
 
   - file: B-03.dc.html
     board: {title: "Next bay: 5–6", row: titleB}

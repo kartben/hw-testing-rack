@@ -12,7 +12,7 @@ M3_CLEAR = 3.4;
 M5_CLEAR = 5.5;
 M3_HEAD = [6.0, 3.0];      // DIN 912 / ISO 7380 head Ø × height (button head ~5.7)
 // The rack's four screw types (docs/printed-parts-review.md, finding 13): M3 × 8 into inserts, nuts and
-// spacers; PT 2.3 × 8 thread-forming into printed pilots; the M3 spacers; M2.5 washers
+// spacers; PT 2.3 × 8 thread-forming into printed pilots; the M3 spacers
 PT_PILOT = 1.9;            // a PT 2.3's pilot (≈ 0.8 × d)
 PT_CLEAR = 2.6;            // and its clearance hole
 

@@ -81,14 +81,15 @@ later, take its tray out first.
 1. **Node** onto the tray standoffs (4 × M3×8).  Its two left screws sit under
    the left guide: feed each one through the guide's hole above it on a
    magnetic PH bit (shaft Ø ≤ 5 mm) and drive it there, the drawer still out.
-2. **Drag chain**: cut ≈ 180 mm including the two end pieces (Olimex
-   DRAG-CHAIN-7X7).  At the bench, screw the fixed end piece to the
-   `chain_anchor` and the moving one to the `chain_foot`'s fin, each with
-   2 × PT 2.3×8 and washers, tab against the part's flat face.  Check the
-   DATA lead with a meter first: pin n to pin 9−n on all 8 ("Same direction";
-   a 1:1 lead swaps the signals and leaves the DATA board unpowered, the
-   camera's PH 8 lead the same).  Open the links, lay the lead in ([cabling.md](cabling.md))
-   and close them.
+2. **Drag chain**: at the bench, snap the 8 printed links together, each
+   one's pins into the next one's holes, all facing the same way.  Pinch the
+   `chain_anchor`'s two tongues together and slide the first link over
+   them, its holes onto their pins; push the last link's pins into the
+   `chain_foot`'s socket.
+   Check the DATA lead with a meter first: pin n to pin 9−n on all 8 ("Same
+   direction"; a 1:1 lead swaps the signals and leaves the DATA board
+   unpowered, the camera's PH 8 lead the same).  Slide the links' bars out,
+   lay the lead in ([cabling.md](cabling.md)) and slide them back.
    Anchor onto the tray: 2 × M3×8 into its inserts; plug the lead into the
    node's DATA header (J7, on its right edge).
 3. **Row power (VRACK)**: JST PH jumper (24 AWG leads, red housing into J1, rung first:

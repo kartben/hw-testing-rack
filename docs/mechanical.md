@@ -52,7 +52,7 @@ constants it reads.)
 | Rear bay cover (optional) | `covers.scad` (`PART="box4"`) | closes the drawer's rear bay from above once the bay works: `cover_box4`, a box over the standing DATA board in its cradle, either board (51 g, 1 h 42 on the H2D), a 0.8 mm skin in front of each DATA ×4 v2 port's VBUS LED and D1 (the LEDs glow through it; `cover_led_test`, a 36 × 10 mm strip with an open window, 0.8, 1.2 and closed, picks another thickness: `LED_SKIN`), vents over the board, and a notch along its front over the v2's four headers, so it lifts off with the DUT leads plugged.  A notch over each of the port wall's slots: a standing plug's overmold rises 1.2 mm over the walls' top (0.525 mm clear, SolidCraft).  It hooks over the port wall's front face (lips past the end slots, clear of the plugs) and clicks into two pockets in the rear wall's inner face: two tabs cut from the rear skirt, hinged on one side so they flex in the print plane (1.2 % for the 0.7 mm bump).  Lift it by its sides.  A hole over the chain foot's lock screw.  Printed top face down, no supports.  A sled bay's port block takes it too.  The flat `cover_lid1` over the single DATA port board is retired with that board (2026-11-01) |
 | Standalone bays (optional) | `standalone.scad` (`PART="solo_base"`, `"solo_lid"`, `"quad_base"`, `"quad_shelf"`, `"quad_lid"`, `"desk_frame"`) | one bay on a desk, out of the rack, with the same boards ([standalone.md](standalone.md)): the Solo (the node and the single DATA port board, 106 × 95.5 × 31 mm), the Quad (the node on a shelf over the standing DATA ×4 v2, 107 × 95.5 × 94 mm), both fed by a USB-C PD trigger module at 20 V on a seat at the back, and a desk frame for the rack's honeycomb plate whose dock takes either box's front feet.  Bases upright, lids top face down, the shelf and the frame flat; no supports |
 | Sled / port block | `drawer.scad` (`PART="sled"`, `"block"`) | a bay without a drag chain (`population` › `mount: sled` or `fixed`, same tray): the drawer cut 1 mm in front of its port wall.  The **sled** (its front and two flange segments at its rear; its floor ends open under the plate) slides on the same ledges, the stop screw limiting it (≈ 110 mm); unplug the DUT cable, then pull it.  The **port block** (the drawer's rear bay: port wall, DATA board, cable window) stays behind it, locked by 2 × PT 2.3×8 through the guide lips and its flanges into the ledges; its DATA lead comes straight from J7 (≈ 22 cm).  A **fixed** bay is a sled bay with 2 × PT 2.3×8 more through the sled's flanges.  The block's rear bay is the drawer's: either DATA board.  No chain, foot, anchor or magnets: ≈ €2–3.5 and the chain steps saved per bay; back to a drawer at any time |
-| Chain foot / anchor | `chain_parts.scad` | take the chain's end pieces (tab with 2 holes 8 mm apart, PT 2.3×8 + washers).  The anchor is a block outside the fixed run, on two M3 inserts in the tray; the foot carries the moving end on a fin outside the moving run and slides into the drawer's rear-open groove, locked by one PT 2.3×8 from inside the rear bay.  A printable link (and its removable bar, so the cable can be laid in) is included if you'd rather not buy chain |
+| Drag chain | `chain_parts.scad` | 8 links per drawer, each with a bar that slides out to lay the lead in, and its two ends.  The anchor, a block outside the fixed run on two M3 inserts in the tray, ends in a male stub: pinch its tongues and slide the first link onto it.  The foot slides into the drawer's rear-open groove, locked by one PT 2.3×8 from inside the rear bay, and ends in a female socket: push the last link in.  PETG; the anchor and the foot print standing on their front end, the links on their fixed bar, no supports ([below](#drag-chain)) |
 | Board plate and pegs | `board_plate.scad`, `pegs.scad` | one honeycomb plate for every board, 5 mm thick, and the clip-in pegs that hold the boards on it (stops, cams on their bases, pins, a cable bobbin), placed by `tools/plate_layout.py`: [below](#the-board-plate-and-its-pegs) |
 | Slot bin (a dense bay's) | `slot_bin.scad` | the "porte-revues", in the plate's place in a dense bay (`population` › `plate: slots`, row C): a 2.4 mm floor in the plate's footprint (its pins into it, the RESET/BOOT pin holes, the display lead's notch, 1.4 mm recesses under the ports' plugs: 1.3 under a standing overmold), a front stop at drawer y 17 (behind the display and the front's screws, 12 mm high) and seven 1.2 mm walls 40 mm high to y 105: six lanes of 21.0 mm, lane k (from the left) for the DATA ×6's port k.  Its boards stand on edge, USB to the port wall, on the edge nearer their USB; the tilt slides them to the stop, a thin one leans on a wall.  Any board up to 19.8 mm thick overall (`boards.yaml` › `on_edge`), 86.5 long, 82 tall (2.7 under the cap plate in a 120 mm row); behind the walls a cable zone where each straight 15 cm cable reaches its port.  No Dupont in these bays: a board that needs wires goes to a plate bay.  Printed as it stands, no supports.  Checked in SolidCraft with the drawer, its front and display, the cradle, the DATA ×6, six USB-IF maximum overmolds and the largest board in every lane |
 
@@ -83,32 +83,23 @@ It prints poorly: the tab sags.
 
 ### Drag chain
 
-The reference is Olimex's DRAG-CHAIN-7X7 (€4/m): 7 × 7 mm inside, links
-that open on both sides, so the DATA lead can be laid in (its PH plugs,
-12 mm wide, do not pass through).  Olimex publishes only the inner size;
-the model takes the outer size (13.5 × 10.2 mm) and the end pieces (a tab
-with 2 holes 8 mm apart) from Electrokit's listing of the same generic chain
-(41017996).  The bend radius is not published anywhere: the model keeps
-R18.  **Measure the chain on arrival** and set `config/rack.yaml › chain`:
-`outer`, `radius`, `end_holes` and `end_length`, the rigid length of an end
-piece from its mouth to its pivot on the chain.  Olimex sells it by the metre
-and, like every seller of this generic chain, with one pair of end pieces per
-metre; it does not sell them alone, so the other drawers' pairs come from
-AliExpress (see the BOM).
+The chain is printed in PETG: 7 × 7 mm inside, 13.5 × 10.2 mm outside, a
+16 mm pitch, 8 links per drawer.  Each link has a bar that slides out, so
+the DATA lead can be laid in (its PH plugs, 12 mm wide, do not pass
+through).  The anchor and the foot carry the chain's two end joints: the
+anchor ends in a male stub, the foot in a female socket.  Their last plates
+are two 13 mm tongues that flex as the pins snap in.
 
-The chain lies flat in the plenum, its side plates horizontal, so the end
-pieces' tabs stand vertical on the outer faces of the U: the fixed one
-against the anchor block, the moving one against the foot's fin (2 × PT 2.3×8
-and washers each).  The runs are 36 mm apart (2 × R), 13.5 mm tall from 3 mm
-above the tray floor, under the drawer with 6.5 mm to spare; low rails keep
-them straight.  An end piece cannot bend, so it must stay in a straight run
-over the whole stroke: the moving end with the drawer closed, the fixed end
-with it open.  That sets the moving end's mouth 26 mm in front of the bend
-(157 mm from the drawer front), and the U still clears the tray's rear wall
-by 1.9 mm.  `lib/carrier.scad` asserts all three, so a measured chain that
-does not fit stops the build instead of printing parts that clash.  Checked
-in Blender over the 140 mm stroke: the chain, the anchor, the foot, the
-drawer, the node and the DUT plug never overlap.
+The chain lies flat in the plenum, its side plates horizontal.  The runs are
+36 mm apart (2 × R), 13.5 mm tall from 3 mm above the tray floor, under the
+drawer with 6.5 mm to spare; low rails keep them straight.  Each end is
+rigid for 26 mm behind its mouth (`end_length`), so it must stay in a
+straight run over the whole stroke: the moving end with the drawer closed,
+the fixed end with it open.  That sets the moving end's mouth 26 mm in front
+of the bend (157 mm from the drawer front), and the U still clears the
+tray's rear wall by 1.9 mm.  `lib/carrier.scad` asserts all three, so a
+change to `config/rack.yaml › chain` that does not fit stops the build
+instead of printing parts that clash.
 
 ### The board plate and its pegs
 

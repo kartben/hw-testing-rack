@@ -7,15 +7,14 @@ Configuration: **12 bays** (4 columns × 3 rows) in the panel frame. Prices are 
 |---|---:|
 | Electronics | 1,016 |
 | Cables | 178 |
-| Printed parts | 88 |
+| Printed parts | 90 |
 | Cameras | 73 |
 | Power | 58 |
-| Motion | 29 |
-| Fasteners | 22 |
+| Fasteners | 20 |
 | Analyzer | 7 |
-| **Total** | **1,471** |
+| **Total** | **1,442** |
 
-≈ **€123 per bay** all-in.
+≈ **€120 per bay** all-in.
 
 Full line-item list: [`rack-bom.csv`](rack-bom.csv) · per-board JLCPCB files: `electronics/<board>/fab/` · interactive table: the viewer's BOM page.
 
@@ -138,8 +137,10 @@ One rack (12 bay-node, 1 power-hub, 10 data-port-x6, 2 camera-pod, 1 data-port-x
 | camera_screw | 2 | 0.2 | `mechanical/stl/camera_screw.stl` |
 | cap_plate | 2 | 40.0 | `mechanical/stl/cap_plate.stl` |
 | cap_plate_right | 2 | 40.0 | `mechanical/stl/cap_plate_right.stl` |
-| chain_anchor | 11 | 1.4 | `mechanical/stl/chain_anchor.stl` |
-| chain_foot | 11 | 1.4 | `mechanical/stl/chain_foot.stl` |
+| chain_anchor | 11 | 2.8 | `mechanical/stl/chain_anchor.stl` |
+| chain_bar | 88 | – | `mechanical/stl/chain_bar.stl` |
+| chain_foot | 11 | 2.7 | `mechanical/stl/chain_foot.stl` |
+| chain_link | 88 | 0.7 | `mechanical/stl/chain_link.stl` |
 | clip_cap_left | 1 | 1.0 | `mechanical/stl/clip_cap_left.stl` |
 | clip_cap_middle | 3 | 1.3 | `mechanical/stl/clip_cap_middle.stl` |
 | clip_cap_right | 1 | 1.0 | `mechanical/stl/clip_cap_right.stl` |
@@ -442,17 +443,14 @@ One rack (12 bay-node, 1 power-hub, 10 data-port-x6, 2 camera-pod, 1 data-port-x
 | Electronics | Economic PCBA, 2 panels: setup, stencil, extended parts, SMT, special components | 1  | 83.90 | 83.90 | JLCPCB quote 2026-11-01, adjusted |
 | Electronics | Components data-port-x4-panel: JLC quote minus the catalogue prices above | 1  | 4.31 | 4.31 | JLCPCB quote 2026-11-01, adjusted |
 | Electronics | JLCPCB shipping: every board in one cart | 1  | 31.28 | 31.28 | JLCPCB |
-| Printed parts | PETG filament | 4.4 kg | 20.00 | 88.00 | any |
+| Printed parts | PETG filament | 4.5 kg | 20.00 | 90.00 | any |
 | Printed parts | Rear bay covers (optional) | 12  | 0.00 | 0.00 | printed |
 | Fasteners | M3 heat-set insert, 5.7 mm (generic brass, Ruthex-compatible holes) | 158  | 0.03 | 4.74 | AliExpress (bulk) / Ruthex |
 | Fasteners | M3 square nut, DIN 562 (5.5 × 5.5 × 1.8) | 80  | 0.02 | 1.60 | AliExpress (bulk) |
 | Fasteners | M3×8 pan head, Phillips (ISO 7045): rear braces, chain anchor, node PCB, power box lid, camera pods, the DATA board's cradle | 178  | 0.02 | 3.56 | AliExpress (bulk) |
 | Fasteners | M3 male-female hex spacer, 12 mm + 6 mm thread, brass (≤ 5.5 mm AF) | 4  | 0.10 | 0.40 | AliExpress (bulk) |
-| Fasteners | PT 2.3×8 pan head, thread-forming for plastics (M2.3×8 "ST", head ≤ Ø4.5): every printed pilot.  A drawer bay: the foot lock, 4 for the chain's end pieces, the guide lip's stop; a sled bay: its stop and 2 port-block locks (and 2 sled locks if fixed); every bay: 5 for the strip over its DATA board's receptacles (its cradle takes M3 × 8 into inserts), 2 that pull its front onto the drawer from inside | 153  | 0.02 | 3.06 | AliExpress (bulk, HZYUEGOU: M2.3×8 self-tapping pan head, stainless, ≈ €2.13 / 100) |
+| Fasteners | PT 2.3×8 pan head, thread-forming for plastics (M2.3×8 "ST", head ≤ Ø4.5): every printed pilot.  A drawer bay: the foot lock and the guide lip's stop; a sled bay: its stop and 2 port-block locks (and 2 sled locks if fixed); every bay: 5 for the strip over its DATA board's receptacles (its cradle takes M3 × 8 into inserts), 2 that pull its front onto the drawer from inside | 109  | 0.02 | 2.18 | AliExpress (bulk, HZYUEGOU: M2.3×8 self-tapping pan head, stainless, ≈ €2.13 / 100) |
 | Fasteners | M2×5 pan head, ISO 7045 (the front display: 4 through its frame into the module's stand-offs, from behind) | 48  | 0.02 | 0.96 | AliExpress (bulk) |
-| Fasteners | M2.5 washer, DIN 125 (chain end pieces: their tab holes can be 4.3 mm) | 44  | 0.01 | 0.44 | AliExpress (bulk) |
-| Motion | Drag chain 7×7 mm, links open on both sides (outer 13.5 × 10.2 mm, R18), ≈ 180 mm per drawer with its two end pieces | 3 m | 4.00 | 12.00 | Olimex DRAG-CHAIN-7X7 |
-| Motion | End pieces for 7×7 chain (pair: tab with 2 holes 8 mm apart), the drawers beyond one pair per metre of chain | 8  | 2.17 | 17.36 | AliExpress 1005003181041939, "7x7mm" (or one more metre of chain per pair) |
 | Cables | JST PH 8-pin lead, pin n ↔ pin 9−n (flat, no twist), 50 cm, lot of 5 (DATA leads: node J7 → drag chain → DATA board; camera leads: node J6 → pod J1) | 3 lot | 4.50 | 13.50 | AliExpress https://www.aliexpress.com/item/1005008045292937.html, "Same direction", 8P, Length50CM |
 | Cables | JST PH pre-crimped lead ASPHSPH24K152, 152 mm, 24 AWG UL1007, SPH-002T-P0.5S at both ends (row cables: the 9 bay-to-bay jumpers, 6 a cable) | 58  | 0.27 | 15.43 | Digi-Key FR 455-3082-ND (or Mouser FR) |
 | Cables | JST PH pre-crimped lead ASPHSPH24K305, 305 mm, 24 AWG UL1007, SPH-002T-P0.5S at both ends (row cables: the feed to row A, 6 a cable) | 8  | 0.44 | 3.52 | Digi-Key FR 455-3083-ND (or Mouser FR) |

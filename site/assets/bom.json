@@ -4519,11 +4519,11 @@
 "group": "filament",
 "item": "PETG filament",
 "supplier": "any",
-"qty": 4.4,
+"qty": 4.5,
 "unit": "kg",
 "unit_eur": 20.0,
-"notes": "≈4.0 kg estimated + 10 % waste, 255 parts",
-"ext_eur": 88.0
+"notes": "≈4.1 kg estimated + 10 % waste, 431 parts",
+"ext_eur": 90.0
 },
 {
 "category": "Printed parts",
@@ -4578,13 +4578,13 @@
 },
 {
 "category": "Fasteners",
-"item": "PT 2.3×8 pan head, thread-forming for plastics (M2.3×8 \"ST\", head ≤ Ø4.5): every printed pilot.  A drawer bay: the foot lock, 4 for the chain's end pieces, the guide lip's stop; a sled bay: its stop and 2 port-block locks (and 2 sled locks if fixed); every bay: 5 for the strip over its DATA board's receptacles (its cradle takes M3 × 8 into inserts), 2 that pull its front onto the drawer from inside",
+"item": "PT 2.3×8 pan head, thread-forming for plastics (M2.3×8 \"ST\", head ≤ Ø4.5): every printed pilot.  A drawer bay: the foot lock and the guide lip's stop; a sled bay: its stop and 2 port-block locks (and 2 sled locks if fixed); every bay: 5 for the strip over its DATA board's receptacles (its cradle takes M3 × 8 into inserts), 2 that pull its front onto the drawer from inside",
 "supplier": "AliExpress (bulk, HZYUEGOU: M2.3×8 self-tapping pan head, stainless, ≈ €2.13 / 100)",
-"qty": 153,
+"qty": 109,
 "unit_eur": 0.02,
 "notes": "pilots Ø1.9 (lib/common.scad › PT_PILOT), clearance Ø2.6; a PT 2.6's Ø5 head would rub the drawer's wall at the guide lips (lib/carrier.scad › LIP_SCREW, checked in SolidCraft)",
 "unit": "pcs",
-"ext_eur": 3.06
+"ext_eur": 2.18
 },
 {
 "category": "Fasteners",
@@ -4595,35 +4595,6 @@
 "notes": "the stand-offs' thread and depth aren't given (Waveshare 31122): check on arrival (config/rack.yaml › drawer.display.screw)",
 "unit": "pcs",
 "ext_eur": 0.96
-},
-{
-"category": "Fasteners",
-"item": "M2.5 washer, DIN 125 (chain end pieces: their tab holes can be 4.3 mm)",
-"supplier": "AliExpress (bulk)",
-"qty": 44,
-"unit_eur": 0.01,
-"unit": "pcs",
-"ext_eur": 0.44
-},
-{
-"category": "Motion",
-"item": "Drag chain 7×7 mm, links open on both sides (outer 13.5 × 10.2 mm, R18), ≈ 180 mm per drawer with its two end pieces",
-"supplier": "Olimex DRAG-CHAIN-7X7",
-"qty": 3,
-"unit": "m",
-"unit_eur": 4.0,
-"notes": "open the links to lay the DATA lead in (its PH plugs, 12 mm wide, do not pass a 7×7 channel); Olimex publishes only the inner size: outer size and end holes from Electrokit 41017996, measure the bend radius and the end pieces on arrival (config/rack.yaml › chain)",
-"ext_eur": 12.0
-},
-{
-"category": "Motion",
-"item": "End pieces for 7×7 chain (pair: tab with 2 holes 8 mm apart), the drawers beyond one pair per metre of chain",
-"supplier": "AliExpress 1005003181041939, \"7x7mm\" (or one more metre of chain per pair)",
-"qty": 8,
-"unit_eur": 2.17,
-"notes": "Olimex does not sell them alone; this generic chain ships with one pair per metre.  The listing is for the non-opening 7×7 type: check one on the open links before buying the lot",
-"unit": "pcs",
-"ext_eur": 17.36
 },
 {
 "category": "Cables",
@@ -4895,15 +4866,14 @@
 ],
 "by_category": {
 "Electronics": 1015.8599999999993,
-"Printed parts": 88.0,
-"Fasteners": 21.75,
-"Motion": 29.36,
+"Printed parts": 90.0,
+"Fasteners": 20.43,
 "Cables": 177.9,
 "Analyzer": 7.0,
 "Power": 58.0,
 "Cameras": 73.06
 },
-"total_eur": 1470.93,
+"total_eur": 1442.25,
 "prints": [
 {
 "part": "bay_label_a1",
@@ -5139,16 +5109,30 @@
 {
 "part": "chain_anchor",
 "qty": 11,
-"grams_each": 1.4,
-"grams_total": 15.1,
+"grams_each": 2.8,
+"grams_total": 30.9,
 "stl": "mechanical/stl/chain_anchor.stl"
+},
+{
+"part": "chain_bar",
+"qty": 88,
+"grams_each": 0.0,
+"grams_total": 4.4,
+"stl": "mechanical/stl/chain_bar.stl"
 },
 {
 "part": "chain_foot",
 "qty": 11,
-"grams_each": 1.4,
-"grams_total": 15.7,
+"grams_each": 2.7,
+"grams_total": 29.6,
 "stl": "mechanical/stl/chain_foot.stl"
+},
+{
+"part": "chain_link",
+"qty": 88,
+"grams_each": 0.7,
+"grams_total": 61.5,
+"stl": "mechanical/stl/chain_link.stl"
 },
 {
 "part": "clip_cap_left",

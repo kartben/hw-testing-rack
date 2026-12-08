@@ -120,15 +120,19 @@ PLATES = {
                                         for i, s in enumerate(("left", "middle", "right"))]),
     "covers_petg": ("petg", [BLACK], 1, [obj("cover_1", [("cover_box4", 1, 0)], 165, 120),
                                          obj("cover_2", [("cover_box4", 1, 0)], 165, 200)]),
+    # the two drawers' drag chains: anchor, foot, 8 links and their bars each
+    "chain_petg": ("petg", [BLACK], 1, [
+        *[obj(f"anchor_{k + 1}", [("chain_anchor", 1, 0)], 95 + 30 * k, 205) for k in range(2)],
+        *[obj(f"foot_{k + 1}", [("chain_foot", 1, 0)], 155 + 25 * k, 205) for k in range(2)],
+        *[obj(f"link_{k + 1}", [("chain_link", 1, 0)], 100 + 40 * (k % 4), 110 + 22 * (k // 4)) for k in range(16)],
+        *[obj(f"bar_{k + 1}", [("chain_bar", 1, 0)], 100 + 10 * (k % 8), 230 + 14 * (k // 8)) for k in range(16)]]),
     # A1 (left latch) and A2 (right latch)
     "tray": ("pla", [BLACK], 1, [obj("tray", [("tray", 1, 0)], 165, 160)]),
     "tray_right": ("pla", [BLACK], 1, [obj("tray_right", [("tray_right", 1, 0)], 165, 160)]),
     "drawer": ("pla", [BLACK], 1, [obj("drawer", [("drawer", 1, 0)], 165, 160)]),
     "drawer_fronts": ("pla", [BLACK], 1, [
         obj("drawer", [("drawer", 1, 0)], 84, 160),
-        obj("front_1", [("drawer_front_plain", 1, 90)], 185, 160), obj("front_2", [("drawer_front_plain", 1, 90)], 232, 160),
-        obj("foot_1", [("chain_foot", 1, 0)], 275, 70), obj("foot_2", [("chain_foot", 1, 0)], 300, 70),
-        obj("anchor_1", [("chain_anchor", 1, 0)], 275, 115), obj("anchor_2", [("chain_anchor", 1, 0)], 300, 115)]),
+        obj("front_1", [("drawer_front_plain", 1, 90)], 185, 160), obj("front_2", [("drawer_front_plain", 1, 90)], 232, 160)]),
     "plate_slot_bin": ("pla", [BLACK], 1, [obj("plate", [("plate", 1, 0)], 85, 160),
                                            obj("slot_bin", [("slot_bin", 1, 0)], 245, 160)]),
     "floor_plate": ("pla", [BLACK], 1, [obj("floor_plate", [("floor_plate", 1, 0)], 165, 160)]),

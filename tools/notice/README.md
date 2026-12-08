@@ -114,13 +114,12 @@ line.  After `run.py`:
   A1), the hub on its standoffs; the charger, its USB-C cable and the row
   feed are simple bodies (`notice.py`, `charger_shape`, `pd_cable_shape`,
   `feed_shape`).
-* **Bought parts in the bay**: the drag chain (Olimex 7 × 7) is drawn with
-  `chain_parts.scad`'s link and removable bar at its size, pinned along the
-  centre line `config/rack.yaml` › `chain` gives between its two rigid end
-  pieces (closed, open, or its bars pulled out); the PH 8 DATA lead from
-  the node's vertical J7 through the chain into the DATA ×6's J1 on its rear
-  face, along the viewer's route (`chain_shape`, `chain_ends_shape`,
-  `data_lead_shape`).  Cables are swept splines (`pipe`:
+* **The drag chain and its lead**: `chain_parts.scad`'s links and bars,
+  pinned along the centre line `config/rack.yaml` › `chain` gives between
+  the anchor's and the foot's end joints (closed, open, or its bars pulled
+  out); the PH 8 DATA lead from the node's vertical J7 through the chain
+  into the DATA ×6's J1 on its rear face, along the viewer's route
+  (`chain_shape`, `data_lead_shape`).  Cables are swept splines (`pipe`:
   one sweep, or a few fused end to end where OpenCASCADE refuses the whole).
 * **The row cable from the board.**  `notice.yaml` › `row_cable` names the two
   connectors (node 0's out, node 1's in); their pin count and position come
