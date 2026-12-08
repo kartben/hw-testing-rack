@@ -175,7 +175,7 @@ One rack (12 bay-node, 1 power-hub, 10 data-port-x6, 2 camera-pod, 1 data-port-x
 | power_box_base | 1 | 35.2 | `mechanical/stl/power_box_base.stl` |
 | power_box_labels | 1 | 0.1 | `mechanical/stl/power_box_labels.stl` |
 | power_box_lid | 1 | 15.2 | `mechanical/stl/power_box_lid.stl` |
-| slot_bin | 4 | 56.7 | `mechanical/stl/slot_bin.stl` |
+| slot_bin | 4 | 57.1 | `mechanical/stl/slot_bin.stl` |
 | tray | 6 | 83.3 | `mechanical/stl/tray.stl` |
 | tray_right | 6 | 83.2 | `mechanical/stl/tray_right.stl` |
 | x4_cradle | 12 | 13.7 | `mechanical/stl/x4_cradle.stl` |

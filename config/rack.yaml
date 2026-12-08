@@ -98,6 +98,9 @@ drawer:
     floor: 2.4           # over the drawer floor: the plate's pins (2.2) go into it
     recess: 1.4          # under the ports' plugs, the plate's recesses (port_recess) this deep: 1.3 under an overmold
     wall: 1.2            # its end walls and five dividers: six lanes of 21.0
+    root: 1.5            # a round this radius in each wall's foot, on its lanes' sides: printed standing, a wall
+                         # pushed sideways breaks at its foot along a layer.  0.6 wide 0.3 over the floor, so a
+                         # 19.8 mm board's parts clear it (rackcfg.DENSE_CLEAR)
     front: [17.0, 12.0]  # its front stop: drawer y of its front face, height over the floor (behind the display's
                          # PCB and the front's screws)
     dividers: [105.0, 40.0]  # their rear end (drawer y) and height over the floor: past the longest board (a

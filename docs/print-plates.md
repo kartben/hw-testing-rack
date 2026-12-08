@@ -29,18 +29,19 @@ bridges at 90 % flow and 25 mm/s, and sparse infill at 8000 mm/s².
 | `covers_petg` | `cover_box4` ×2 | PETG black | 1 | 2 h 09 | 106.0 |
 | `chain_petg` | `chain_anchor` ×2, `chain_foot` ×2, `chain_link` ×16, `chain_bar` ×16 | PETG black | 1 | 1 h 40 | 34.2 |
 | `chain_test_petg` | `chain_anchor`, `chain_foot`, `chain_link` ×2, `chain_bar` ×2 | PETG black | test | 0 h 43 | 9.8 |
+| `slot_bin_petg` | `slot_bin` | PETG black | 1 | 2 h 01 | 81.4 |
 | `tray` | `tray` | PLA black | 1 | 3 h 30 | 121.2 |
 | `tray_right` | `tray_right` | PLA black | 1 | 3 h 30 | 120.9 |
 | `drawer` | `drawer` | PLA black | 1 | 1 h 24 | 54.3 |
 | `drawer_fronts` | `drawer`, `drawer_front_plain` ×2 | PLA black | 1 | 2 h 24 | 87.6 |
-| `plate_slot_bin` | `plate`, `slot_bin` | PLA black | 1 | 4 h 05 | 141.7 |
+| `plate` | `plate` | PLA black | 1 | 2 h 13 | 57.8 |
 | `floor_plate` | `floor_plate` | PLA black | 1 | 1 h 47 | 59.0 |
 | `floor_plate_right` | `floor_plate_right` | PLA black | 1 | 1 h 47 | 59.0 |
 | `cap_plate` | `cap_plate` | PLA black | 1 | 1 h 49 | 60.7 |
 | `cap_plate_right` | `cap_plate_right` | PLA black | 1 | 1 h 49 | 60.7 |
 | `power_box` | `power_box_base`, `bay_label_a1`, `bay_label_a2` | PLA black + white | 1 | 2 h 15 | 64.4 |
 | `power_box_lid` | `power_box_lid` | PLA black | 1 | 0 h 39 | 21.2 |
-| **All** | | | | **45 h 12** | **1439** |
+| **All** | | | | **45 h 22** | **1436** |
 
 Times and weights are Bambu Studio's estimates.  "All" counts each plate as
 many times as its copies.  Print `chain_test_petg` before `chain_petg`: one

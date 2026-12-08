@@ -131,6 +131,8 @@ PLATES = {
         obj("anchor", [("chain_anchor", 1, 0)], 140, 160), obj("foot", [("chain_foot", 1, 0)], 165, 160),
         *[obj(f"link_{k + 1}", [("chain_link", 1, 0)], 195, 149 + 22 * k) for k in range(2)],
         *[obj(f"bar_{k + 1}", [("chain_bar", 1, 0)], 220 + 10 * k, 160) for k in range(2)]]),
+    # A2's slot bin: PETG, its thin walls stand on the bed, their feet across the layers
+    "slot_bin_petg": ("petg", [BLACK], 1, [obj("slot_bin", [("slot_bin", 1, 0)], 165, 160)]),
     # A1 (left latch) and A2 (right latch)
     "tray": ("pla", [BLACK], 1, [obj("tray", [("tray", 1, 0)], 165, 160)]),
     "tray_right": ("pla", [BLACK], 1, [obj("tray_right", [("tray_right", 1, 0)], 165, 160)]),
@@ -138,8 +140,7 @@ PLATES = {
     "drawer_fronts": ("pla", [BLACK], 1, [
         obj("drawer", [("drawer", 1, 0)], 84, 160),
         obj("front_1", [("drawer_front_plain", 1, 90)], 185, 160), obj("front_2", [("drawer_front_plain", 1, 90)], 232, 160)]),
-    "plate_slot_bin": ("pla", [BLACK], 1, [obj("plate", [("plate", 1, 0)], 85, 160),
-                                           obj("slot_bin", [("slot_bin", 1, 0)], 245, 160)]),
+    "plate": ("pla", [BLACK], 1, [obj("plate", [("plate", 1, 0)], 165, 160)]),   # A1's
     "floor_plate": ("pla", [BLACK], 1, [obj("floor_plate", [("floor_plate", 1, 0)], 165, 160)]),
     "floor_plate_right": ("pla", [BLACK], 1, [obj("floor_plate_right", [("floor_plate_right", 1, 0)], 165, 160)]),
     "cap_plate": ("pla", [BLACK], 1, [obj("cap_plate", [("cap_plate", 1, 0)], 165, 160)]),
