@@ -130,12 +130,13 @@ def part_jobs(rack) -> list[tuple[str, str, dict]]:
         ("chain_anchor", "parts/chain_parts.scad", {"PART": "anchor"}),
         ("chain_link", "parts/chain_parts.scad", {"PART": "link"}),
         ("chain_bar", "parts/chain_parts.scad", {"PART": "bar"}),
-        # test links, other ways to close the U's outside (chain_parts.scad › CLOSE): a hinged bar, soft and firm,
-        # and a slot between two lips, 2 and 2.5 mm; one and two dots on the fixed bar
+        # test links, other ways to close the U's outside (chain_parts.scad › CLOSE): a hinged bar, soft and firm
+        # (one and two dots on the fixed bar), and a slot between two lips for 24 AWG wires (Ø 1.4), pressed in
+        # one by one: 1, 1.2 and 1.4 mm (one, two and three dots)
         *[(f"chain_link_hinge_{n}", "parts/chain_parts.scad", {"PART": "link", "CLOSE": "hinge", "HINGE_T": t, "TOOTH": d, "MARKS": m})
           for n, t, d, m in (("soft", 0.4, 0.9, 1), ("firm", 0.6, 1.2, 2))],
         *[(f"chain_link_slot_{n}", "parts/chain_parts.scad", {"PART": "link", "CLOSE": "slot", "SLOT_W": w, "MARKS": m})
-          for n, w, m in (("2", 2.0, 1), ("2_5", 2.5, 2))],
+          for n, w, m in (("1", 1.0, 1), ("1_2", 1.2, 2), ("1_4", 1.4, 3))],
         ("plate", "parts/board_plate.scad", {}),                                # the honeycomb plate
         ("slot_bin", "parts/slot_bin.scad", {}),                                # a dense bay's bin, in its place
         ("camera_pod", "parts/camera_pod.scad", {"PART": "pod"}),

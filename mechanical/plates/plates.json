@@ -79,8 +79,14 @@
  },
  "chain_closure_test_petg": {
   "copies": 0,
-  "time_s": 1008,
-  "grams": 5.2,
+  "time_s": 766,
+  "grams": 2.7,
+  "outside": false
+ },
+ "chain_slot_test_petg": {
+  "copies": 0,
+  "time_s": 876,
+  "grams": 3.9,
   "outside": false
  },
  "slot_bin_petg": {

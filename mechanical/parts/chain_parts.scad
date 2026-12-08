@@ -17,12 +17,13 @@ PART = "foot";
 //   "bar"    a bar that slides into two pockets from the outside (PART = "bar")
 //   "hinge"  a bar printed in place on a film hinge, HINGE_T thick (2 or 3 layers), along the lower plate's outer
 //            edge: lift its free end with a fingernail, lay the lead in, push it shut.  A tooth on the free end,
-//            TOOTH deep into the channel, swings against the upper plate's face on the way: it clicks shut
-//   "slot"   a lip off each plate, SLOT_W apart: press the lead in through the slot
+//            TOOTH deep into the channel: about 20° open, its corner overlaps the upper plate's face by 0.10 mm
+//            (TOOTH 0.9, HINGE_T 0.4) to 0.17 mm (1.2, 0.6), and that snag is all that holds it shut
+//   "slot"   a lip off each plate, SLOT_W apart: press the lead's wires (24 AWG, Ø 1.4) in through the slot, one by one
 CLOSE = "bar";
 HINGE_T = 0.4;
 TOOTH = 0.9;
-SLOT_W = 2.5;
+SLOT_W = 1.2;
 MARKS = 0;                            // dots on the fixed bar, to tell the test links apart
 TONGUE = [6, 10];                     // X × Y of the foot's tongue in the drawer's groove
 TONGUE_H = 2.1;                       // the groove is 2.3 deep
