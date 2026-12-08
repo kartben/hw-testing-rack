@@ -28,6 +28,7 @@ bridges at 90 % flow and 25 mm/s, and sparse infill at 8000 mm/s².
 | `clips_petg` | `clip_floor_left`, `clip_floor_middle`, `clip_floor_right`, `clip_cap_left`, `clip_cap_middle`, `clip_cap_right` | PETG black | 1 | 0 h 22 | 9.4 |
 | `covers_petg` | `cover_box4` ×2 | PETG black | 1 | 2 h 09 | 106.0 |
 | `chain_petg` | `chain_anchor` ×2, `chain_foot` ×2, `chain_link` ×16, `chain_bar` ×16 | PETG black | 1 | 1 h 40 | 34.2 |
+| `chain_test_petg` | `chain_anchor`, `chain_foot`, `chain_link` ×2, `chain_bar` ×2 | PETG black | test | 0 h 43 | 9.8 |
 | `tray` | `tray` | PLA black | 1 | 3 h 30 | 121.2 |
 | `tray_right` | `tray_right` | PLA black | 1 | 3 h 30 | 120.9 |
 | `drawer` | `drawer` | PLA black | 1 | 1 h 24 | 54.3 |
@@ -42,7 +43,9 @@ bridges at 90 % flow and 25 mm/s, and sparse infill at 8000 mm/s².
 | **All** | | | | **45 h 12** | **1439** |
 
 Times and weights are Bambu Studio's estimates.  "All" counts each plate as
-many times as its copies.
+many times as its copies.  Print `chain_test_petg` before `chain_petg`: one
+short chain, to check that the links snap together, onto the anchor and into
+the foot, and that their bars hold.  If it works, its parts go in a drawer.
 
 After changing a part, rebuild its STL (`python tools/build.py stl`), then
 the plates: `python tools/plates.py`.  `--slice` also updates the times and

@@ -71,6 +71,12 @@
   "grams": 34.2,
   "outside": false
  },
+ "chain_test_petg": {
+  "copies": 0,
+  "time_s": 2602,
+  "grams": 9.8,
+  "outside": false
+ },
  "tray": {
   "copies": 1,
   "time_s": 12658,

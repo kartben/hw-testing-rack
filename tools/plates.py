@@ -126,6 +126,11 @@ PLATES = {
         *[obj(f"foot_{k + 1}", [("chain_foot", 1, 0)], 155 + 25 * k, 205) for k in range(2)],
         *[obj(f"link_{k + 1}", [("chain_link", 1, 0)], 100 + 40 * (k % 4), 110 + 22 * (k // 4)) for k in range(16)],
         *[obj(f"bar_{k + 1}", [("chain_bar", 1, 0)], 100 + 10 * (k % 8), 230 + 14 * (k // 8)) for k in range(16)]]),
+    # one short chain to try first: the anchor, the foot, 2 links and their bars
+    "chain_test_petg": ("petg", [BLACK], 0, [
+        obj("anchor", [("chain_anchor", 1, 0)], 140, 160), obj("foot", [("chain_foot", 1, 0)], 165, 160),
+        *[obj(f"link_{k + 1}", [("chain_link", 1, 0)], 195, 149 + 22 * k) for k in range(2)],
+        *[obj(f"bar_{k + 1}", [("chain_bar", 1, 0)], 220 + 10 * k, 160) for k in range(2)]]),
     # A1 (left latch) and A2 (right latch)
     "tray": ("pla", [BLACK], 1, [obj("tray", [("tray", 1, 0)], 165, 160)]),
     "tray_right": ("pla", [BLACK], 1, [obj("tray_right", [("tray_right", 1, 0)], 165, 160)]),
@@ -334,7 +339,7 @@ def table() -> str:
         parts = ", ".join(f"`{p}`" + (f" ×{c}" if c > 1 else "") for p, c in counts.items())
         fil = ("PETG" if preset == "petg" else "PLA") + " " + " + ".join({BLACK: "black", WHITE: "white", CLEAR: "clear"}[c] for c in colours)
         s = summary.get(n, {})
-        rows.append(f"| `{n}` | {parts} | {fil} | {copies or 'spare'} | {hm(s['time_s']) if s else ''} | {s.get('grams', '')} |")
+        rows.append(f"| `{n}` | {parts} | {fil} | {copies or ('test' if '_test' in n else 'spare')} | {hm(s['time_s']) if s else ''} | {s.get('grams', '')} |")
         if s:
             total_s += s["time_s"] * copies
             total_g += s["grams"] * copies
