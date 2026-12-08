@@ -185,14 +185,14 @@ At the bench:
 At the rack, the bay's drawer pulled out (a closed drawer and its DUT cable
 leave no room for the hand):
 
-3. The pod under the ceiling, 2 × M3×8 on a diagonal into the camera inserts
-   (the tray above, or the cap plate).
+3. The pod under the ceiling, 2 × M3×8 into the front-left and rear-right
+   camera inserts (the tray above, or the cap plate: its front-right square).
 4. The XH → Dupont cable onto J2 by name and into the Mega's side.  Only now:
    the XH plug sits right under the front-left screw.
 5. The lead ([cabling.md](cabling.md)) into the bay's own node (J6), back
    through the plenum and the tray's rear slot, straight up behind the tray,
    forwards under the ceiling (a cable tie every ~5 cm) and into the board's
-   J1.  Only once the pod is screwed: its plug covers the rear-left screw.
+   J1.
 
 To change the camera: unplug the XH and J1, take the pod down (2 × M3), and
 turn the screw out.
