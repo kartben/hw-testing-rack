@@ -101,6 +101,9 @@ drawer:
     root: 1.5            # a round this radius in each wall's foot, on its lanes' sides: printed standing, a wall
                          # pushed sideways breaks at its foot along a layer.  0.6 wide 0.3 over the floor, so a
                          # 19.8 mm board's parts clear it (rackcfg.DENSE_CLEAR)
+    stop_root: 3.0       # the same where each wall rises past the front stop's top, in the stop's thickness only: the
+                         # walls' layers start alone there.  A board against the stop meets it only by a part past
+                         # its front edge
     front: [17.0, 12.0]  # its front stop: drawer y of its front face, height over the floor (behind the display's
                          # PCB and the front's screws)
     dividers: [105.0, 40.0]  # their rear end (drawer y) and height over the floor: past the longest board (a

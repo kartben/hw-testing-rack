@@ -707,6 +707,7 @@ def scad_config(rack: Rack) -> str:
         "SLOT_BIN_RECESS": rack.drawer["slot_bin"]["recess"],
         "SLOT_BIN_WALL": rack.drawer["slot_bin"]["wall"],
         "SLOT_BIN_ROOT": rack.drawer["slot_bin"]["root"],
+        "SLOT_BIN_STOP_ROOT": rack.drawer["slot_bin"]["stop_root"],
         "SLOT_BIN_FRONT": rack.drawer["slot_bin"]["front"],
         "SLOT_BIN_DIVIDERS": rack.drawer["slot_bin"]["dividers"],
         "SLOT_BIN_LANES": [[round(c, 3) for c in l_] for l_ in rack.slot_lanes()],
