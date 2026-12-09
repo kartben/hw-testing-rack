@@ -11,8 +11,13 @@
  * and a script share the camera.  The port has its own access right
  * ("camera"), checked on accept and by the packet filter (access.c).
  *
- * Optional: without a camera (its driver finds nothing on SPI) the port
- * answers 503, /api/camera says so and the node runs as before.
+ * Optional: without a camera the port answers 503, /api/camera says so and
+ * the node runs as before.  The camera can come and go while the node runs:
+ * its ID register is read at boot, every CAMERA_PROBE_MS while nobody
+ * watches, when a frame fails and when a client comes while it is missing.
+ * The driver starts (deferred init, bay_node.dtsi) the first time an ID
+ * answers; a camera plugged back gets its format and settings again, as
+ * it lost them with its power.
  *
  * Frames land in two buffers in PSRAM, each large enough for a whole frame,
  * so the Mega's FIFO comes over in one read.  A frame larger than a buffer
@@ -52,6 +57,7 @@
 #include <zephyr/devicetree.h>
 #include <zephyr/drivers/led.h>
 #include <zephyr/net/socket.h>
+#include <zephyr/drivers/spi.h>
 #include <zephyr/settings/settings.h>
 #include <zephyr/sys/atomic.h>
 #include <zephyr/video/video.h>
@@ -74,6 +80,19 @@ static const struct device *const light_dev;
 
 /* The driver's work queue (video_arducam_mega.c) */
 extern struct k_work_q ac_work_q;
+
+/*
+ * The driver's SPI bus: its config is that spi_dt_spec alone, and it holds
+ * the bus (SPI_LOCK_ON) without ever releasing it, so a read of our own goes
+ * through the same spec or it would wait forever
+ */
+#define CAM_BUS ((const struct spi_dt_spec *)cam->config)
+
+/* The Mega's ID register, and the IDs its driver knows (3 MP and 5 MP) */
+#define CAM_REG_SENSOR_ID 0x40
+#define CAM_ID_FIRST      0x81
+#define CAM_ID_LAST       0x84
+#define CAMERA_PROBE_MS   2000
 
 #define NBUF              2 /* CONFIG_VIDEO_BUFFER_POOL_NUM_MAX */
 #define FRAME_TIMEOUT_MS  3000
@@ -184,9 +203,15 @@ static atomic_t kick_mask;
 static K_MUTEX_DEFINE(lock); /* cfg, the counters, clients[] for the readers */
 
 static bool present;
+static bool driver_up;     /* device_init() done and the buffers queued */
+static bool driver_failed; /* device_init() failed: it cannot run again */
+static uint8_t driver_id;  /* the ID the driver started with */
 static const char *model = "";
 static bool fmt_dirty = true;
 static bool ctl_dirty = true;
+static bool fmt_forced;    /* a camera back: its format goes through another first */
+static bool quality_written;
+static bool ctl_written[10];
 static bool has_sharpness;
 static bool capturing;
 static bool lit;
@@ -228,21 +253,31 @@ static int set_ctrl_written(uint32_t id, int32_t val, bool *written)
 
 static int apply_format(void)
 {
-	static bool quality_written;
 	struct video_format fmt = {
 		.type = VIDEO_BUF_TYPE_OUTPUT,
 		.pixelformat = VIDEO_PIX_FMT_JPEG,
 	};
 	int32_t quality;
+	int other;
 	int ret;
 
 	k_mutex_lock(&lock, K_FOREVER);
 	fmt.width = resolutions[cfg.res].w;
 	fmt.height = resolutions[cfg.res].h;
+	other = (cfg.res + 1) % ARRAY_SIZE(resolutions);
 	quality = cfg.quality;
 	fmt_dirty = false;
 	k_mutex_unlock(&lock);
 
+	/* The driver skips a format equal to the one it has cached: a camera back gets it */
+	if (fmt_forced) {
+		struct video_format o = fmt;
+
+		o.width = resolutions[other].w;
+		o.height = resolutions[other].h;
+		(void)video_set_format(cam, &o);
+		fmt_forced = false;
+	}
 	ret = video_set_format(cam, &fmt);
 	if (ret == 0) {
 		ret = set_ctrl_written(VIDEO_CID_JPEG_COMPRESSION_QUALITY, quality,
@@ -267,7 +302,7 @@ static int32_t level_code(int level)
  */
 static void apply_controls(void)
 {
-	static bool written[10];
+	bool *written = ctl_written;
 	struct cam_cfg c;
 
 	k_mutex_lock(&lock, K_FOREVER);
@@ -279,7 +314,7 @@ static void apply_controls(void)
 		uint32_t id;
 		int32_t val;
 		bool use;
-	} set[ARRAY_SIZE(written)] = {
+	} set[ARRAY_SIZE(ctl_written)] = {
 		/* In this driver 1 is automatic (Zephyr's enum says 0) */
 		{VIDEO_CID_EXPOSURE_AUTO, c.exposure_auto, true},
 		{VIDEO_CID_EXPOSURE, c.exposure, !c.exposure_auto},
@@ -391,6 +426,162 @@ static void reply_text(int fd, const char *status, const char *text)
 
 	(void)send_all(fd, head, n);
 	(void)send_all(fd, text, strlen(text));
+}
+
+/* --- Presence ----------------------------------------------------------------------- */
+
+/* The ID register, read as the driver reads one: the address out, the value in the third byte */
+static int read_id(uint8_t *id)
+{
+	uint8_t reg = CAM_REG_SENSOR_ID;
+	uint8_t val = 0;
+	const struct spi_buf tx = {.buf = &reg, .len = 1};
+	struct spi_buf rx[] = {
+		{.buf = &val, .len = 1},
+		{.buf = &val, .len = 1},
+		{.buf = &val, .len = 1},
+	};
+	const struct spi_buf_set txs = {.buffers = &tx, .count = 1};
+	const struct spi_buf_set rxs = {.buffers = rx, .count = ARRAY_SIZE(rx)};
+	int ret = spi_transceive_dt(CAM_BUS, &txs, &rxs);
+
+	*id = val;
+	return ret;
+}
+
+/*
+ * The camera's ID when two reads in a row agree on one the driver knows,
+ * else 0.  An empty J6 reads 0xFF (MISO's pull-up).  Never during a
+ * capture: the driver's queue must be drained (capture_off()).
+ */
+static uint8_t probe_id(void)
+{
+	uint8_t a;
+	uint8_t b;
+
+	if (!spi_is_ready_dt(CAM_BUS) || read_id(&a) != 0 || read_id(&b) != 0 || a != b ||
+	    !IN_RANGE(a, CAM_ID_FIRST, CAM_ID_LAST)) {
+		return 0;
+	}
+	return a;
+}
+
+/* The driver, the first time a camera answers: its sizes, the buffers, its queue plugged */
+static int driver_start(uint8_t id)
+{
+	struct video_caps vc = {.type = VIDEO_BUF_TYPE_OUTPUT};
+	uint32_t max_w = 0;
+	int ret = device_init(cam);
+
+	if (ret != 0) {
+		/* An init that failed stays failed: the next try is the node's restart */
+		driver_failed = true;
+		LOG_ERR("camera 0x%02x on J6, its driver failed (%d): restart the node", id, ret);
+		return ret;
+	}
+
+	/* The 3 MP and 5 MP Megas differ by their largest frame */
+	if (video_get_caps(cam, &vc) == 0) {
+		for (const struct video_format_cap *f = vc.format_caps; f->pixelformat != 0; f++) {
+			max_w = MAX(max_w, f->width_max);
+		}
+	}
+	model = max_w >= 2592 ? "Arducam Mega 5MP"
+		: max_w >= 2048 ? "Arducam Mega 3MP" : "Arducam Mega";
+	/* The 3 MP has a sharpness setting, the 5 MP an autofocus instead */
+	has_sharpness = video_get_ctrl(cam, &(struct video_control){
+					.id = VIDEO_CID_SHARPNESS}) == 0;
+
+	for (int i = 0; i < NBUF; i++) {
+		struct video_buffer *b = video_buffer_aligned_alloc(
+			CONFIG_BAY_CAMERA_FRAME_KB * 1024, 64, K_NO_WAIT);
+
+		if (b == NULL) {
+			driver_failed = true;
+			LOG_ERR("no PSRAM for %d KB frame buffers", CONFIG_BAY_CAMERA_FRAME_KB);
+			return -ENOMEM;
+		}
+		b->type = VIDEO_BUF_TYPE_OUTPUT;
+		(void)video_enqueue(cam, b);
+	}
+
+	/* Plugged until a client wants a frame; below the network */
+	(void)k_work_queue_drain(&ac_work_q, true);
+	k_thread_priority_set(k_work_queue_thread_get(&ac_work_q),
+			      K_LOWEST_APPLICATION_THREAD_PRIO);
+	driver_up = true;
+	driver_id = id;
+	return 0;
+}
+
+/* A camera on J6?  Started the first time; back, it gets its format and settings again */
+static void camera_attach(void)
+{
+	uint8_t id;
+
+	if (present || driver_failed) {
+		return;
+	}
+	id = probe_id();
+	if (id == 0) {
+		return;
+	}
+	if (!driver_up) {
+		if (driver_start(id) != 0) {
+			return;
+		}
+	} else {
+		if (id != driver_id) {
+			LOG_WRN("another camera on J6 (0x%02x, was 0x%02x): restart the node for "
+				"its sizes", id, driver_id);
+		}
+		fmt_forced = true;
+		quality_written = false;
+		memset(ctl_written, 0, sizeof(ctl_written));
+		k_mutex_lock(&lock, K_FOREVER);
+		fmt_dirty = true;
+		ctl_dirty = true;
+		k_mutex_unlock(&lock);
+	}
+
+	k_mutex_lock(&lock, K_FOREVER);
+	present = true;
+	k_mutex_unlock(&lock);
+	LOG_INF("%s on J6, frames up to %d KB in PSRAM", model, CONFIG_BAY_CAMERA_FRAME_KB);
+}
+
+/* Unplugged: its clients told, the light off; the driver stays up for its return */
+static void camera_detach(void)
+{
+	capture_off();
+	light_set(false);
+	k_mutex_lock(&lock, K_FOREVER);
+	present = false;
+	k_mutex_unlock(&lock);
+
+	for (int i = 0; i < ARRAY_SIZE(clients); i++) {
+		struct cam_client *c = &clients[i];
+
+		if (c->fd < 0) {
+			continue;
+		}
+		/* A stream had its headers: closing it is all it can be told */
+		if (!c->stream) {
+			reply_text(c->fd, "503 Service Unavailable", "camera unplugged\n");
+		}
+		client_close(c);
+	}
+	LOG_WRN("camera unplugged from J6");
+}
+
+/* Between frames: still there, or back */
+static void camera_check(void)
+{
+	if (!present) {
+		camera_attach();
+	} else if (probe_id() == 0) {
+		camera_detach();
+	}
 }
 
 /*
@@ -506,6 +697,8 @@ static void accept_client(int lfd)
 		zsock_close(fd);
 		return;
 	}
+	/* Plugged since the last look?  (The thread is between frames here) */
+	camera_attach();
 	if (!present) {
 		reply_text(fd, "503 Service Unavailable", "no camera on this bay\n");
 		zsock_close(fd);
@@ -770,6 +963,7 @@ static void camera_thread(void *a, void *b, void *c)
 {
 	struct zsock_pollfd fds[1 + CONFIG_BAY_CAMERA_CLIENTS];
 	int64_t next_frame = 0;
+	int64_t next_probe = k_uptime_get() + CAMERA_PROBE_MS;
 	int lfd;
 
 	ARG_UNUSED(a);
@@ -788,9 +982,11 @@ static void camera_thread(void *a, void *b, void *c)
 		bool sent;
 		int ret;
 
-		/* Idle: wait for a client.  Busy: until the next frame is due */
+		/* Idle: a client, or the next look at J6.  Busy: until the next frame is due */
 		if (nclients() > 0) {
 			timeout = (int)CLAMP(next_frame - k_uptime_get(), 0, 1000);
+		} else if (!driver_failed) {
+			timeout = (int)CLAMP(next_probe - k_uptime_get(), 0, CAMERA_PROBE_MS);
 		}
 		fds[0] = (struct zsock_pollfd){.fd = lfd, .events = ZSOCK_POLLIN};
 		for (int i = 0; i < ARRAY_SIZE(clients); i++) {
@@ -806,6 +1002,10 @@ static void camera_thread(void *a, void *b, void *c)
 
 		if (nclients() == 0) {
 			light_set(false);
+			if (k_uptime_get() >= next_probe) {
+				next_probe = k_uptime_get() + CAMERA_PROBE_MS;
+				camera_check();
+			}
 			continue;
 		}
 		if (want_light() != lit) {
@@ -824,6 +1024,8 @@ static void camera_thread(void *a, void *b, void *c)
 		ret = one_frame(&sent);
 		if (ret != 0) {
 			frame_failed(ret, sent);
+			/* Unplugged?  The capture is off after a failure */
+			camera_check();
 			continue;
 		}
 		frame_sent();
@@ -838,50 +1040,16 @@ static struct k_thread camera_thread_data;
 
 int camera_init(void)
 {
-	struct video_caps vc = {.type = VIDEO_BUF_TYPE_OUTPUT};
-	uint32_t max_w = 0;
-
 	for (int i = 0; i < ARRAY_SIZE(clients); i++) {
 		clients[i].fd = -1;
 	}
 
-	if (!device_is_ready(cam)) {
-		LOG_INF("no camera");
-	} else {
-		/* The 3 MP and 5 MP Megas differ by their largest frame */
-		if (video_get_caps(cam, &vc) == 0) {
-			for (const struct video_format_cap *f = vc.format_caps; f->pixelformat != 0;
-			     f++) {
-				max_w = MAX(max_w, f->width_max);
-			}
-		}
-		model = max_w >= 2592 ? "Arducam Mega 5MP"
-			: max_w >= 2048 ? "Arducam Mega 3MP" : "Arducam Mega";
-		/* The 3 MP has a sharpness setting, the 5 MP an autofocus instead */
-		has_sharpness = video_get_ctrl(cam, &(struct video_control){
-						.id = VIDEO_CID_SHARPNESS}) == 0;
-
-		for (int i = 0; i < NBUF; i++) {
-			struct video_buffer *b = video_buffer_aligned_alloc(
-				CONFIG_BAY_CAMERA_FRAME_KB * 1024, 64, K_NO_WAIT);
-
-			if (b == NULL) {
-				LOG_ERR("no PSRAM for %d KB frame buffers", CONFIG_BAY_CAMERA_FRAME_KB);
-				return -ENOMEM;
-			}
-			b->type = VIDEO_BUF_TYPE_OUTPUT;
-			(void)video_enqueue(cam, b);
-		}
-
-		/* Plugged until a client wants a frame; below the network */
-		(void)k_work_queue_drain(&ac_work_q, true);
-		k_thread_priority_set(k_work_queue_thread_get(&ac_work_q),
-				      K_LOWEST_APPLICATION_THREAD_PRIO);
-		present = true;
-		LOG_INF("%s, frames up to %d KB in PSRAM", model, CONFIG_BAY_CAMERA_FRAME_KB);
+	camera_attach();
+	if (!present && !driver_failed) {
+		LOG_INF("no camera on J6 (looked at again every %d s)", CAMERA_PROBE_MS / 1000);
 	}
 
-	/* Without a camera too: the port says so */
+	/* Without a camera too: the port says so, and the thread looks for one */
 	fps_t0 = k_uptime_get();
 	k_thread_create(&camera_thread_data, camera_stack, K_THREAD_STACK_SIZEOF(camera_stack),
 			camera_thread, NULL, NULL, NULL, PRIORITY, 0, K_NO_WAIT);

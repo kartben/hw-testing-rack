@@ -432,8 +432,11 @@ from the camera's FIFO (no SPI DMA); a frame is cut at its JPEG end
 upstream driver keeps capturing once started (its stream stop does not stop
 its work item, which spins while no buffer is queued): the node plugs the
 driver's work queue between frames and runs it at the lowest priority.
-Without a camera, its driver does not start: the port
-answers 503, `present` is false and the rest of the node runs as before.
+Without a camera, the port answers 503, `present` is false and the rest of
+the node runs as before.  The camera can be plugged in or out while the
+node runs: the node reads the camera's ID every 2 s while nobody watches,
+when a frame fails, and when a client comes while it has none.  It finds a
+camera within about 2 s, and a camera plugged back gets its settings again.
 The hub shows which bays have one (rack bus STATUS byte 6).
 
 **Settings**, saved per bay and applied between two frames (the camera
