@@ -115,6 +115,9 @@ def part_jobs(rack) -> list[tuple[str, str, dict]]:
         ("drawer_sled", "parts/drawer.scad", {"PART": "sled"}),
         ("drawer_front", "parts/drawer.scad", {"PART": "front"}),
         ("drawer_front_plain", "parts/drawer.scad", {"PART": "front", "FRONT_DISPLAY": False}),   # the same, no display
+        # and with the seat's teeth under it, to try either (lib/carrier.scad › SEAT_*; drawer.detent: catch, notch)
+        *[(f"drawer_front_plain_{k}", "parts/drawer.scad", {"PART": "front", "FRONT_DISPLAY": False, "FRONT_SEAT": k})
+          for k in ("catch", "notch")],
         ("drawer_block", "parts/drawer.scad", {"PART": "block"}),
         ("x4_cradle", "parts/x4_cradle.scad", {}),                               # either standing DATA board's
         ("x4_strip", "parts/x4_cradle.scad", {"PART": "strip"}),                 # and the strip over its receptacles

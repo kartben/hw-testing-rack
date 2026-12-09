@@ -52,7 +52,7 @@ PRESETS = {                             # name: (process, filament)
     "pla": ("0.20mm Standard @BBL H3C", "Bambu PLA Basic @BBL H3C"),
     "pla_016": ("0.16mm Standard @BBL H3C", "Bambu PLA Basic @BBL H3C"),   # the power box's labels
 }
-BLACK, WHITE, CLEAR = "#000000", "#FFFFFF", "#E8F1F5"
+BLACK, WHITE, CLEAR, GREY = "#000000", "#FFFFFF", "#E8F1F5", "#8E9089"   # grey: test pieces
 
 # ------------------------------------------------------------------ the stacking hooks' tips
 # For its first layers a hook stands alone on the bed, cut off from the band by its reliefs: a brim ear (Bambu Studio's
@@ -152,6 +152,9 @@ PLATES = {
     "drawer_fronts": ("pla", [BLACK], 1, [
         obj("drawer", [("drawer", 1, 0)], 84, 160),
         obj("front_1", [("drawer_front_plain", 1, 90)], 185, 160), obj("front_2", [("drawer_front_plain", 1, 90)], 232, 160)]),
+    # two plain fronts with the seat's teeth under them (lib/carrier.scad › SEAT_*), to try on a drawer: catch, notch
+    "drawer_fronts_seat_test": ("pla", [GREY], 0, [obj(f"front_{k}", [(f"drawer_front_plain_{k}", 1, 90)], x, 160)
+                                                  for k, x in (("catch", 137.5), ("notch", 192.5))]),
     "plate": ("pla", [BLACK], 1, [obj("plate", [("plate", 1, 0)], 165, 160)]),   # A1's
     "floor_plate": ("pla", [BLACK], 1, [obj("floor_plate", [("floor_plate", 1, 0)], 165, 160)]),
     "floor_plate_right": ("pla", [BLACK], 1, [obj("floor_plate_right", [("floor_plate_right", 1, 0)], 165, 160)]),
@@ -350,7 +353,7 @@ def table() -> str:
                 if not pname.endswith(("_inlay", "_labels")):
                     counts[pname] = counts.get(pname, 0) + 1
         parts = ", ".join(f"`{p}`" + (f" ×{c}" if c > 1 else "") for p, c in counts.items())
-        fil = ("PETG" if preset == "petg" else "PLA") + " " + " + ".join({BLACK: "black", WHITE: "white", CLEAR: "clear"}[c] for c in colours)
+        fil = ("PETG" if preset == "petg" else "PLA") + " " + " + ".join({BLACK: "black", WHITE: "white", CLEAR: "clear", GREY: "grey"}[c] for c in colours)
         s = summary.get(n, {})
         rows.append(f"| `{n}` | {parts} | {fil} | {copies or ('test' if '_test' in n else 'spare')} | {hm(s['time_s']) if s else ''} | {s.get('grams', '')} |")
         if s:

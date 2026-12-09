@@ -131,6 +131,12 @@
   "grams": 87.6,
   "outside": false
  },
+ "drawer_fronts_seat_test": {
+  "copies": 0,
+  "time_s": 3810,
+  "grams": 34.3,
+  "outside": false
+ },
  "plate": {
   "copies": 1,
   "time_s": 8028,

@@ -76,7 +76,9 @@ STOP_Y = FLANGE_Y[0] - DRAWER_TRAVEL - 4.5;        // stop pin position (carrier
 // left ledge, free at its front end, a bump on it that drops into a notch under the drawer's left wall: 2.5 mm
 // thick, 20 long, the bump 0.6 high (45° both ways): 0.56 % in the print plane, ≈ 3 N (docs/printed-parts-
 // review.md, finding 14).  "magnet": two Ø6 × 3 magnets, one in a pad on the ledge, one under the drawer.
-assert(DRAWER_DETENT == "printed" || DRAWER_DETENT == "magnet", "drawer.detent: printed or magnet");
+// "catch" and "notch": the seat below, on the drawer's front alone.
+assert(DRAWER_DETENT == "printed" || DRAWER_DETENT == "magnet" || DRAWER_DETENT == "catch" || DRAWER_DETENT == "notch",
+       "drawer.detent: printed, magnet, catch or notch");
 DETENT_TAB = [2.5, 20, 0.8];                       // width (x), length (y), the slits round it
 DETENT_SKIN = 0.25;                                // the slits stop this far above the ledge's underside: its first
                                                    // layer bridges the gap in one piece and the tab prints on it; cut
@@ -86,6 +88,21 @@ DETENT_BUMP = [0.6, 3.0];                          // height, length at its base
 DETENT_TAB_Y = 155;                                // the bump's centre (carrier y = drawer y when closed): under a
                                                    // sled's flange (its notch cuts it too), clear of the lock screws
 DETENT_TAB_Y0 = DETENT_TAB_Y - DETENT_BUMP[1] / 2 - 1.2;   // the tab's free (front) end
+// The seat (drawer.detent: catch or notch): two teeth under the drawer's front drop behind the tray's fascia, whose
+// top is SEAT_DROP under the ledges (the slot over it is open across the bay, between the ledges).  As the drawer
+// closes, a 30° ramp behind each tooth lifts the front over the fascia, and it falls in behind.  The drawer's weight,
+// down the tilted shelf, then holds the teeth against the fascia's rear top edge: no parts, and the heavier the
+// drawer, the firmer it holds.  "catch": the teeth's face at SEAT_FACE, on the edge with the drawer closed; a pull of
+// a few N lifts the front out.  "notch": upright under the fascia's top, SEAT_GAP behind it; lift the front by
+// SEAT_DEPTH, then pull.  The front prints face down: the faces overhang SEAT_FACE, the notch's upright one bridges
+// SEAT_DEPTH out.
+SEAT_DROP = CARRIER_PLENUM - CARRIER_WALL_H;       // the fascia's top under the drawer's bottom (3.0)
+SEAT_TEETH = [[6, 16], [DRAWER_W - 16, DRAWER_W - 6]];   // drawer x: inside the ledges (DRAWER_X0 + 4, carrier x)
+SEAT_DEPTH = [1.2, 1.3];                           // catch, notch: their tips under the fascia's top
+SEAT_GAP = [0, 0.3];                               // catch, notch: off the fascia's rear top edge, the drawer closed
+SEAT_FACE = 55;                                    // from the drawer's floor (the overhang from upright, as printed)
+SEAT_RAMP = 30;
+SEAT_TIP = 0.4;                                    // the flat at the tip
 // The optional covers' detent (parts/covers.scad): two side-hinged tabs on the covers' rear skirt, their bumps in
 // two pockets in the drawer's rear wall, inner face (drawer.scad); the tabs' centres (x) and the bump's reach
 COVER_TABS = [30, 112];

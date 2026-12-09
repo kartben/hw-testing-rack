@@ -30,9 +30,10 @@ tray's node standoffs and 2 in its chain anchor, 4 under the ceiling of every
 bay (the tray above, or the cap plate: a camera pod's mount, so a pod can go
 in any bay later).
 
-The detent magnets, two per drawer bay: one in the tray's left ledge, one
-under the drawer.  Stack the pair, mark both outer faces, glue each magnet
-marked face first into its pocket with a drop of CA gel, and let it set.
+With `drawer.detent: magnet`, the detent magnets, two per drawer bay: one in
+the tray's left ledge, one under the drawer.  Stack the pair, mark both outer
+faces, glue each magnet marked face first into its pocket with a drop of CA
+gel, and let it set.
 
 ## 2. The first bay
 

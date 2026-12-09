@@ -35,6 +35,9 @@ FRONT_DISPLAY = true;                      // false: the front without the displ
 FRONT_WIN = HAS_DISPLAY && FRONT_DISPLAY;
 FRONT_LABEL = false;                       // a recess on its face for the bay label (parts/label.scad) or 12 mm tape
                                            // (-D FRONT_LABEL=true)
+FRONT_SEAT = DRAWER_DETENT == "catch" || DRAWER_DETENT == "notch" ? DRAWER_DETENT : "none";
+                                           // the seat's teeth under the front (lib/carrier.scad › SEAT_*): "catch" or
+                                           // "notch" (tools/build.py: the test fronts drawer_front_plain_catch, _notch)
 
 // drawer.detent: magnet: the magnet sits right inside the left wall, its boss within the drawer's footprint (a boss
 // sticking out of the wall would hit the tray's guide lip on the last 10 mm before closing)
@@ -117,11 +120,23 @@ module display_frame() {
     }
 }
 
+// the seat's teeth (FRONT_SEAT), their profile in the drawer's y-z plane: the face, its tip SEAT_DEPTH under the
+// fascia's top, the ramp up behind it, upright to the floor's plane.  The catch's face runs through the fascia's rear
+// top edge (SEAT_GAP 0); the notch's is upright under it, its upper part at SEAT_FACE through the same height
+function seat_profile(kind) = let (
+        k = kind == "catch" ? 0 : 1, f = DRAWER_Y0 + CARRIER_FASCIA + SEAT_GAP[k], top = -SEAT_DROP,
+        tip = top - SEAT_DEPTH[k], run = 1 / tan(SEAT_FACE), t0 = f + (k == 0 ? SEAT_DEPTH[k] * run : 0),
+        t1 = t0 + SEAT_TIP, r1 = t1 + (-2 - tip) / tan(SEAT_RAMP))
+    [[f + top * run, 0], [f, top], [t0, tip], [t1, tip], [r1, -2], [r1, 0]];
+module seat_teeth(kind) for (t = SEAT_TEETH)
+    translate([t[0], 0, 0]) rotate([90, 0, 90]) linear_extrude(t[1] - t[0]) polygon(seat_profile(kind));
+
 // the front on its own (PART "front"): the panel, the display's frame and the joint's bosses, clear of the display's
 // way in through the window
 module front() difference() {
     union() {
         front_panel();
+        if (FRONT_SEAT != "none") seat_teeth(FRONT_SEAT);
         if (FRONT_WIN) display_frame();
         for (j = JOINTS) translate([j[1], DRAWER_FRONT_T - EPS, JOINT_Z - 3.5]) cube([j[2] - j[1], JOINT_Y - 0.3 - DRAWER_FRONT_T + EPS, 7]);
     }
