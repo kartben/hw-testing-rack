@@ -397,6 +397,9 @@ device's USB ID (`usb:`, per board and per target).
   (`/dev/serial/by-id/usb-…-if02` on the CI host); `usb:NN`, another
   interface; `aux`, the bay's AUX UART over RFC 2217 (one-board nodes);
   `none`.
+- **`bayctl target B3.2 nucleo_g474re`** sets a slot's target from a
+  terminal; with no target given, it shows the slot's, or the targets
+  `boards.yaml` gives for the device's USB ID.
 - **`bayctl hwmap`** builds twister's hardware map from every node's
   targets, through the hub's node list, and `bayctl export lab` /
   `import lab` back them up ([docs/ci.md](../docs/ci.md)).

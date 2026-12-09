@@ -29,7 +29,7 @@ The rack itself says what it holds; bayctl reads it at each run:
 2. **Each node** gives its slots (`GET /api/boards`): a one-board bay has one,
    named like the bay (`A1`), a DATA ×4 bay one per port (`B3.1` to `B3.4`, the
    node's port *n*).  A slot carries its **board target**, set on the node's
-   page (or by `bayctl import lab`, below) and kept in the node's flash: the
+   page (or by `bayctl target`, or `bayctl import lab`, below) and kept in the node's flash: the
    Zephyr target (the `identifier` twister uses), the west runner, the probe
    id, the console (`usb`, `usb:NN`, `aux` or `none`) and whether it goes in
    the map.  It also carries the USB device in the slot now, its descriptor
@@ -250,6 +250,8 @@ $ python tools/bayctl.py reset B3
 $ python tools/bayctl.py boot B3          # ROM bootloader: BOOT held across a RESET pulse
 $ python tools/bayctl.py mode B4 classic  # hand the DUT to the laptop on the front port
 $ python tools/bayctl.py status B3
+$ python tools/bayctl.py target B3.2      # its board target; none yet: the ones boards.yaml gives for its USB ID
+$ python tools/bayctl.py target B3.2 nucleo_g474re --runner openocd --no-map
 ```
 
 A DATA ×4 port's power on fails (409, exit 1) when the bay's power budget
@@ -264,6 +266,41 @@ $ python tools/bayctl.py power B3.4 cancel                # withdraw a queued po
 
 `--wait` gives up after its timeout: it cancels the request, so the port
 does not come on later behind the script's back, and exits 1.
+
+## AI agents (MCP)
+
+`bayctl mcp` gives an AI agent the same rack, as Model Context Protocol
+tools on stdin/stdout.  For Claude Code, in `.mcp.json` at the repository's
+root:
+
+```json
+{"mcpServers": {"bayctl": {"command": "python3", "args": ["tools/bayctl.py", "mcp"],
+                           "env": {"BAYCTL_ZEPHYR": "/home/ci/zephyrproject"}}}}
+```
+
+| Tools | What they do |
+|---|---|
+| `list_bays`, `bay_status`, `access_show`, `hub_status`, `hub_events` | what `list`, `status`, `access show` and `hub` show |
+| `camera_snapshot` | a picture from the bay's camera |
+| `console` | read a board's console, send it a line, or reset it and read its boot |
+| `suggest_targets`, `find_zephyr_boards`, `set_board` | declare a board: the targets `boards.yaml` gives for its USB ID, any Zephyr board by name (`west boards`), then its target, runner, probe, console, name and icon |
+| `lease`, `release` | reserve a board, end the reservation |
+| `power`, `reset`, `boot`, `prepare` | as the commands; `prepare` on a Linux host only |
+| `label`, `wire`, `capture` | a DATA ×4 bay's pin names, matrix and logic analyzer |
+
+* **Lease first.**  The tools that act on a board need this host to hold its
+  lease: the agent takes it with `lease`.  A board someone else reserved is
+  refused.
+* **One board at a time.**  Name `B3.2`, not a whole DATA ×4 bay.  `wire`
+  needs the lease of every board whose pins move.
+* **No admin tool.**  No `update`, `access`, `row` or hub control: the server
+  drops `BAYCTL_KEY` from its environment.
+* **`find_zephyr_boards`** runs `west boards` in the west workspace
+  `BAYCTL_ZEPHYR` names (default: the one `ZEPHYR_BASE` is in).
+  `BAYCTL_WEST` names the `west` to run, when it is not on the `PATH`.
+* **`console`** reads the board target's console: the AUX UART, or the
+  board's USB serial port once `prepare` attached it.  It takes the console's
+  one client while it reads.
 
 ## Limits
 

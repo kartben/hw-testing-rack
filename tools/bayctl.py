@@ -37,12 +37,17 @@
                                                         name what is plugged on each header pin (empty clears)
     python tools/bayctl.py nick B3.2 ["nRF52 DK"] [--icon nordic]
                                                         a board's name and icon on the bay page ("" clears)
+    python tools/bayctl.py target B3.2 [nucleo_g474re] [--runner R] [--probe-id ID] [--console usb] [--no-map]
+                                                        a board's Zephyr target on its node (none: show it, or
+                                                        the targets boards.yaml gives for its USB ID)
     python tools/bayctl.py capture B3 [--ch A,B] [--rate 10M] [--duration 20ms] [--trigger A:fall | --reset B3.2]
                            [--decode uart:rx=A,baud=115200 ...] [--timeout 10] [-o run1]
                                                         the DATA ×4's logic analyzer: saves run1.capture.json (the bay
                                                         page opens it) and run1.decoded.json; needs Node 22 or later
     python tools/bayctl.py row A|B|C|D on|off|cycle [--ms 1000]   switch or cycle a rack row on the power hub
     python tools/bayctl.py hub [status|events|enumerate|pd|node|claim]   inspect or control the power hub
+    python tools/bayctl.py mcp                          an MCP server on stdin/stdout: these commands as an AI
+                                                        agent's tools, admin ones left out (tools/bayctl_mcp.py)
 
 A bay with a DATA ×4 board holds up to four boards, sub-slots B3.1 to B3.4 (docs/multi-dut-node.md):
 name one (`power B3.2 cycle`, `attach B3.2 --follow`, `prepare B3.2`, `lease B3.2`) or the whole bay
@@ -243,6 +248,7 @@ class Bay:
     http_port: int = 80
     aux_port: int = 4000            # raw AUX UART (twister serial_pty)
     rfc2217_port: int = 4001        # AUX UART with RFC 2217 (pyserial, labgrid, esptool)
+    camera_port: int = 8081         # the bay's camera: /snapshot.jpg, /stream.mjpg
     fixtures: list[str] = field(default_factory=list)
     ci: bool = True                 # false: keep this bay out of the hardware map
     choices: list[str] = field(default_factory=list)   # possible targets of a board family
@@ -285,7 +291,7 @@ def _yaml(path: Path) -> dict:
     return yaml.safe_load(path.read_text(encoding="utf-8")) or {}
 
 
-NODE_KEYS = ("host", "http_port", "aux_port", "rfc2217_port")     # lab keys a bay's sub-slots share
+NODE_KEYS = ("host", "http_port", "aux_port", "rfc2217_port", "camera_port")   # lab keys a bay's sub-slots share
 SLOT_KEYS = ("board", "platform", "runner", "id", "serial", "console", "baud", "ci", "fixtures", "product", "role")
 CONSOLE = re.compile(r"(usb|usb:[0-9a-f]{2}|aux|none)$")
 POSITION = re.compile(r"[A-Z][1-9]\d?$")                         # a bay's name: its row and place, B3
@@ -379,7 +385,8 @@ class Lab:
         return Bay(id=pos, board="bay-node", host=str(over.get("host") or ip or f"bay-{pos.lower()}.{self.domain}"),
                    http_port=int(over.get("http_port", self.doc.get("http_port", 80))),
                    aux_port=int(over.get("aux_port", self.doc.get("aux_port", 4000))),
-                   rfc2217_port=int(over.get("rfc2217_port", self.doc.get("rfc2217_port", 4001))))
+                   rfc2217_port=int(over.get("rfc2217_port", self.doc.get("rfc2217_port", 4001))),
+                   camera_port=int(over.get("camera_port", self.doc.get("camera_port", 8081))))
 
     def locate(self, pos: str) -> Bay:
         """A node by its position, the hub asked only when the lab gives no host."""
@@ -489,6 +496,7 @@ def _make_bay(sid: str, pos: str, n: int | None, multi: bool, s: dict | None, ov
         http_port=int(over.get("http_port", node.http_port)),
         aux_port=int(over.get("aux_port", node.aux_port)),
         rfc2217_port=int(over.get("rfc2217_port", node.rfc2217_port)),
+        camera_port=int(over.get("camera_port", node.camera_port)),
         fixtures=list(over.get("fixtures", [])),
         ci=bool(over.get("ci", rep.get("map", True) and not role)),
         choices=list(z.get("choices", [])),
@@ -908,6 +916,41 @@ def follow(targets: list[Bay], step: float = 2.0, say=print, stop: threading.Eve
             stop.wait(step)
         else:
             time.sleep(step)
+
+
+def prepare(bay: Bay, power_cycle: bool = False, timeout: float = 30.0) -> str | None:
+    """What a test runner needs before flashing: the node in USB/IP mode, the board powered (or power-cycled),
+    its device enumerated and attached here.  Returns its console's /dev/serial/by-id path (None: not a USB
+    console, or no name for it)."""
+    s = api(bay, "/api/status")
+    if s.get("path") != "usbip":
+        api(bay, "/api/mode", {"mode": "usbip"})
+    if bay.slot:
+        port = port_doc(bay)
+        if power_cycle:
+            detach(bay)
+            control(bay, "power", {"action": "cycle", "ms": 1000})
+        elif not (port.get("power") or {}).get("on") or port.get("fault"):
+            control(bay, "power", {"action": "on"})
+        enumerated = lambda: bool(port_doc(bay).get("usb"))          # noqa: E731
+    else:
+        if power_cycle:
+            detach(bay)
+            s = api(bay, "/api/power", {"action": "cycle", "ms": 1000})
+        elif not s.get("dut", {}).get("on") or s.get("dut", {}).get("latched"):
+            s = api(bay, "/api/power", {"action": "on"})
+        enumerated = lambda: api(bay, "/api/status").get("usb", {}).get("devices", 0) > 0   # noqa: E731
+    if not wait_for(enumerated, timeout):
+        raise BayError(f"{bay.id}: no USB device enumerated on the DUT port after {timeout:.0f} s")
+    attach(bay)
+    serial = bay.serial
+    if not serial and bay.reported is not None and bay.console.startswith("usb"):
+        # enumerated only now: its console's name from the device the node sees
+        wait_for(lambda: (slot_doc(bay).get("device") or {}).get("strings") is not False, 3)
+        serial = console_path(bay.console, slot_doc(bay).get("device"))
+    if bay.console.startswith("usb") and serial and not wait_for(lambda: Path(serial).exists(), timeout):
+        raise BayError(f"{bay.id}: {serial} did not appear")
+    return serial if bay.console.startswith("usb") else None
 
 
 # ------------------------------------------------------------------------- consoles
@@ -1382,13 +1425,68 @@ BOARD_ICONS = ("arduino", "nordic", "st", "rpi", "espressif", "nxp", "silabs", "
                "microchip", "infineon")
 
 
+def target_body(**given) -> dict:
+    """PUT /api/ports/<n>/board's body from the fields given (None: leave it as it is): board, runner, probe_id,
+    console, map, nick, icon.  The node keeps a target for the device in the slot now; "" clears a field."""
+    body = {k: v for k, v in given.items() if v is not None}
+    unknown = set(body) - {"board", "runner", "probe_id", "console", "map", "nick", "icon"}
+    if unknown:
+        raise BayError(f"{', '.join(sorted(unknown))}: not a board target's field")
+    if body.get("console") and not CONSOLE.match(body["console"]):
+        raise BayError(f"console {body['console']!r}: usb, usb:<interface, 2 hex digits>, aux or none")
+    if len(body.get("nick", "").encode()) > 15:
+        raise BayError(f"nick {body['nick']!r}: up to 15 bytes")
+    if body.get("icon") and body["icon"] not in BOARD_ICONS:
+        raise BayError(f"icon {body['icon']!r}: {', '.join(BOARD_ICONS)} (or \"\": none)")
+    if "map" in body and not isinstance(body["map"], bool):
+        raise BayError("map: true or false")
+    return body
+
+
+def set_board(bay: Bay, body: dict) -> dict:
+    """PUT /api/ports/<n>/board: the slot's target, name and icon, for the device in it now."""
+    return api(bay, f"/api/ports/{bay.slot or 1}/board", body, method="PUT")
+
+
 def nick_cli(a: argparse.Namespace, bays: dict[str, Bay]) -> int:
     """A board's name and icon (PUT /api/ports/<n>/board {nick, icon}): kept with its board target."""
     b = get_bay(bays, a.bay)
-    body = {k: v for k, v in (("nick", a.nick), ("icon", a.icon)) if v is not None}
-    doc = api(b, f"/api/ports/{b.slot or 1}/board", body, method="PUT") if body else slot_doc(b)
+    body = target_body(nick=a.nick, icon=a.icon)
+    doc = set_board(b, body) if body else slot_doc(b)
     print(f"{b.id}: {doc.get('nick') or '(no name)'}" + (f"  [{doc['icon']}]" if doc.get("icon") else ""))
     return 0
+
+
+def target_cli(a: argparse.Namespace, bays: dict[str, Bay]) -> int:
+    """A slot's board target (PUT /api/ports/<n>/board): its Zephyr board, runner, probe, console, in the map."""
+    b = get_bay(bays, a.bay)
+    body = target_body(board=a.board, runner=a.runner, probe_id=a.probe_id, console=a.console, map=a.map)
+    doc = set_board(b, body) if body else slot_doc(b)
+    if not doc.get("board"):
+        print(f"{b.id}: no board target" + (f" ({_device_text(doc.get('device'))})" if doc.get("device") else ""))
+        for t in target_suggestions(doc.get("device"), _yaml(a.boards).get("boards", {}) or {}):
+            print(f"  maybe {t['board']:36} {t['runner'] or '-':20} {t['name']}")
+        return 0
+    print(f"{b.id}: {doc['board']}  runner {doc.get('runner') or '-'}  probe {doc.get('probe_id') or '(its serial)'}  "
+          f"console {doc.get('console') or 'usb'}" + ("" if doc.get("map", True) else "  [not in the map]")
+          + ("  [another board in the slot]" if doc.get("mismatch") else ""))
+    return 0
+
+
+def target_suggestions(device: dict | None, families: dict) -> list[dict]:
+    """The Zephyr targets boards.yaml gives for the device's VID:PID, as the node's page suggests them
+    (firmware/bay-node/web/board_targets.py): a family's `platform` and `choices`, each with its runner and
+    ids (`targets:` overrides them per target).  Often several: a VID:PID is the probe's (every ST-LINK V2-1)."""
+    out: list[dict] = []
+    for fid, info in families.items():
+        z = (info or {}).get("zephyr") or {}
+        per = z.get("targets") or {}
+        for board in ([z["platform"]] if z.get("platform") else []) + list(z.get("choices") or []):
+            own = per.get(board) or {}
+            if _usb_match(own.get("usb", z.get("usb", [])), device) and all(t["board"] != board for t in out):
+                out.append({"board": board, "runner": own.get("runner", z.get("runner")), "family": fid,
+                            "name": (info or {}).get("name", fid)})
+    return out
 
 
 def slot_nicks(node: Bay) -> dict[int, str]:
@@ -1985,6 +2083,15 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("bay", help="the board: B3.2, or a one-board bay")
     p.add_argument("nick", nargs="?", help="up to 15 bytes; \"\" clears (none: show it)")
     p.add_argument("--icon", choices=[*BOARD_ICONS, ""], help="its maker's icon (\"\": none)")
+    p = sub.add_parser("target", help="a board's Zephyr target on its node (none given: show it, or suggest some)")
+    p.add_argument("bay", help="the board: B3.2, or a one-board bay")
+    p.add_argument("board", nargs="?", help="its Zephyr board target: nucleo_g474re (\"\" clears the target)")
+    p.add_argument("--runner", help="west runner (default: the board family's, boards.yaml)")
+    p.add_argument("--probe-id", help="west flash --dev-id (\"\": the device's USB serial number)")
+    p.add_argument("--console", help="usb, usb:NN (that interface), aux (one-board bays) or none")
+    p.add_argument("--map", action=argparse.BooleanOptionalAction, default=None,
+                   help="in twister's hardware map (bayctl hwmap) or not")
+    sub.add_parser("mcp", help="a Model Context Protocol server on stdin/stdout, for AI agents (tools/bayctl_mcp.py)")
     p = sub.add_parser("row", help="switch or power-cycle a rack row (A-D) on the power hub")
     p.add_argument("row", choices=list("ABCDabcd"), metavar="ROW")
     p.add_argument("action", choices=["on", "off", "cycle"])
@@ -2025,6 +2132,9 @@ def main(argv: list[str] | None = None) -> int:
             return 1 if failed else 0
         if a.cmd == "update" and (a.hub or a.all):
             return update_cli(a, {})
+        if a.cmd == "mcp":
+            import bayctl_mcp
+            return bayctl_mcp.serve(a.lab, a.boards, a.rack)
         bays = load_bays(a.lab, a.boards, names=_names(a), warnings=warnings)
         _say(warnings)
         bayctl = str(Path(__file__).resolve())
@@ -2135,34 +2245,7 @@ def main(argv: list[str] | None = None) -> int:
             bay = get_bay(bays, a.bay)
             if a.lease:
                 lease(bay, duration(a.lease), "bayctl prepare")
-            s = api(bay, "/api/status")
-            if s.get("path") != "usbip":
-                api(bay, "/api/mode", {"mode": "usbip"})
-            if bay.slot:
-                port = port_doc(bay)
-                if a.power_cycle:
-                    detach(bay)
-                    control(bay, "power", {"action": "cycle", "ms": 1000})
-                elif not (port.get("power") or {}).get("on") or port.get("fault"):
-                    control(bay, "power", {"action": "on"})
-                enumerated = lambda: bool(port_doc(bay).get("usb"))          # noqa: E731
-            else:
-                if a.power_cycle:
-                    detach(bay)
-                    s = api(bay, "/api/power", {"action": "cycle", "ms": 1000})
-                elif not s.get("dut", {}).get("on") or s.get("dut", {}).get("latched"):
-                    s = api(bay, "/api/power", {"action": "on"})
-                enumerated = lambda: api(bay, "/api/status").get("usb", {}).get("devices", 0) > 0   # noqa: E731
-            if not wait_for(enumerated, a.timeout):
-                raise BayError(f"{bay.id}: no USB device enumerated on the DUT port after {a.timeout:.0f} s")
-            attach(bay)
-            serial = bay.serial
-            if not serial and bay.reported is not None and bay.console.startswith("usb"):
-                # enumerated only now: its console's name from the device the node sees
-                wait_for(lambda: (slot_doc(bay).get("device") or {}).get("strings") is not False, 3)
-                serial = console_path(bay.console, slot_doc(bay).get("device"))
-            if bay.console.startswith("usb") and serial and not wait_for(lambda: Path(serial).exists(), a.timeout):
-                raise BayError(f"{bay.id}: {serial} did not appear")
+            prepare(bay, a.power_cycle, a.timeout)
         elif a.cmd == "pty":
             bay = get_bay(bays, a.bay)
             if bay.slot:
@@ -2217,6 +2300,8 @@ def main(argv: list[str] | None = None) -> int:
             return label_cli(a, bays)
         elif a.cmd == "nick":
             return nick_cli(a, bays)
+        elif a.cmd == "target":
+            return target_cli(a, bays)
         elif a.cmd == "capture":
             return capture_cli(a, bays)
     except BayError as e:

@@ -30,6 +30,7 @@ domain: local          # node hosts the hub does not give: bay-<id>.<domain> (mD
 # http_port: 80        # node web/API port (CONFIG_BAY_HTTP_PORT)
 # aux_port: 4000       # node raw AUX UART port (CONFIG_BAY_AUX_TCP_PORT)
 # rfc2217_port: 4001   # node AUX UART with RFC 2217 (CONFIG_BAY_RFC2217_PORT)
+# camera_port: 8081    # node camera, /snapshot.jpg (CONFIG_BAY_CAMERA_PORT)
 
 # Who may use the bays (firmware/README.md, "Access control"): `bayctl access push` writes these
 # rules to every node, signed with the rack's admin key from the BAYCTL_KEY environment variable
