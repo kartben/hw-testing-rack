@@ -1,0 +1,243 @@
+From 1e7efcef396dbbdd585871f8a06a8ce553d54c6a Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
+Date: Tue, 8 Sep 2026 14:48:44 +0200
+Subject: [PATCH 1/3] drivers: usb: uhc_dwc2: take the bulk data toggle from
+ the controller
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+The next PID was computed from the bytes transferred, which misses the
+zero length packet ending a transfer of a multiple of the maximum packet
+size. Following transfers then start on the wrong toggle, and the
+controller acknowledges and discards their first packet as a repeat.
+Read the PID back from HCTSIZ instead.
+
+Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
+Assisted-by: Claude:opus-5
+---
+ drivers/usb/uhc/uhc_dwc2.c | 34 ++++++++++++++++++----------------
+ 1 file changed, 18 insertions(+), 16 deletions(-)
+
+diff --git a/drivers/usb/uhc/uhc_dwc2.c b/drivers/usb/uhc/uhc_dwc2.c
+index c56d98c9b84..8b4f1537211 100644
+--- a/drivers/usb/uhc/uhc_dwc2.c
++++ b/drivers/usb/uhc/uhc_dwc2.c
+@@ -200,18 +200,6 @@ static inline uint32_t calc_packet_count(const uint32_t size, const uint16_t mps
+ 	}
+ }
+ 
+-static inline uint8_t calc_next_pid(const uint8_t pid, const uint32_t pkt_cnt)
+-{
+-	/* If amount of packets are even - do not toggle */
+-	if ((pkt_cnt & BIT(0)) == 0) {
+-		return pid;
+-	}
+-
+-	return (pid == USB_DWC2_HCTSIZ_PID_DATA0) ?
+-		USB_DWC2_HCTSIZ_PID_DATA1 :
+-		USB_DWC2_HCTSIZ_PID_DATA0;
+-}
+-
+ static inline bool periodic_frame_overrun(uint16_t current_frame, uint16_t scheduled_frame)
+ {
+ 	uint16_t delta;
+@@ -1294,11 +1282,27 @@ static int ch_configure(const struct device *const dev, struct uhc_dwc2_channel
+ 	return 0;
+ }
+ 
++/*
++ * The core writes the PID of the next packet back to HCTSIZ when a channel
++ * halts, zero length packets included. Control transfers derive their PID
++ * from the stage instead.
++ */
++static void ch_save_toggle(struct uhc_dwc2_channel *const ch)
++{
++	uint32_t hctsiz;
++
++	if (ch->xfer->type == USB_EP_TYPE_CONTROL) {
++		return;
++	}
++
++	hctsiz = sys_read32((mem_addr_t)&ch->regs->hctsiz);
++	ch->data->next_pid = usb_dwc2_get_hctsiz_pid(hctsiz);
++}
++
+ static void ch_complete_data(const struct device *dev, struct uhc_dwc2_channel *const ch)
+ {
+ 	struct uhc_transfer *const xfer = ch->xfer;
+ 	uint32_t actual_len = ch->length;
+-	uint32_t pkt_cnt;
+ 	uint32_t hctsiz;
+ 	uint32_t remaining;
+ 
+@@ -1313,9 +1317,7 @@ static void ch_complete_data(const struct device *dev, struct uhc_dwc2_channel *
+ 		net_buf_add(xfer->buf, actual_len);
+ 	}
+ 
+-	/* Precalculate next pid based on the packets actually transferred */
+-	pkt_cnt = calc_packet_count(actual_len, xfer->mps);
+-	ch->data->next_pid = calc_next_pid(ch->data->next_pid, pkt_cnt);
++	ch_save_toggle(ch);
+ 
+ 	LOG_DBG("Data on channel%u, prog=%u, act=%u, len=%u, mps=%u, next_pid=%u",
+ 		ch->index, ch->length, actual_len, xfer->buf->len,
+-- 
+2.56.1
+
+
+From 21b476034d1a4d0cc9ed221697c3c7d097fb0d87 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
+Date: Tue, 8 Sep 2026 14:31:27 +0200
+Subject: [PATCH 2/3] drivers: usb: uhc_dwc2: rewind bulk transfers instead of
+ restarting them
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+A bulk transfer retried after a transaction error restarted from the
+start of its buffer with the toggle it was queued with, although the
+device may already have accepted some of its packets. Those packets were
+then sent or received twice, or the retry was dropped as a repeat.
+
+Resume from the first packet the device has not acknowledged, with the
+toggle the core reports: PKTCNT counts only completed packets, and every
+packet but the last is maximum sized. Request the rewind for IN errors
+too, and keep the toggle when a transfer is given up on.
+
+Not reached by the traffic this was tested with, and HCDMA cannot
+confirm it as the DMA engine rounds its address up to a word.
+
+Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
+Assisted-by: Claude:opus-5
+---
+ drivers/usb/uhc/uhc_dwc2.c | 50 ++++++++++++++++++++++++++++++++++++--
+ 1 file changed, 48 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/usb/uhc/uhc_dwc2.c b/drivers/usb/uhc/uhc_dwc2.c
+index 8b4f1537211..c0f6676d0dc 100644
+--- a/drivers/usb/uhc/uhc_dwc2.c
++++ b/drivers/usb/uhc/uhc_dwc2.c
+@@ -916,6 +916,7 @@ static uint32_t ch_handle_in_bulk_control(const struct device *dev,
+ 				LOG_DBG("IN channel%d error, HCINT 0x%08x, retry %u",
+ 					ch->index, hcint, ch->error_count);
+ 				ch_events |= BIT(UHC_DWC2_CHANNEL_DO_REINIT);
++				ch_events |= BIT(UHC_DWC2_CHANNEL_DO_REWIND);
+ 			}
+ 		} else {
+ 			/* The channel halted without reporting a reason. Fail the
+@@ -1324,6 +1325,51 @@ static void ch_complete_data(const struct device *dev, struct uhc_dwc2_channel *
+ 		xfer->mps, ch->data->next_pid);
+ }
+ 
++/*
++ * Restart a halted bulk transfer where the wire left off instead of from the
++ * beginning. PKTCNT is only decremented for packets that completed their
++ * transaction, and every packet but the last one of a transfer is maximum
++ * sized, so it gives the amount of data the device has already seen.
++ */
++static void ch_rewind_bulk(struct uhc_dwc2_channel *const ch)
++{
++	struct uhc_transfer *const xfer = ch->xfer;
++	uint32_t pkt_cnt;
++	uint32_t remaining;
++	uint32_t xfered;
++
++	if (xfer->type != USB_EP_TYPE_BULK) {
++		return;
++	}
++
++	pkt_cnt = calc_packet_count(ch->length, xfer->mps);
++	remaining = usb_dwc2_get_hctsiz_pktcnt(sys_read32((mem_addr_t)&ch->regs->hctsiz));
++
++	ch_save_toggle(ch);
++
++	if (remaining > pkt_cnt) {
++		LOG_ERR("Channel%u PKTCNT %u above programmed %u",
++			ch->index, remaining, pkt_cnt);
++		return;
++	}
++
++	xfered = MIN((pkt_cnt - remaining) * xfer->mps, ch->length);
++	if (xfered == 0U) {
++		return;
++	}
++
++	LOG_DBG("Rewind channel%u, xfered=%u of %u, next_pid=%u",
++		ch->index, xfered, ch->length, ch->data->next_pid);
++
++	if (USB_EP_DIR_IS_IN(xfer->ep)) {
++		/* Keep what was received and resume into the tailroom */
++		sys_cache_data_invd_range(net_buf_tail(xfer->buf), xfered);
++		net_buf_add(xfer->buf, xfered);
++	} else {
++		net_buf_pull(xfer->buf, xfered);
++	}
++}
++
+ static void ch_complete(const struct device *dev, struct uhc_dwc2_channel *const ch)
+ {
+ 	struct uhc_transfer *const xfer = ch->xfer;
+@@ -2079,6 +2125,7 @@ static void ch_handle_events(const struct device *dev, struct uhc_dwc2_channel *
+ 			err = -ECONNRESET;
+ 		} else if (events & BIT(UHC_DWC2_CHANNEL_EVENT_ERROR)) {
+ 			err = -EIO;
++			ch_save_toggle(ch);
+ 		} else if (events & BIT(UHC_DWC2_CHANNEL_EVENT_STALL)) {
+ 			err = -EPIPE;
+ 		} else if (events & BIT(UHC_DWC2_CHANNEL_EVENT_CPLT)) {
+@@ -2094,8 +2141,7 @@ static void ch_handle_events(const struct device *dev, struct uhc_dwc2_channel *
+ 	} else {
+ 		/* Reinit/rewind transfer */
+ 		if (events & BIT(UHC_DWC2_CHANNEL_DO_REWIND)) {
+-			/* TODO: Implement rewind xfer */
+-			LOG_WRN("DO_REWIND not implemented yet");
++			ch_rewind_bulk(ch);
+ 		}
+ 
+ 		if (events & BIT(UHC_DWC2_CHANNEL_DO_REINIT)) {
+-- 
+2.56.1
+
+
+From bb402406367c915a59965c11b3ff18f103eeb141 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
+Date: Thu, 1 Oct 2026 11:57:44 +0200
+Subject: [PATCH 3/3] drivers: usb: uhc_dwc2: resume a bulk IN transfer after a
+ toggle error
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+A device that repeats a packet whose ACK it missed makes the core
+acknowledge and drop it, then halt the channel with DTGERR. A bulk IN
+channel took that for a halt without a reason and failed the transfer.
+Resume it from what has been received, with the toggle the core now
+expects. Seen behind a GL850G hub on an ESP32-P4.
+
+Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
+Assisted-by: Claude:opus-5.5
+---
+ drivers/usb/uhc/uhc_dwc2.c | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/drivers/usb/uhc/uhc_dwc2.c b/drivers/usb/uhc/uhc_dwc2.c
+index c0f6676d0dc..0f6ee1f20c9 100644
+--- a/drivers/usb/uhc/uhc_dwc2.c
++++ b/drivers/usb/uhc/uhc_dwc2.c
+@@ -918,6 +918,12 @@ static uint32_t ch_handle_in_bulk_control(const struct device *dev,
+ 				ch_events |= BIT(UHC_DWC2_CHANNEL_DO_REINIT);
+ 				ch_events |= BIT(UHC_DWC2_CHANNEL_DO_REWIND);
+ 			}
++		} else if ((hcint & USB_DWC2_HCINT_DTGERR) && ch->xfer->type == USB_EP_TYPE_BULK) {
++			/* The core acknowledged and dropped a repeated packet */
++			ch->error_count = 0U;
++			LOG_DBG("IN channel%d toggle error, HCINT 0x%08x", ch->index, hcint);
++			ch_events |= BIT(UHC_DWC2_CHANNEL_DO_REINIT);
++			ch_events |= BIT(UHC_DWC2_CHANNEL_DO_REWIND);
+ 		} else {
+ 			/* The channel halted without reporting a reason. Fail the
+ 			 * transfer instead of leaving the caller waiting.
+-- 
+2.56.1
+

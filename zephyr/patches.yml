@@ -3,209 +3,210 @@
 #
 #   west patch apply
 #
-# (`west patch list` shows them, `west patch reverse` takes them out.)  A
-# patch file is a series of Zephyr commits made with `git format-patch
-# --stdout`, as they would go upstream; after regenerating one, update its
-# sha256sum (`sha256sum zephyr/patches/<path>`).  Patch files are kept byte
-# for byte (.gitattributes: -text).  Commits that touch the same lines stay
-# in one file: `west patch apply` checks each file alone to tell whether it
-# is applied already.
+# (`west patch list` shows them, `west patch clean` takes them out.)  One
+# file per upstream PR, made with `git format-patch --stdout` from the PR's
+# branch, kept byte for byte (.gitattributes: -text); after regenerating one,
+# update its sha256sum.  The files stack in the order below: apply them on a
+# clean Zephyr (`west patch clean` first), since `west patch apply` checks
+# each file alone to tell whether it is applied already.
 
 patches:
-  # USB/IP: a device that goes ends its connection instead of leaving it on
-  # freed memory, hubs are not on offer, an exported device cannot be
-  # imported twice, bus IDs by port ("1-1", "1-1.3" behind port 3 of a hub),
-  # an unlink is answered once the transfer ends, USB serial converters are
-  # read ahead, the application can list the imported devices, requests
-  # larger than the buffer pool go through it in segments, a mass storage
-  # read is sent as its segments come, the read-ahead is chosen per
-  # interface (docs/multi-dut-node.md,
-  # firmware/common/tests/usbip)
-  - path: zephyr/usbip-removal-and-busid.patch
-    sha256sum: 81b6b4312dc50dd9b28ee5072a8894a3b3b8e18e8825ec0442338695f7a72df6
+  # USB/IP: device removal, end of a connection
+  - path: zephyr/usbip-removal-128833.patch
+    sha256sum: b8fcb8a659307e38ef80970ec08c3376d41ee085c205f64e538abf30f1fc5bec
     module: zephyr
     author: Benjamin Cabé
     email: benjamin@zephyrproject.org
-    date: 2026-10-19
+    date: 2026-12-09
     upstreamable: true
-    comments: |
-      Fourteen commits, each building on its own.  The first two overlap the
-      maintainer's open PR 104189 (transfer allocation, cleanup when a
-      submission fails): drop them when it lands.  The eighth (2026-10-21):
-      an unlink answered with -ECONNRESET while its transfer completed made
-      the client drop the device on the bench.  The ninth (2026-10-22):
-      CONFIG_USBIP_READ_AHEAD and usbip_set_read_ahead_cb(), a transfer kept
-      queued on a serial converter's bulk IN so its FIFO does not overflow
-      while the client's next read crosses the network (the FT232 losing
-      bytes on the bench); the bay node picks the converters by VID and PID
-      (src/usb_host.c).  The tenth (2026-10-22): usbip_get_sessions() and
-      usbip_device_offered(), for the bay page's USB devices card.  The
-      eleventh (2026-10-22): CONFIG_USBIP_SEGMENT_SIZE, a request larger
-      than the pool (a mass storage device gets up to 120 KB) held in PSRAM
-      and sent through the pool a segment at a time (16 KB with PSRAM,
-      firmware/bay-node/Kconfig).  The twelfth (2026-10-26): the next
-      segment is queued before the data of the last one is handled, and on
-      a Bulk-Only mass storage interface a read is sent to the client as
-      each segment completes, after a reply that claims the requested
-      length; an early end of the data stage is filled, and the command
-      status wrapper tells the client (Bulk-Only Transport 1.0, 6.7.2).
-      USB and Wi-Fi then overlap: 2x on the XIAO bench, same data (SHA-256).
-      The thirteenth (2026-10-26): CONFIG_USBIP_RECV_WINDOW, the receive
-      window of a connection that imports a device (SO_RCVBUF), for its
-      writes, apart from the window of the other connections.  The
-      fourteenth (2026-12-04): the read-ahead callback also gets the
-      interface of the endpoint, so a board's own USB serial port is read
-      ahead on its CDC data interface and not on its JTAG one (the ESP32
-      USB-Serial-JTAG console, src/usb_host.c).
-      Not proposed upstream (the user's call, 2026-10-19).
+    comments: "PR #128833; drop when merged."
 
-  # DWC2 host (the ESP32-S3's 8 channels): an interrupt IN endpoint gives its
-  # channel back between polls, a bulk IN that NAKs gives it to transfers
-  # waiting for one, the endpoint state is kept by device address and freed
-  # when a device takes the address over, only consecutive transaction errors
-  # fail a transfer, a cancelled transfer keeps its data toggle, a bulk
-  # transfer longer than the channel counters hold goes in several runs,
-  # nothing starts while the root port is empty (docs/multi-dut-node.md, USB
-  # host channels; docs/data-x4-v2-research.md, second pass)
-  - path: zephyr/uhc-dwc2-channels.patch
-    sha256sum: 471ccd9d2a954c2d7ffa9dbdcb98b6c41087fa0b4343499c38160df35d09deb5
+  # USB/IP: bus IDs by port (needs 128833)
+  - path: zephyr/usbip-busid-128834.patch
+    sha256sum: b72da6d11d107a31737e690b5536969ea1f889577b9377966b6893dd7ff1b272
     module: zephyr
     author: Benjamin Cabé
     email: benjamin@zephyrproject.org
-    date: 2026-10-19
+    date: 2026-12-09
     upstreamable: true
-    comments: |
-      Twelve commits.  The first five are the user's open PRs, as they are:
-      120961 (which carries 120848) and 121688; drop each with its PR when
-      it lands.  The next three are new, built on them: endpoint state by
-      address, interrupt IN parked between polls, bulk IN parked on NAK
-      while transfers wait.  The ninth and tenth (2026-10-21): only consecutive
-      transaction errors fail a transfer, a cancelled transfer keeps its
-      data toggle.  The eleventh (2026-10-22): the ESP32-S3's channel counts
-      127 packets at most, and a 16 KB mass storage read (256 packets) made
-      the node panic; a channel is now programmed with what its counters
-      hold and the transfer goes on in the next run.  That one, ported onto
-      main, is the user's draft PR 123165 (2026-10-22): drop it when it
-      lands.  The twelfth (2026-12-04): after a disconnect the core is
-      reset, and the transfers still queued were started again on the empty
-      port, where a channel never runs and never halts; a hub back at the
-      same address found its interrupt IN busy for good, and nothing behind
-      it was enumerated after a DATA_VIN cycle (`bayctl hub node B1
-      power-cycle`).  Nothing starts now while the port is empty.  The same
-      commit, on main, is the user's draft PR 128318 (2026-12-04): drop it
-      when it lands.  The others are not proposed upstream (the user's
-      call).
+    comments: "PR #128834; drop when merged."
 
-  # USB host hub class: the connection is debounced before a port reset, the
-  # end of the reset is polled, and a port whose resets all failed is reset
-  # again only on a new connection (the MCU-Link reset loop on the bench,
-  # firmware/common/tests/usbh_hub)
-  - path: zephyr/usbh-hub-port-reset.patch
-    sha256sum: 1f4927ea8f195365ff8ee2e1a4c2a94f9256d557e46e7402b889cdbe28347a31
+  # USB/IP: read-ahead on serial converters (needs 128833)
+  - path: zephyr/usbip-read-ahead-128835.patch
+    sha256sum: 4f57d41d630c24805698d06bb5e80918fa73d34b2d0daaf7f535289c0ff42957
     module: zephyr
     author: Benjamin Cabé
     email: benjamin@zephyrproject.org
-    date: 2026-10-21
+    date: 2026-12-09
     upstreamable: true
-    comments: |
-      Three commits, from the USB 2.0 timings (TATTDB, TRSTRCY).  Tested on
-      native_sim against a made-up hub, not yet on the bench.  The same commits are the user's draft PR
-      123058 (2026-10-21): drop this file when it lands.
+    comments: "PR #128835; drop when merged."
 
-  # USB/IP: TCP_NODELAY on the connections, a completion's data no longer
-  # waits for the client to acknowledge its header (an FTDI read over USB/IP
-  # on the bench got about twice as far with it)
-  - path: zephyr/usbip-tcp-nodelay.patch
-    sha256sum: 62a13cbc857cdc33294cea8311d02a96647ebd06776a7d9e4465e3a26096e5ad
+  # USB/IP: usbip_get_sessions() (needs 128835)
+  - path: zephyr/usbip-sessions-128836.patch
+    sha256sum: bcad9312b092014e8668c5e0b9804363bed4520168ef996543f798c6e09c2ae5
     module: zephyr
     author: Benjamin Cabé
     email: benjamin@zephyrproject.org
-    date: 2026-10-21
+    date: 2026-12-09
     upstreamable: true
-    comments: |
-      One commit, applies with or without usbip-removal-and-busid.patch.
-      Tried on the bench (esptool read_flash through the FTDI, 2026-10-21).
-      The same commit is the user's draft PR 123166 (2026-10-22): drop this
-      file when it lands.
+    comments: "PR #128836; drop when merged."
 
-  # Sockets: a stream socket's receive window opens as recv() consumes the
-  # data, not only when it returns: a recv() with MSG_WAITALL for more than
-  # the window waited forever (USB/IP writes of over 4 KB on the bench)
-  - path: zephyr/net-sockets-recv-window.patch
-    sha256sum: 2f619074dbe7e192f3938684fc4df9dda70fde6c14eaed7d05677f3460a2ca9b
+  # USB/IP: requests larger than the pool (needs 128836)
+  - path: zephyr/usbip-large-transfers-128837.patch
+    sha256sum: 8d05755b79baaa7c7f590a41c5cc6a773288047af4c65083f58bceb38dc71bdf
     module: zephyr
     author: Benjamin Cabé
     email: benjamin@zephyrproject.org
-    date: 2026-10-26
+    date: 2026-12-09
     upstreamable: true
-    comments: |
-      Two commits: the fix (subsys/net/lib/sockets/sockets_inet.c) and an
-      IPv4 and IPv6 test in tests/net/socket/tcp that fails without it (2 s
-      timeout) and passes with it, the suite 67/67 on native_sim.  Zephyr's
-      main still had the bug on 2026-10-26.  The same commits are the user's
-      draft PR 123575 (2026-10-26): drop this file when it lands.
+    comments: "PR #128837; drop when merged."
 
-  # ESP32 Wi-Fi: the reason and signal of a lost station link logged as a
-  # warning (the node's "bay fault"), and CONFIG_ESP32_WIFI_STA_LINK_HOLD_MS:
-  # a lost link held, interface up and address kept, while the station
-  # reconnects (firmware/common/Kconfig: 30 s)
-  - path: zephyr/wifi-esp32-link-hold.patch
-    sha256sum: 3ed820efc907b3e3ee71e639d30a3232cd65e742154c5136d84854802bfa15d3
+  # DWC2 host: rewind bulk transfers (carries 120848)
+  - path: zephyr/uhc-dwc2-bulk-rewind-120961.patch
+    sha256sum: 9b5de91006a30a1b9d8402014a89cb2dd06072097fcf6d73f2d29c7338399daf
     module: zephyr
     author: Benjamin Cabé
     email: benjamin@zephyrproject.org
-    date: 2026-10-26
+    date: 2026-12-09
     upstreamable: true
-    comments: |
-      Two commits.  On the bench a home AP stopped its beacons for about 5 s
-      now and then, two clients on different APs and bands dropped at the
-      same second (reason 200, beacon timeout, RSSI -50), and the driver's
-      dormant interface and stopped DHCP client took the address and every
-      USB/IP session down.  With the address kept through a forced drop, a
-      64 MB read went on.  Not proposed upstream (the user's call).
+    comments: "PR #120961; drop when merged."
 
-  # TCP: a connection keeps its negotiated MSS when later segments carry
-  # options; one ACK with SACK blocks (the client's first loss) dropped it to
-  # 536 bytes for the rest of the connection (a USB/IP read went from 700 to
-  # 450 kB/s on the bench; with this, 1460 throughout and 740-770 kB/s again
-  # after each loss)
-  - path: zephyr/net-tcp-keep-mss.patch
-    sha256sum: e6151fd5148e36e85e8bd0b12a9972a23d6fc51f0fcffb037ae966270fd19d2f
-    module: zephyr
-    author: Robert Lubos
-    email: robert.lubos@nordicsemi.no
-    date: 2026-10-14
-    upstreamable: false
-    comments: |
-      A backport of upstream 0f138590a32, merged on 2026-10-16, 20 commits
-      after the Zephyr pinned in firmware/west.yml: drop this file at the
-      next bump.
-
-  # Shell over telnet: a failed deferred send (ENOBUFS, ENETDOWN) ended the
-  # connection from the send work, which then waited for itself: the system
-  # work queue stopped for good, and with it telnet and the web server's
-  # client timeouts (the bench XIAO after a Wi-Fi drop under USB/IP load)
-  - path: zephyr/shell-telnet-send-work.patch
-    sha256sum: 34abce4aaf8b0e58de3b71394938b5496dc876475a7254631066069283598b93
+  # DWC2 host: toggles on configuration and cleared halt
+  - path: zephyr/uhc-dwc2-config-toggles-121688.patch
+    sha256sum: e066b76b3d3d284a150195cd866eeb15cbd26707ff49be060bf03d8bb276a5ff
     module: zephyr
     author: Benjamin Cabé
     email: benjamin@zephyrproject.org
-    date: 2026-10-26
+    date: 2026-12-09
     upstreamable: true
-    comments: |
-      Zephyr's main still had the bug on 2026-10-26.
+    comments: "PR #121688; drop when merged."
 
-  # LED strip: the WS2812 pulse_io driver sent a 0 bit 400 ns high, which the
-  # node's status LED (WS2812B-2020-V6, 220-380 ns) reads as a 1: every colour
-  # came out bright white.  300 ns
-  - path: zephyr/ws2812-pulse-io-t0h.patch
-    sha256sum: 4f90f3d400d33125027e15cc206056af4310d0d90eaafad70dcd29945f79dc9a
+  # DWC2 host: split bulk transfers too large for a channel
+  - path: zephyr/uhc-dwc2-pktcnt-123165.patch
+    sha256sum: f26df2d824de41a66e0736c7a19eaa1288c3660025d630c88f57ec441b252b10
     module: zephyr
     author: Benjamin Cabé
     email: benjamin@zephyrproject.org
-    date: 2026-12-03
+    date: 2026-12-09
     upstreamable: true
-    comments: |
-      One commit, tried on the bench (bay node v1.0, 2026-12-03): bright
-      white at 400 ns, the requested colours at 300 ns.  The same commit is
-      the user's draft PR 128194 (2026-12-03): drop this file when it lands.
+    comments: "PR #123165; drop when merged."
+
+  # DWC2 host: nothing starts while the root port is empty
+  - path: zephyr/uhc-dwc2-empty-port-128318.patch
+    sha256sum: 8ae26689897dabd074de758f5fe8d24d3088f55e858b3fe362649e8a46fb691b
+    module: zephyr
+    author: Benjamin Cabé
+    email: benjamin@zephyrproject.org
+    date: 2026-12-09
+    upstreamable: true
+    comments: "PR #128318; drop when merged."
+
+  # DWC2 host: channels shared between pending IN endpoints
+  - path: zephyr/uhc-dwc2-channel-sharing-128838.patch
+    sha256sum: 5d61375202bed905b62a8c4ce9f964d0680969ac64a31971f8d1179fee67670e
+    module: zephyr
+    author: Benjamin Cabé
+    email: benjamin@zephyrproject.org
+    date: 2026-12-09
+    upstreamable: true
+    comments: "PR #128838; drop when merged."
+
+  # DWC2 host: consecutive errors, toggle kept on cancel
+  - path: zephyr/uhc-dwc2-error-count-128839.patch
+    sha256sum: dfb7f52459d43ecbad70171a3594c17428e8f9968591571fd1d5d0cbef688004
+    module: zephyr
+    author: Benjamin Cabé
+    email: benjamin@zephyrproject.org
+    date: 2026-12-09
+    upstreamable: true
+    comments: "PR #128839; drop when merged."
+
+  # USB host hub class: debounce, port reset retries
+  - path: zephyr/usbh-hub-port-reset-123058.patch
+    sha256sum: 3ec202328758c8baed2b335e3c311a4f5d5e26940821b7e5e6b81eccfc092c27
+    module: zephyr
+    author: Benjamin Cabé
+    email: benjamin@zephyrproject.org
+    date: 2026-12-09
+    upstreamable: true
+    comments: "PR #123058; drop when merged."
+
+  # ESP32 Wi-Fi: hold a lost station link while reconnecting
+  - path: zephyr/wifi-esp32-link-hold-128832.patch
+    sha256sum: 854e7086e340c520bcab8e9e48bef8aa9a22460ee0ee74645e2b58715eb2ce11
+    module: zephyr
+    author: Benjamin Cabé
+    email: benjamin@zephyrproject.org
+    date: 2026-12-09
+    upstreamable: true
+    comments: "PR #128832; drop when merged."
+
+  # Arducam Mega: device deinit
+  - path: zephyr/arducam-deinit-128823.patch
+    sha256sum: e4bc558f8d6c6c16a5f8cb8d5788d63749810ca5f9ad816cccf3053734a50663
+    module: zephyr
+    author: Benjamin Cabé
+    email: benjamin@zephyrproject.org
+    date: 2026-12-09
+    upstreamable: true
+    comments: "PR #128823; drop when merged."
+
+  # Arducam Mega: stream stop
+  - path: zephyr/arducam-stream-stop-128824.patch
+    sha256sum: 715963907760cfe175e40476c7c4b73c68996ecff2e214c2bde468dd1863d13e
+    module: zephyr
+    author: Benjamin Cabé
+    email: benjamin@zephyrproject.org
+    date: 2026-12-09
+    upstreamable: true
+    comments: "PR #128824; drop when merged."
+
+  # Arducam Mega: flush direction and cancel
+  - path: zephyr/arducam-flush-128825.patch
+    sha256sum: d3f0fcc846bbd8fbeaa5288cc181bd2407110f507ceaf36b7481b20cabe48edc
+    module: zephyr
+    author: Benjamin Cabé
+    email: benjamin@zephyrproject.org
+    date: 2026-12-09
+    upstreamable: true
+    comments: "PR #128825; drop when merged."
+
+  # Arducam Mega: resolution register values
+  - path: zephyr/arducam-resolution-128840.patch
+    sha256sum: 739b507eea56727bf3563d25080372c886eba857cafe1c48a621c17c0743c197
+    module: zephyr
+    author: Benjamin Cabé
+    email: benjamin@zephyrproject.org
+    date: 2026-12-09
+    upstreamable: true
+    comments: "PR #128840; drop when merged."
+
+  # Arducam Mega: no spin without a buffer
+  - path: zephyr/arducam-buffer-spin-128841.patch
+    sha256sum: 9628289a46201092da277e37a1b1a1e3893a8534af46ad43250a5ffa68d2afc2
+    module: zephyr
+    author: Benjamin Cabé
+    email: benjamin@zephyrproject.org
+    date: 2026-12-09
+    upstreamable: true
+    comments: "PR #128841; drop when merged."
+
+  # Arducam Mega: frame timestamp per device
+  - path: zephyr/arducam-timestamp-128842.patch
+    sha256sum: 5a2bf27fad0d01319af052addce7833a9e3cf712c837acfc396124c9a971cc2c
+    module: zephyr
+    author: Benjamin Cabé
+    email: benjamin@zephyrproject.org
+    date: 2026-12-09
+    upstreamable: true
+    comments: "PR #128842; drop when merged."
+
+  # Arducam Mega: recover from capture and read errors (needs 128842)
+  - path: zephyr/arducam-capture-errors-128843.patch
+    sha256sum: f93cf9381f3e2d764280c34c43d2cb4f8d2f0c9863fb3ee177d73fd9abae85f5
+    module: zephyr
+    author: Benjamin Cabé
+    email: benjamin@zephyrproject.org
+    date: 2026-12-09
+    upstreamable: true
+    comments: "PR #128843; drop when merged."

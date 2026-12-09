@@ -1,0 +1,137 @@
+From 473153ac8ee04ce04c35b1b5b92ea376370702ad Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
+Date: Tue, 29 Sep 2026 15:42:36 +0200
+Subject: [PATCH 1/2] drivers: usb: uhc_dwc2: reset the data toggles on a
+ configuration
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+A device returns all its endpoints to DATA0 when it is configured, but
+the toggles the driver tracks per device and endpoint were only dropped
+on a root port reset. A device behind a hub that reuses the struct
+usb_device of one that was removed, as a phone re-enumerating in
+accessory mode does, then starts with the old device's toggles.
+
+Drop the endpoint state of a device when a standard SET_CONFIGURATION
+request to it completes. Tested with an Android phone switching to
+accessory mode behind a USB hub on an ESP32-P4 board.
+
+Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
+Assisted-by: Claude:opus-5.5
+---
+ drivers/usb/uhc/uhc_dwc2.c | 21 +++++++++++++++++++++
+ 1 file changed, 21 insertions(+)
+
+diff --git a/drivers/usb/uhc/uhc_dwc2.c b/drivers/usb/uhc/uhc_dwc2.c
+index 1a8da0999d7..33a3c1bfcd0 100644
+--- a/drivers/usb/uhc/uhc_dwc2.c
++++ b/drivers/usb/uhc/uhc_dwc2.c
+@@ -1393,8 +1393,25 @@ static void ch_rewind_bulk(struct uhc_dwc2_channel *const ch)
+ 	}
+ }
+ 
++/*
++ * A device returns every endpoint to DATA0 when it is configured, so the state
++ * kept for its endpoints goes with it. This also covers a device that reuses
++ * the struct usb_device of one that was removed.
++ */
++static void ch_data_drop_device(struct uhc_dwc2_data *const priv, struct usb_device *const udev)
++{
++	for (uint8_t idx = 0; idx < ARRAY_SIZE(priv->ch_data); idx++) {
++		struct uhc_dwc2_channel_data *data = &priv->ch_data[idx];
++
++		if (data->udev == udev && USB_EP_GET_IDX(data->ep) != 0U) {
++			*data = (struct uhc_dwc2_channel_data) {0};
++		}
++	}
++}
++
+ static void ch_complete(const struct device *dev, struct uhc_dwc2_channel *const ch)
+ {
++	struct uhc_dwc2_data *const priv = uhc_get_private(dev);
+ 	struct uhc_transfer *const xfer = ch->xfer;
+ 	const struct usb_setup_packet *setup;
+ 
+@@ -1405,6 +1422,10 @@ static void ch_complete(const struct device *dev, struct uhc_dwc2_channel *const
+ 		if (setup->bRequest == USB_SREQ_SET_ADDRESS) {
+ 			k_msleep(SET_ADDR_DELAY_MS);
+ 		}
++		if (setup->bRequest == USB_SREQ_SET_CONFIGURATION &&
++		    setup->RequestType.type == USB_REQTYPE_TYPE_STANDARD) {
++			ch_data_drop_device(priv, xfer->udev);
++		}
+ 		break;
+ 	case USB_EP_TYPE_BULK:
+ 	case USB_EP_TYPE_INTERRUPT:
+-- 
+2.56.1
+
+
+From 906175127625ed000fff05df476fbe3226fac534 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
+Date: Fri, 9 Oct 2026 12:26:16 +0200
+Subject: [PATCH 2/2] drivers: usb: uhc_dwc2: reset the data toggle when a halt
+ is cleared
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+A ClearFeature(ENDPOINT_HALT) request returns the endpoint's data toggle
+to DATA0, whether it was halted or not (USB 2.0, 9.4.5), but the driver
+kept the toggle it tracked for the endpoint. The next transaction then
+used the wrong toggle and its data was discarded as a retransmission.
+
+Drop the state kept for the endpoint when a standard ClearFeature
+(ENDPOINT_HALT) request to it completes.
+
+Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
+Assisted-by: Claude:opus-5.5
+---
+ drivers/usb/uhc/uhc_dwc2.c | 23 +++++++++++++++++++++++
+ 1 file changed, 23 insertions(+)
+
+diff --git a/drivers/usb/uhc/uhc_dwc2.c b/drivers/usb/uhc/uhc_dwc2.c
+index 33a3c1bfcd0..c76036b28f4 100644
+--- a/drivers/usb/uhc/uhc_dwc2.c
++++ b/drivers/usb/uhc/uhc_dwc2.c
+@@ -1409,6 +1409,23 @@ static void ch_data_drop_device(struct uhc_dwc2_data *const priv, struct usb_dev
+ 	}
+ }
+ 
++/* Clearing a halt returns that endpoint to DATA0, halted or not (USB 2.0, 9.4.5) */
++static void ch_data_drop_ep(struct uhc_dwc2_data *const priv, struct usb_device *const udev,
++			    const uint8_t ep)
++{
++	if (USB_EP_GET_IDX(ep) == 0U) {
++		return;
++	}
++
++	for (uint8_t idx = 0; idx < ARRAY_SIZE(priv->ch_data); idx++) {
++		struct uhc_dwc2_channel_data *data = &priv->ch_data[idx];
++
++		if (data->udev == udev && data->ep == ep) {
++			*data = (struct uhc_dwc2_channel_data) {0};
++		}
++	}
++}
++
+ static void ch_complete(const struct device *dev, struct uhc_dwc2_channel *const ch)
+ {
+ 	struct uhc_dwc2_data *const priv = uhc_get_private(dev);
+@@ -1426,6 +1443,12 @@ static void ch_complete(const struct device *dev, struct uhc_dwc2_channel *const
+ 		    setup->RequestType.type == USB_REQTYPE_TYPE_STANDARD) {
+ 			ch_data_drop_device(priv, xfer->udev);
+ 		}
++		if (setup->bRequest == USB_SREQ_CLEAR_FEATURE &&
++		    setup->RequestType.type == USB_REQTYPE_TYPE_STANDARD &&
++		    setup->RequestType.recipient == USB_REQTYPE_RECIPIENT_ENDPOINT &&
++		    sys_le16_to_cpu(setup->wValue) == USB_SFS_ENDPOINT_HALT) {
++			ch_data_drop_ep(priv, xfer->udev, (uint8_t)sys_le16_to_cpu(setup->wIndex));
++		}
+ 		break;
+ 	case USB_EP_TYPE_BULK:
+ 	case USB_EP_TYPE_INTERRUPT:
+-- 
+2.56.1
+

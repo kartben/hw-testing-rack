@@ -262,7 +262,7 @@ them this layout's; the last one was reproduced with the Wi-Fi heap in internal 
 
 Where they stand (2026-10-22):
 - the FT232's losses are understood and fixed (next section);
-- the hub class's reset loop has fixes on main (`zephyr/patches/zephyr/usbh-hub-port-reset.patch`), not yet tried with the MCU-Link;
+- the hub class's reset loop has fixes on main (`zephyr/patches/zephyr/usbh-hub-port-reset-123058.patch`), not yet tried with the MCU-Link;
 - the panic was the USB host thread overflowing its stack (below).
 
 To do on the bench: the MCU-Link on the hub, then the soak above with a Pico or an ESP32 with native USB.
@@ -288,7 +288,7 @@ Three things made that gap longer than the converter's margin:
   `ftdi_sio` load as modules), had 1–3 % (p99 60–110 ms).
 
 The fix is the USB/IP read-ahead (`CONFIG_USBIP_READ_AHEAD`, in
-`zephyr/patches/zephyr/usbip-removal-and-busid.patch`).  For the converters the bay node picks
+`zephyr/patches/zephyr/usbip-read-ahead-128835.patch`).  For the converters the bay node picks
 (FTDI, CP210x, PL2303, CH34x), the node keeps a read of its own queued on the bulk IN endpoint.
 It answers the client's reads from what it holds: at most 8 reads' worth, from the USB/IP pool.
 

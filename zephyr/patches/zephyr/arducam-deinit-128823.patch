@@ -1,0 +1,211 @@
+From e9742abd40e8910c90889a013a7597cf8470b8cb Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
+Date: Wed, 9 Dec 2026 14:59:36 +0100
+Subject: [PATCH] drivers: video: arducam: add device deinit support
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Implement the deinit operation, so that an application can call
+device_deinit() then device_init() to start the driver again, for
+example after the camera was unplugged and plugged back.
+
+Deinit stops the stream timer, cancels the buffer work, then drains and
+stops the work queue, which init starts again. It releases the SPI bus,
+which SPI_LOCK_ON otherwise keeps locked.
+
+The video control framework has no function to unregister a control,
+and registering a control that is still linked corrupts the list of
+controls. Deinit unlinks the controls, and init registers them again:
+this resets their values to the defaults of the freshly reset sensor,
+which video_set_ctrl() would otherwise skip as unchanged, and registers
+the optional controls of the camera model now attached.
+
+Buffers still queued are dropped from the driver queues. They belong to
+the application, which enqueues them again after device_init(). A
+thread waiting in dequeue is woken up.
+
+A failed init leaves the device uninitialized, and device_init() can
+run it again. Start the work queue only once everything else succeeded,
+and on failure unlink the registered controls and release the SPI bus,
+so that a camera missing at boot can be initialized later. Clear the
+cached format before setting the default one, as the sensor was reset.
+
+Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
+Assisted-by: Claude:opus-5.5
+---
+ drivers/video/video_arducam_mega.c | 87 +++++++++++++++++++++++++-----
+ 1 file changed, 73 insertions(+), 14 deletions(-)
+
+diff --git a/drivers/video/video_arducam_mega.c b/drivers/video/video_arducam_mega.c
+index b2910416311..836c6cb884b 100644
+--- a/drivers/video/video_arducam_mega.c
++++ b/drivers/video/video_arducam_mega.c
+@@ -1183,6 +1183,18 @@ static int arducam_mega_init_controls(const struct device *dev)
+ 	return 0;
+ }
+ 
++/* Unlink the registered controls, so that they can be registered again */
++static void arducam_mega_unregister_controls(const struct device *dev)
++{
++	struct arducam_mega_data *drv_data = dev->data;
++
++	for (size_t i = 0; i < ARRAY_SIZE(drv_data->ctrls); i++) {
++		if (sys_dnode_is_linked(&drv_data->ctrls[i].node)) {
++			sys_dlist_remove(&drv_data->ctrls[i].node);
++		}
++	}
++}
++
+ static int arducam_mega_init(const struct device *dev)
+ {
+ 	const struct arducam_mega_config *cfg = dev->config;
+@@ -1199,9 +1211,6 @@ static int arducam_mega_init(const struct device *dev)
+ 	drv_data->dev = dev;
+ 	k_fifo_init(&drv_data->fifo_in);
+ 	k_fifo_init(&drv_data->fifo_out);
+-	k_work_queue_init(&ac_work_q);
+-	k_work_queue_start(&ac_work_q, ac_stack_area, K_KERNEL_STACK_SIZEOF(ac_stack_area),
+-			   AC_PRIORITY, NULL);
+ 
+ 	k_timer_init(&drv_data->stream_schedule_timer, arducam_mega_stream_schedule, NULL);
+ 	drv_data->stream_schedule_timer.user_data = (void *)drv_data;
+@@ -1211,19 +1220,19 @@ static int arducam_mega_init(const struct device *dev)
+ 	ret = arducam_mega_soft_reset(dev);
+ 	if (ret < 0) {
+ 		LOG_ERR("arducam mega camera reset failed.\n");
+-		return ret;
++		goto err;
+ 	}
+ 
+ 	ret = arducam_mega_check_connection(dev);
+ 	if (ret < 0) {
+ 		LOG_ERR("arducam mega camera no connection.\n");
+-		return ret;
++		goto err;
+ 	}
+ 
+ 	ret = arducam_mega_read_reg(&cfg->bus, CAM_REG_YEAR_SDK, &reg_data);
+ 	if (ret < 0) {
+ 		LOG_ERR("Failed to read year (%d)", ret);
+-		return ret;
++		goto err;
+ 	}
+ 
+ 	uint8_t year = reg_data & 0x3F;
+@@ -1231,7 +1240,7 @@ static int arducam_mega_init(const struct device *dev)
+ 	ret = arducam_mega_read_reg(&cfg->bus, CAM_REG_MONTH_SDK, &reg_data);
+ 	if (ret < 0) {
+ 		LOG_ERR("Failed to read month(%d)", ret);
+-		return ret;
++		goto err;
+ 	}
+ 
+ 	uint8_t month = reg_data & 0x0F;
+@@ -1239,7 +1248,7 @@ static int arducam_mega_init(const struct device *dev)
+ 	ret = arducam_mega_read_reg(&cfg->bus, CAM_REG_DAY_SDK, &reg_data);
+ 	if (ret < 0) {
+ 		LOG_ERR("Failed to read day (%d)", ret);
+-		return ret;
++		goto err;
+ 	}
+ 
+ 	uint8_t day = reg_data & 0x1F;
+@@ -1247,14 +1256,15 @@ static int arducam_mega_init(const struct device *dev)
+ 	ret = arducam_mega_read_reg(&cfg->bus, CAM_REG_FPGA_VERSION_NUMBER, &reg_data);
+ 	if (ret < 0) {
+ 		LOG_ERR("Failed to read version number (%d)", ret);
+-		return ret;
++		goto err;
+ 	}
+ 
+ 	uint8_t version = reg_data & 0xFF;
+ 
+ 	LOG_INF("arducam mega ver: %d-%d-%d \t %x", year, month, day, version);
+ 
+-	/* set default/init format */
++	/* set default/init format, forgetting any format set before the sensor reset */
++	drv_data->fmt = (struct video_format){0};
+ 	fmt.type = VIDEO_BUF_TYPE_OUTPUT;
+ 	fmt.pixelformat = VIDEO_PIX_FMT_RGB565;
+ 	fmt.width = 320;
+@@ -1263,13 +1273,61 @@ static int arducam_mega_init(const struct device *dev)
+ 	ret = arducam_mega_set_fmt(dev, &fmt);
+ 	if (ret < 0) {
+ 		LOG_ERR("Unable to configure default format");
+-		return ret;
++		goto err;
+ 	}
+ 	ret = arducam_mega_init_controls(dev);
+ 	if (ret < 0) {
+ 		LOG_ERR("Unable to initialize controls");
++		goto err;
++	}
++
++	k_work_queue_init(&ac_work_q);
++	k_work_queue_start(&ac_work_q, ac_stack_area, K_KERNEL_STACK_SIZEOF(ac_stack_area),
++			   AC_PRIORITY, NULL);
++
++	return 0;
++
++err:
++	/* Leave nothing behind, so that device_init() can be called again */
++	arducam_mega_unregister_controls(dev);
++	(void)spi_release_dt(&cfg->bus);
++
++	return ret;
++}
++
++__maybe_unused static int arducam_mega_deinit(const struct device *dev)
++{
++	const struct arducam_mega_config *cfg = dev->config;
++	struct arducam_mega_data *drv_data = dev->data;
++	struct k_work_sync sync;
++	int ret;
++
++	arducam_mega_stream_stop(dev);
++	(void)k_work_cancel_sync(&drv_data->buf_work, &sync);
++
++	ret = k_work_queue_drain(&ac_work_q, true);
++	if (ret < 0) {
++		return ret;
++	}
++
++	ret = k_work_queue_stop(&ac_work_q, K_FOREVER);
++	if (ret < 0) {
+ 		return ret;
+ 	}
++
++	/*
++	 * Drop the buffers still queued: they belong to the application, which enqueues them
++	 * again after device_init(). Wake up a thread waiting in dequeue.
++	 */
++	while (k_fifo_get(&drv_data->fifo_in, K_NO_WAIT) != NULL) {
++	}
++	while (k_fifo_get(&drv_data->fifo_out, K_NO_WAIT) != NULL) {
++	}
++	k_fifo_cancel_wait(&drv_data->fifo_out);
++
++	arducam_mega_unregister_controls(dev);
++	(void)spi_release_dt(&cfg->bus);
++
+ 	return 0;
+ }
+ 
+@@ -1315,9 +1373,10 @@ static int arducam_mega_init(const struct device *dev)
+ 		},                                                                                 \
+ 	};                                                                                         \
+                                                                                                    \
+-	DEVICE_DT_INST_DEFINE(inst, &arducam_mega_init, NULL, &arducam_mega_data_##inst,           \
+-			      &arducam_mega_cfg_##inst, POST_KERNEL, CONFIG_VIDEO_INIT_PRIORITY,   \
+-			      &arducam_mega_driver_api);                                           \
++	DEVICE_DT_INST_DEINIT_DEFINE(inst, &arducam_mega_init, &arducam_mega_deinit, NULL,         \
++				     &arducam_mega_data_##inst, &arducam_mega_cfg_##inst,          \
++				     POST_KERNEL, CONFIG_VIDEO_INIT_PRIORITY,                      \
++				     &arducam_mega_driver_api);                                    \
+                                                                                                    \
+ 	VIDEO_DEVICE_DEFINE(arducam_mega_##inst, DEVICE_DT_INST_GET(inst), NULL);
+ 
+-- 
+2.56.1
+

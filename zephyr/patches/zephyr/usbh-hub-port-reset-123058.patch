@@ -108,6 +108,9 @@ index 4ff82887351..ea19d369e9a 100644
  		case PORT_STATE_DISABLED:
  			if (port_instance->reset_count == 0) {
  				LOG_ERR("Port %d reset retry count exhausted, giving up",
+-- 
+2.56.1
+
 
 From 43754f9cbb061b90f4c9c87db494da944bbe04c2 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
@@ -199,6 +202,9 @@ index ea19d369e9a..72897f8ada5 100644
  			ret = enumerate_port_device(hub_data, port_instance, port_num,
  						    &port_sts);
  			if (ret != 0) {
+-- 
+2.56.1
+
 
 From 186d0be4632545daab4e05a9cbcb24b6645945d8 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
@@ -271,3 +277,6 @@ index 72897f8ada5..4a65a89944a 100644
  			if ((port_sts.wPortStatus & USB_HUB_PORT_STATUS_ENABLE) == 0) {
  				LOG_WRN("Port %d not enabled, status 0x%04x change 0x%04x",
  					port_num, port_sts.wPortStatus, port_sts.wPortChange);
+-- 
+2.56.1
+

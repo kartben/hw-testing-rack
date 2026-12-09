@@ -1,6 +1,6 @@
 /*
  * Zephyr's USB host hub class with the rack's patches (zephyr/patches.yml,
- * usbh-hub-port-reset.patch) against a made-up hub: usbh_hub.c is built as it
+ * PR #123058) against a made-up hub: usbh_hub.c is built as it
  * is, its class requests, the controller and the devices behind the hub are
  * fakes. A device on the hub either enumerates or keeps failing to, as an
  * MCU-Link behind a full-speed hub did on the bench, where the unpatched class

@@ -475,7 +475,7 @@ string of a port's USB device.
 - B3 holds the hub and four CDC ACM devices.  Opened over USB/IP, each device keeps two IN
   endpoints pending (notification, bulk IN), and the hub's status IN is one more: 9 transfers for
   the S3's 8 channels.
-- Upstream, one of them waits for good.  With `uhc-dwc2-channels.patch` (["What Zephyr
+- Upstream, one of them waits for good.  With PR #128838 (["What Zephyr
   needs"](#what-zephyr-needs-upstream)):
   - an interrupt IN holds a channel only for its poll;
   - a bulk IN holds one while it waits, and gives it up on a NAK when another transfer waits.
@@ -527,17 +527,17 @@ it (measured in the spike).
 
 | Where | What | |
 |---|---|---|
-| `usbip.c` | busid by port path (`1-1.3`), not by address | in `zephyr/patches.yml`, not proposed upstream yet |
-| `usbip.c` | hubs left out of the device list | same patch |
-| `usbip.c` | a session ends when its device disconnects (upstream keeps a pointer to the freed device) | same patch |
-| `usbip.c` | a mass storage read sent as its data comes, so that USB and Wi-Fi overlap (Bulk-Only Transport 1.0, 6.7.2): 330 → 820 kB/s on the XIAO bench with the node's Wi-Fi settings | same patch |
+| `usbip.c` | busid by port path (`1-1.3`), not by address | PR #128834, carried in `zephyr/patches.yml` |
+| `usbip.c` | hubs left out of the device list | PR #128833, same |
+| `usbip.c` | a session ends when its device disconnects (upstream keeps a pointer to the freed device) | PR #128833, same |
+| `usbip.c` | a mass storage read sent as its data comes, so that USB and Wi-Fi overlap (Bulk-Only Transport 1.0, 6.7.2): 330 → 820 kB/s on the XIAO bench with the node's Wi-Fi settings | PR #128837, same |
 | `usbip.c` | an import policy callback (busid, client address) | for per-port leases |
 | host core | a device's removal that waits for its cancelled transfers before freeing it (`usbh_device_disconnect()` frees at once; the controller cancels in its own thread) | a narrow window, for every class, not only USB/IP |
 | hub class | a public API for port power and status, and port events for the application | the spike uses the stack's private requests |
 | `uhc_dwc2.c` | low-speed devices behind a full-speed hub (`HCCHAR.LSPDDEV`) | only if a low-speed DUT is wanted |
-| `uhc_dwc2.c` | #120848, #120961, #121688 (data toggles, bulk retries; seen behind a hub on the P4) | carried in `zephyr/patches.yml` (`uhc-dwc2-channels.patch`) until they land |
-| `uhc_dwc2.c` | channel sharing: a pending IN keeps one of the S3's 8 channels (bulk IN retried on NAK by the core, interrupt IN claimed between polls), and control/OUT transfers queue behind them; the hub's status IN + 2 per open CDC console = 9 with 4 consoles open | in the same patch: an interrupt IN gives its channel back between polls, a bulk IN that NAKs gives it to the transfers waiting; built, not tested on hardware (bench: [the spike's step 8](../firmware/spikes/usb-hub/README.md); [data-x4-v2-research.md](data-x4-v2-research.md), "USB host channels") |
-| `uhc_dwc2.c` | per-endpoint state (32 `ch_data` slots) freed when a device behind the hub goes; upstream only a root-port reset clears it, so slots leak and a re-enumerated board can inherit stale toggles | in the same patch: kept by device address, freed when SET_ADDRESS gives the address to a device again |
+| `uhc_dwc2.c` | #120848, #120961, #121688 (data toggles, bulk retries; seen behind a hub on the P4) | carried in `zephyr/patches.yml` until they land |
+| `uhc_dwc2.c` | channel sharing: a pending IN keeps one of the S3's 8 channels (bulk IN retried on NAK by the core, interrupt IN claimed between polls), and control/OUT transfers queue behind them; the hub's status IN + 2 per open CDC console = 9 with 4 consoles open | PR #128838: an interrupt IN gives its channel back between polls, a bulk IN that NAKs gives it to the transfers waiting; built, not tested on hardware (bench: [the spike's step 8](../firmware/spikes/usb-hub/README.md); [data-x4-v2-research.md](data-x4-v2-research.md), "USB host channels") |
+| `uhc_dwc2.c` | per-endpoint state (32 `ch_data` slots) freed when a device behind the hub goes; upstream only a root-port reset clears it, so slots leak and a re-enumerated board can inherit stale toggles | PR #128838: kept by device address, freed when SET_ADDRESS gives the address to a device again |
 
 ## Open
 

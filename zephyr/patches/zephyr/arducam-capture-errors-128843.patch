@@ -1,0 +1,85 @@
+From ae03ab2d0a1058daf039c5c27c8e02f1b81736d1 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
+Date: Mon, 19 Oct 2026 03:30:53 +0200
+Subject: [PATCH] drivers: video: arducam: recover from capture and read errors
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+The capture work item ignored the result of arducam_mega_capture(), and
+on a FIFO read error it returned with the buffer it had taken, which the
+application never saw again. arducam_mega_capture() also went on when
+the camera never reported the capture as done.
+
+Report a capture that does not complete as a timeout, and on a capture
+or read error drop the frame and put the buffer back in the input queue,
+for the next capture.
+
+Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
+Assisted-by: Claude:opus-5.5
+---
+ drivers/video/video_arducam_mega.c | 21 ++++++++++++++++++---
+ 1 file changed, 18 insertions(+), 3 deletions(-)
+
+diff --git a/drivers/video/video_arducam_mega.c b/drivers/video/video_arducam_mega.c
+index 61dfd6d9fe2..80896a678f0 100644
+--- a/drivers/video/video_arducam_mega.c
++++ b/drivers/video/video_arducam_mega.c
+@@ -950,7 +950,7 @@ static int arducam_mega_capture(const struct device *dev, uint32_t *length)
+ 	for (int tries = ARDUCAM_MEGA_CAPTURE_TRIES; tries > 0; tries--) {
+ 		ret = arducam_mega_read_reg(&cfg->bus, ARDUCHIP_TRIG, &reg_data);
+ 		if (ret < 0) {
+-			LOG_ERR("Capture timeout!");
++			LOG_ERR("Failed to read the capture state (%d)", ret);
+ 			return ret;
+ 		}
+ 
+@@ -961,6 +961,11 @@ static int arducam_mega_capture(const struct device *dev, uint32_t *length)
+ 		k_msleep(2);
+ 	}
+ 
++	if (!(reg_data & CAP_DONE_MASK)) {
++		LOG_ERR("Capture timeout");
++		return -ETIMEDOUT;
++	}
++
+ 	ret = arducam_mega_read_reg(&cfg->bus, FIFO_SIZE1, &reg_data);
+ 	if (ret < 0) {
+ 		LOG_ERR("Failed to reset the fifo1 size (%d)", ret);
+@@ -1027,14 +1032,18 @@ static void arducam_mega_buffer_work(struct k_work *work)
+ 	}
+ 
+ 	if (drv_data->fifo_length == 0) {
+-		arducam_mega_capture(drv_data->dev, &length);
++		ret = arducam_mega_capture(drv_data->dev, &length);
++		if (ret < 0) {
++			LOG_ERR("failed to capture a frame (%d)", ret);
++			goto retry;
++		}
+ 		drv_data->frame_timestamp = k_uptime_get_32();
+ 	}
+ 
+ 	ret = arducam_mega_fifo_read(drv_data->dev, vbuf);
+ 	if (ret < 0) {
+ 		LOG_ERR("failed to read a buffer (%d)", ret);
+-		return;
++		goto retry;
+ 	}
+ 
+ 	if (drv_data->fifo_length != 0) {
+@@ -1043,6 +1052,12 @@ static void arducam_mega_buffer_work(struct k_work *work)
+ 
+ 	vbuf->timestamp = drv_data->frame_timestamp;
+ 	k_fifo_put(&drv_data->fifo_out, vbuf);
++	return;
++
++retry:
++	/* The frame is lost: the buffer goes back for the next capture */
++	drv_data->fifo_length = 0;
++	k_fifo_put(&drv_data->fifo_in, vbuf);
+ }
+ 
+ static int arducam_mega_enqueue(const struct device *dev, struct video_buffer *vbuf)
+-- 
+2.56.1
+

@@ -175,9 +175,10 @@ jobs:
           toolchains: xtensa-espressif_esp32s3_zephyr-elf
           ccache-cache-key: ${{ matrix.name }}
 
-      # The Zephyr patches the rack carries (zephyr/patches.yml)
+      # The Zephyr patches the rack carries (zephyr/patches.yml), on a clean
+      # Zephyr: the cached one has them already
       - name: Patches
-        run: west patch apply
+        run: west patch clean && west patch apply
 
       - name: Wi-Fi blobs
         run: west blobs fetch hal_espressif

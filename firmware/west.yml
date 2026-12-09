@@ -7,9 +7,8 @@
 # `west patch apply` applies the Zephyr patches the rack carries until Zephyr
 # has them (zephyr/patches.yml).
 #
-# Zephyr is pinned to a main-branch commit that has the DWC2 host controller
-# driver with the ESP32-S3 quirk and the USB/IP host service.  Bump it on
-# purpose (and re-run `west update`), the USB host stack is still moving fast.
+# Zephyr is pinned to a main-branch commit.  Bump it on purpose (re-run
+# `west update`, then check that every patch still applies).
 
 manifest:
   self:
@@ -22,7 +21,7 @@ manifest:
   projects:
     - name: zephyr
       remote: zephyrproject-rtos
-      revision: 3f7ae83e0e7c2f535d89febabf29e11c721fb66d  # main, 2026-10-16
+      revision: 66352b24010fb58a95ff514450a1635806fb5094  # main, 2026-12-09
       import:
         # Only what an ESP32-S3 Wi-Fi node needs: the HAL (+ Wi-Fi blobs),
         # the crypto libraries the Wi-Fi supplicant pulls in, and MCUboot

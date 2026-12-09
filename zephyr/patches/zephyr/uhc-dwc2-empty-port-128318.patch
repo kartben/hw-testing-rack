@@ -1,0 +1,80 @@
+From 0dde2dc7cb837f256a7c86c1cf66ae5e198bdc45 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
+Date: Fri, 4 Dec 2026 17:42:29 +0100
+Subject: [PATCH] drivers: usb: uhc_dwc2: start no transfer while the root port
+ is empty
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+On a disconnect the channels are released and the core is reset, but
+the transfers stay queued until the device that owns them is removed.
+The next pass of submit_pending() started them again on the empty port,
+where a channel never runs and never halts: cancelling such a transfer
+waited for a Channel Halted interrupt that never came, and the channel
+stayed claimed.
+
+A hub that went away and came back at the same address then found its
+interrupt IN endpoint busy for good, so no port change came through it
+and the devices behind it were never enumerated.
+
+Start nothing while no device is on the root port. On a disconnect,
+return the transfers whose cancellation was waiting for a halt.
+
+Tested on an ESP32-S3 with a USB2517 hub on the root port and its
+supply cut for 1 s: the devices behind the hub came back in each of 6
+cycles, against 1 of 3 before.
+
+Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
+Assisted-by: Claude:opus-5.5
+---
+ drivers/usb/uhc/uhc_dwc2.c | 19 +++++++++++++++++--
+ 1 file changed, 17 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/usb/uhc/uhc_dwc2.c b/drivers/usb/uhc/uhc_dwc2.c
+index 99d4ca76e0a..5502bd47a6e 100644
+--- a/drivers/usb/uhc/uhc_dwc2.c
++++ b/drivers/usb/uhc/uhc_dwc2.c
+@@ -1991,6 +1991,11 @@ static bool xfer_is_active(struct uhc_dwc2_data *const priv,
+ /*
+  * Walk the transfer list and start any pending transfer that can be served
+  * right now. Must be called with the internal lock (uhc_lock_internal()) held.
++ *
++ * Nothing starts while no device is on the root port: the core is reset on a
++ * disconnect, and a channel started on the empty port never runs and never
++ * halts, so its transfer could not even be cancelled. The transfers wait in
++ * the list until the device that queued them is removed and dequeues them.
+  */
+ static void submit_pending(const struct device *const dev)
+ {
+@@ -1999,6 +2004,10 @@ static void submit_pending(const struct device *const dev)
+ 	struct uhc_transfer *xfer, *tmp;
+ 	int ret;
+ 
++	if (!priv->has_device) {
++		return;
++	}
++
+ 	SYS_DLIST_FOR_EACH_CONTAINER_SAFE(&data->ctrl_xfers, xfer, tmp, node) {
+ 		/* No channel can be claimed, stop walking the queue */
+ 		if (priv->free_chs == 0) {
+@@ -2332,8 +2341,14 @@ static void uhc_dwc2_thread(void *arg0, void *arg1, void *arg2)
+ 			}
+ 		}
+ 
+-		/* Cancel transfers marked for dequeue */
+-		if (event_mask & BIT(UHC_DWC2_EVENT_DEQUEUE)) {
++		/*
++		 * Cancel transfers marked for dequeue. On a disconnect the
++		 * channels are released, and a halt started to cancel a
++		 * transfer never ends: return those transfers too.
++		 */
++		if (event_mask & (BIT(UHC_DWC2_EVENT_DEQUEUE) |
++				  BIT(UHC_DWC2_EVENT_PORT_DISCONNECTION) |
++				  BIT(UHC_DWC2_EVENT_PORT_ERROR))) {
+ 			dequeue_cancelled(dev);
+ 		}
+ 
+-- 
+2.56.1
+

@@ -1,0 +1,64 @@
+From 426f567c1a3531d562d6109fe87fd03aa50b79cb Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
+Date: Mon, 19 Oct 2026 03:30:52 +0200
+Subject: [PATCH] drivers: video: arducam: keep the frame timestamp per device
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+The capture work item kept the frame's timestamp, and the length that
+arducam_mega_capture() returns, in static variables shared by every
+Arducam Mega. Keep the timestamp in the device's data; the length is
+an output of the capture only.
+
+Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
+Assisted-by: Claude:opus-5.5
+---
+ drivers/video/video_arducam_mega.c | 9 +++++----
+ 1 file changed, 5 insertions(+), 4 deletions(-)
+
+diff --git a/drivers/video/video_arducam_mega.c b/drivers/video/video_arducam_mega.c
+index b2910416311..61dfd6d9fe2 100644
+--- a/drivers/video/video_arducam_mega.c
++++ b/drivers/video/video_arducam_mega.c
+@@ -246,6 +246,7 @@ struct arducam_mega_data {
+ 	struct k_poll_signal *signal;
+ 	uint8_t fifo_first_read;
+ 	uint32_t fifo_length;
++	uint32_t frame_timestamp;
+ 	uint8_t stream_on;
+ 	uint32_t features;
+ 	uint32_t camera_id;
+@@ -1015,8 +1016,8 @@ static void arducam_mega_buffer_work(struct k_work *work)
+ 	struct k_work *dwork = work;
+ 	struct arducam_mega_data *drv_data =
+ 		CONTAINER_OF(dwork, struct arducam_mega_data, buf_work);
+-	static uint32_t f_timestamp, f_length;
+ 	struct video_buffer *vbuf;
++	uint32_t length;
+ 	int ret = 0;
+ 
+ 	vbuf = k_fifo_get(&drv_data->fifo_in, K_NO_WAIT);
+@@ -1026,8 +1027,8 @@ static void arducam_mega_buffer_work(struct k_work *work)
+ 	}
+ 
+ 	if (drv_data->fifo_length == 0) {
+-		arducam_mega_capture(drv_data->dev, &f_length);
+-		f_timestamp = k_uptime_get_32();
++		arducam_mega_capture(drv_data->dev, &length);
++		drv_data->frame_timestamp = k_uptime_get_32();
+ 	}
+ 
+ 	ret = arducam_mega_fifo_read(drv_data->dev, vbuf);
+@@ -1040,7 +1041,7 @@ static void arducam_mega_buffer_work(struct k_work *work)
+ 		k_work_submit_to_queue(&ac_work_q, &drv_data->buf_work);
+ 	}
+ 
+-	vbuf->timestamp = f_timestamp;
++	vbuf->timestamp = drv_data->frame_timestamp;
+ 	k_fifo_put(&drv_data->fifo_out, vbuf);
+ }
+ 
+-- 
+2.56.1
+

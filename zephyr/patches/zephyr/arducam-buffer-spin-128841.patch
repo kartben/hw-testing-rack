@@ -1,0 +1,50 @@
+From 0ac33030586ca14662450dd9088040b2c7c35a40 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
+Date: Mon, 19 Oct 2026 03:30:51 +0200
+Subject: [PATCH] drivers: video: arducam: do not spin without a buffer
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+When no buffer was queued, the capture work item submitted itself again
+at once, in a loop that kept its work queue busy until the application
+queued one.
+
+Return instead, and submit the work item when a buffer is queued while
+the stream is on, so that a capture still starts, or a frame read in
+pieces goes on, without waiting for the stream timer.
+
+Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
+Assisted-by: Claude:opus-5.5
+---
+ drivers/video/video_arducam_mega.c | 7 ++++++-
+ 1 file changed, 6 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/video/video_arducam_mega.c b/drivers/video/video_arducam_mega.c
+index b2910416311..c00900a912a 100644
+--- a/drivers/video/video_arducam_mega.c
++++ b/drivers/video/video_arducam_mega.c
+@@ -1021,7 +1021,7 @@ static void arducam_mega_buffer_work(struct k_work *work)
+ 
+ 	vbuf = k_fifo_get(&drv_data->fifo_in, K_NO_WAIT);
+ 	if (vbuf == NULL) {
+-		k_work_submit_to_queue(&ac_work_q, &drv_data->buf_work);
++		/* arducam_mega_enqueue() or the stream timer submits the work again */
+ 		return;
+ 	}
+ 
+@@ -1050,6 +1050,11 @@ static int arducam_mega_enqueue(const struct device *dev, struct video_buffer *v
+ 
+ 	k_fifo_put(&data->fifo_in, vbuf);
+ 
++	/* A frame being read goes on at once rather than at the next timer tick */
++	if (data->stream_on) {
++		k_work_submit_to_queue(&ac_work_q, &data->buf_work);
++	}
++
+ 	LOG_DBG("enqueue buffer %p", vbuf->buffer);
+ 
+ 	return 0;
+-- 
+2.56.1
+

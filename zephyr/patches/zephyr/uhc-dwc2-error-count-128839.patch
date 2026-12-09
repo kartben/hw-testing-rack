@@ -1,0 +1,118 @@
+From a5b3fd642df986f2570bb2a07b3af1802576c9ec Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
+Date: Wed, 21 Oct 2026 22:07:58 +0200
+Subject: [PATCH 1/2] drivers: usb: uhc_dwc2: count consecutive transaction
+ errors only
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+A bulk or control IN transfer failed on the third transaction error of
+its channel, even when the device had answered in between. A transfer
+that waits on a slow device, such as a serial converter sending a few
+bytes now and then, gathered sporadic errors until it failed, and the
+data it had already received was lost with it.
+
+Unmask the ACK and NAK interrupts after a transaction error, and start
+the count over on the next handshake, so that only consecutive errors
+fail the transfer.
+
+Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
+Assisted-by: Claude:opus-5.5
+---
+ drivers/usb/uhc/uhc_dwc2.c | 19 ++++++++++++-------
+ 1 file changed, 12 insertions(+), 7 deletions(-)
+
+diff --git a/drivers/usb/uhc/uhc_dwc2.c b/drivers/usb/uhc/uhc_dwc2.c
+index c0d33bbb69f..07149f157c6 100644
+--- a/drivers/usb/uhc/uhc_dwc2.c
++++ b/drivers/usb/uhc/uhc_dwc2.c
+@@ -956,7 +956,9 @@ static uint32_t ch_handle_in_bulk_control(const struct device *dev,
+ 				ch_events |= BIT(UHC_DWC2_CHANNEL_DO_RELEASE);
+ 				ch_events |= BIT(UHC_DWC2_CHANNEL_EVENT_ERROR);
+ 			} else {
+-				/* TODO: Unmask ACK, NAK, DTGERR */
++				/* Only consecutive errors count, the next handshake resets */
++				sys_set_bits((mem_addr_t)&ch->regs->hcintmsk,
++					     USB_DWC2_HCINT_ACK | USB_DWC2_HCINT_NAK);
+ 				LOG_DBG("IN channel%d error, HCINT 0x%08x, retry %u",
+ 					ch->index, hcint, ch->error_count);
+ 				ch_events |= BIT(UHC_DWC2_CHANNEL_DO_REINIT);
+@@ -981,11 +983,14 @@ static uint32_t ch_handle_in_bulk_control(const struct device *dev,
+ 		}
+ 	} else if ((hcint & USB_DWC2_HCINT_NAK) && ch->xfer->type == USB_EP_TYPE_BULK) {
+ 		/*
+-		 * NAK is unmasked while transfers wait for a channel (see
+-		 * submit_pending()): if they still do, halt the channel and give
+-		 * it to one of them. The core retries a NAKed bulk IN by itself.
++		 * NAK is unmasked after a transaction error, and while transfers
++		 * wait for a channel (see submit_pending()): if they still do, halt
++		 * the channel and give it to one of them. The core retries a NAKed
++		 * bulk IN by itself.
+ 		 */
+-		sys_clear_bits((mem_addr_t)&ch->regs->hcintmsk, USB_DWC2_HCINT_NAK);
++		sys_clear_bits((mem_addr_t)&ch->regs->hcintmsk,
++			       USB_DWC2_HCINT_ACK | USB_DWC2_HCINT_NAK);
++		ch->error_count = 0;
+ 		if (atomic_get(&priv->waiting) && !ch->halt_park) {
+ 			ch->halt_park = true;
+ 			sys_set_bits((mem_addr_t)&ch->regs->hcchar,
+@@ -993,8 +998,8 @@ static uint32_t ch_handle_in_bulk_control(const struct device *dev,
+ 		}
+ 	} else if (hcint & (USB_DWC2_HCINT_ACK | USB_DWC2_HCINT_NAK | USB_DWC2_HCINT_DTGERR)) {
+ 		ch->error_count = 0;
+-		/* TODO: Mask ACK, NAK, DTGERR */
+-		LOG_WRN("ACK, NAK or DTG Error");
++		sys_clear_bits((mem_addr_t)&ch->regs->hcintmsk,
++			       USB_DWC2_HCINT_ACK | USB_DWC2_HCINT_NAK);
+ 	} else {
+ 		/* TODO: Add handling for other cases */
+ 		LOG_WRN("IN not halted, unhandled HCINT 0x%08x", hcint);
+-- 
+2.56.1
+
+
+From c8b211b935fb5751d2dbcb8acba09cc773c76fd9 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
+Date: Wed, 21 Oct 2026 22:05:23 +0200
+Subject: [PATCH 2/2] drivers: usb: uhc_dwc2: keep the data toggle of a
+ cancelled transfer
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+A transfer cancelled after it had exchanged packets left the data
+toggle of its endpoint behind. The next transfer of the endpoint then
+started on the wrong toggle, and its first packet was taken for a
+repeat and dropped. Take the toggle from the controller when a transfer
+is cancelled, as when it ends otherwise.
+
+Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
+Assisted-by: Claude:opus-5.5
+---
+ drivers/usb/uhc/uhc_dwc2.c | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/drivers/usb/uhc/uhc_dwc2.c b/drivers/usb/uhc/uhc_dwc2.c
+index 07149f157c6..40e2cd1e8e1 100644
+--- a/drivers/usb/uhc/uhc_dwc2.c
++++ b/drivers/usb/uhc/uhc_dwc2.c
+@@ -2538,6 +2538,7 @@ static void ch_handle_events(const struct device *dev, struct uhc_dwc2_channel *
+ 		/* CANCELLED, ERROR, STALL and COMPLETE are mutually exclusive */
+ 		if (events & BIT(UHC_DWC2_CHANNEL_EVENT_CANCELLED)) {
+ 			err = -ECONNRESET;
++			ch_save_toggle(ch);
+ 		} else if (events & BIT(UHC_DWC2_CHANNEL_EVENT_ERROR)) {
+ 			err = -EIO;
+ 			ch_save_toggle(ch);
+@@ -2721,6 +2722,7 @@ static void dequeue_cancelled(const struct device *dev)
+ 				atomic_set(&ch->events, 0);
+ 				k_event_clear(&priv->events,
+ 					BIT(UHC_DWC2_EVENT_PORT_PEND_CHANNEL + ch->index));
++				ch_save_toggle(ch);
+ 				ch_release(dev, ch);
+ 			}
+ 
+-- 
+2.56.1
+

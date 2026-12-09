@@ -135,7 +135,7 @@ What is ESP32-specific today (13.7 k lines in `firmware/bay-node/src` and `commo
 | PSRAM placement (`BAY_EXT_RAM`) | `bay.h` and 8 buffers | empty macro; buffers shrink as above |
 | SERVICE mode: hands the S3's USB PHY to its USB-Serial-JTAG (`usb_serial_jtag_ll_*`) | `usb_host.c`, `usb_mux.c` | goes.  SERVICE mode becomes a SWD header (or the MCU's ROM bootloader) |
 | MCUboot layout (`partitions_0x0_default_8M.dtsi`), the update over Wi-Fi | board DTS, `common/lib/update.c` (generic) | new partitions; MCUboot runs on all the candidates |
-| The DWC2 patches (`uhc-dwc2-channels.patch`: 8 channels, parked endpoints, counter limits) | `zephyr/patches.yml` | carry over only to DWC2 (ESP32-P4, STM32H7).  The USB/IP, hub-reset and TCP_NODELAY patches are generic and carry over everywhere |
+| The DWC2 patches (`uhc-dwc2-*.patch`: 8 channels, parked endpoints, counter limits) | `zephyr/patches.yml` | carry over only to DWC2 (ESP32-P4, STM32H7).  The USB/IP and hub-reset patches are generic and carry over everywhere |
 | Board definition | `firmware/boards/hwtr/bay_node/` | a new board |
 
 The rest (USB/IP service and its patches, web server and pages, camera over SPI, AUX console and

@@ -80,7 +80,7 @@ config HWTR_NET_BEACON_TIMEOUT_S
 
 # A link lost all the same is held while the station reconnects: the interface
 # keeps its address, and the USB/IP, console and web connections go on if the
-# AP is back within 30 s (zephyr/patches.yml, wifi-esp32-link-hold.patch)
+# AP is back within 30 s (zephyr/patches.yml, PR #128832)
 config ESP32_WIFI_STA_LINK_HOLD_MS
 	default 30000 if HWTR_NET
 
