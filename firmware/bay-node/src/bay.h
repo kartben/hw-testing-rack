@@ -21,7 +21,7 @@
  * section is zeroed at boot (esp_psram.c); flash operations lock the
  * interrupts, so an ISR may use it too.
  */
-#if defined(CONFIG_ESP_SPIRAM)
+#if defined(CONFIG_SOC_FAMILY_ESPRESSIF_SPIRAM)
 #define BAY_EXT_RAM __attribute__((section(".ext_ram.bss.bay")))
 #else
 #define BAY_EXT_RAM

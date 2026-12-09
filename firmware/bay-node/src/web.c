@@ -245,9 +245,9 @@ static const struct json_obj_descr status_descr[] = {
  * near 3 KB; a DATA x6's six ports, each leased with a note, take some 2 KB.
  * With PSRAM it costs no DRAM.
  */
-static BAY_EXT_RAM char resp_buf[IS_ENABLED(CONFIG_ESP_SPIRAM)     ? 6144
-				 : IS_ENABLED(CONFIG_BAY_ANALYZER) ? 4096
-								   : 3072];
+static BAY_EXT_RAM char resp_buf[IS_ENABLED(CONFIG_SOC_FAMILY_ESPRESSIF_SPIRAM) ? 6144
+				 : IS_ENABLED(CONFIG_BAY_ANALYZER)              ? 4096
+										: 3072];
 
 /* X-Bay-Auth, kept from the first callback of a request */
 HWTR_WEB_AUTH_CAPTURE(bay_auth_header);
