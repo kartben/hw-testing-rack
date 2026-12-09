@@ -137,7 +137,6 @@ config HWTR_UPDATE
 	select IMG_MANAGER # its choice defaults to MCUboot
 	select IMG_ERASE_PROGRESSIVELY
 	select REBOOT
-	imply WATCHDOG
 	help
 	  On when the application is built with MCUboot (sysbuild): an admin
 	  request opens an update, the signed image streams into slot 1, the
@@ -145,6 +144,11 @@ config HWTR_UPDATE
 	  what worked before the update works again (Wi-Fi, rack bus);
 	  otherwise MCUboot puts the previous one back.  The HTTP endpoints
 	  are firmware/common/web/update_http.c (hwtr_web_update()).
+
+# The trial's watchdog.  Not implied by HWTR_UPDATE: through FLASH_MAP,
+# that is a dependency loop in Zephyr's Kconfig.
+configdefault WATCHDOG
+	default y if BOOTLOADER_MCUBOOT
 
 if HWTR_UPDATE
 
