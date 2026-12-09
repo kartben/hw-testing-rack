@@ -46,7 +46,7 @@ constants it reads.)
 |---|---|---|
 | Tray | `tray.scad` | the plenum under the drawer, its runners' underside at 45° (nothing overhangs as printed), the rear service slot open to the wall's top edge (the leads drop in from above): node standoffs, chain anchor and rails, the row cable's two tie anchors at the front right (it crosses there, in front of the chain foot's reach) and its window in both walls from the plugs forward to the fascia, two pairs of lock-screw holes through the guide lips (a sled bay's port block and sled; in a drawer bay the first pair locks the drawer shut for carrying), fascia with the PC port / LED / SERVICE switch (the PC port is the USB-C plug cut, 13.4 × 7.8 mm, flat with r 1.5 corners, 0.525 mm or more round a USB-IF maximum overmold: the node's receptacle sits 2.7 mm behind the fascia's face; no label recess: `tray_label.stl` is the same tray with one, 52 × 11 mm right of the controls), camera inserts underneath; a notch in the left ledge over the node's RESET button (drawer pulled out, press it with a pin), and a Ø6.4 hole through the left ledge and lip over each of the node's two left screws (screw and screwdriver go through, drawer out; countersunk so the drawer's flange can't catch); behind the front one, a rib on the floor carries the ledge's bridge over the row cable's window, which would otherwise start at the hole's rim, over air, and a 45° corbel off the rib carries the ledge round the hole (cut round the screw's path).  Round the RESET notch and the rear hole, the ledge sits on a 45° wedge instead, cut round the pin's and the screw's paths.  The lip screws' pilots stop 0.4 mm above the ledge's underside, so a bridge passes over them; the screw's tip pierces it.  The drawer rides on two side ledges under C-channel lips; runners on both walls slide into the ladder grooves from the front, and a flex arm in one wall clicks a barb into the groove's window.  It is the wall nearer the rack's side: the left one in the rack's left half (`tray.stl`), the right one in its right half (`tray_right.stl`; also `tray_label_right.stl`).  To remove the tray, push the barb in with a pen tip through the ladder's window, from the rack's side (or from the bay next to it, once that bay's tray is out).  The arm is the wall itself from the bed up to the runner, cut free by a slot in front, a slit in the floor and a window above, so it prints standing on the bed; a rib on the floor halfway along the window halves the ledge's bridge over it |
 | Drawer | `drawer.scad` | 142 × 208 mm; its front is its own part (below), screwed on through a post at each side wall's front end (they hang off the walls, their undersides at 45°); plate pocket with two 180°-symmetric pins, 0.3 mm off the left wall and 3.2 off the right one, where the display's lead runs at floor level and through a notch at the port wall's foot into the rear bay; open floor under the plate; rear bay for either standing DATA board, so a bay converts by swapping the board: the port wall's six identical standing slots on one grid (`pcb.data_port_x6.usb`: the DATA ×6's ports, the DATA ×4 v2's in slots 2–5): the boards' USB-C stand with their slot upright since 2026-11-01, never mixed, so each slot is the USB-C plug cut stood on end, 7.8 mm wide, open upwards.  Each receptacle 8.5 mm above the drawer bottom and 1 mm behind the wall's back face, so a straight plug's overmold (its top 1.2 mm over the wall's) goes in until the plug seats.  Straight plugs; an angled plug fits only if its cable leaves upwards (sideways it meets the next port).  No port numbers: on both boards port 1 is the leftmost port seen from the DUT's side, then 2, 3… left to right (the DATA ×6's six ports, the DATA ×4 v2's four in slots 2–5).  Three Ø8 floor bosses (where the DATA ×4 v1's holes were; v1 not ordered), an M3 insert in each for the cradle.  The cable window at the rear right, up to 1 mm off the rear wall and the chain foot's boss: the board's lead comes up there, behind its cradle.  An AUX pigtail goes through a free slot.  The single DATA port board (electronics/data-port) is obsolete since 2026-11-01: its bosses and ledges are gone.  The foot groove; pin holes over the node's RESET and BOOT, as in every plate: press them with the drawer in |
-| Drawer front | `drawer.scad` (`PART="front"`) | 41 mm tall, printed face down, the face that shows on the bed (Bambu Studio, H2D: 33 min, 14.0 g, no supports): finger pull on the left (with `-D FRONT_LABEL=true`, a recess for the bay label beside it), and the node's 1.9" touch display (Waveshare 31122) on the right, through a plain window 0.15 mm round its glass.  The module goes in from the front, its glass 0.3 mm behind the face, its four stand-offs onto a frame behind the front: a leg either side of the window and two bars at the holes' heights, which bridge between the legs as printed (a 0.2 mm skin over each hole, which the screw pierces).  4 × M2×5 from behind; a press on the glass goes straight into the frame.  Its depth to the stand-offs' ends (`drawer.display.seat`, 8.6 mm assumed) is to measure on arrival: off by some, the glass only stands out or sinks in by as much.  It is screwed on from inside the drawer: a PT 2.3×8 either side, along the drawer, through a post at the side wall's front end into the front's back (a boss on the left, the display frame's right leg on the right).  Each stops 0.3 mm short of its post, so the screws pull the whole front onto the walls' and the floor's front ends.  Without the display (node 1.0 has no connector for it), print `drawer_front_plain.stl`: no window or frame, the pull centred, the same two screws.  With `drawer.detent: catch` or `notch`, two teeth under it hold the drawer shut ([below](#drawer-motion)).  A drawer and a sled take the same front |
+| Drawer front | `drawer.scad` (`PART="front"`) | 41 mm tall, printed face down, the face that shows on the bed (Bambu Studio, H2D: 33 min, 14.0 g, no supports): finger pull on the left (with `-D FRONT_LABEL=true`, a recess for the bay label beside it), and the node's 1.9" touch display (Waveshare 31122) on the right, through a plain window 0.15 mm round its glass.  The module goes in from the front, its glass 0.3 mm behind the face, its four stand-offs onto a frame behind the front: a leg either side of the window and two bars at the holes' heights, which bridge between the legs as printed (a 0.2 mm skin over each hole, which the screw pierces).  4 × M2×5 from behind; a press on the glass goes straight into the frame.  Its depth to the stand-offs' ends (`drawer.display.seat`, 8.6 mm assumed) is to measure on arrival: off by some, the glass only stands out or sinks in by as much.  It is screwed on from inside the drawer: a PT 2.3×8 either side, along the drawer, through a post at the side wall's front end into the front's back (a boss on the left, the display frame's right leg on the right).  Each stops 0.3 mm short of its post, so the screws pull the whole front onto the walls' and the floor's front ends.  Without the display (node 1.0 has no connector for it), print `drawer_front_plain.stl`: no window or frame, the pull centred, the same two screws.  Two teeth under it hold the drawer shut ([below](#drawer-motion)).  A drawer and a sled take the same front |
 | Bay label | `label.scad` (`ID="B3"`, `PART="body"` / `"inlay"`) | 54.7 × 12 × 1 mm (100 before the display) for the drawer front's recess, the bay's ID in 7 mm capitals debossed 0.8 mm into the face that shows and filled flush by the H2D's second nozzle. That face prints on the bed (the text is mirrored in the source). `tools/build.py` makes two STLs per bay that register, `bay_label_<bay>` and `bay_label_<bay>_inlay`: in Bambu Studio load both at once and answer yes to loading them as one object with multiple parts, then give the inlay the light filament (the power box's labels work the same way). One colour only? Print the body and stick 12 mm tape over it |
 | DATA board cradle | `x4_cradle.scad` | holds either standing DATA board, the DATA ×6 (every bay's) or the DATA ×4 v2 (where the DUT is wired; `docs/data-x4-v2-layout-options.md`, option B), both 100 × 70 mm with the same notches, at the back of the rear bay, its USB-C standing in the port wall's slots: a base on the three DATA ×4 bosses (3 × M3×8 into heat-set inserts in them, clear of the cable window), with a skirt under its edges down to the drawer floor, 1.2 mm behind the board, so it prints without supports, two uprights whose 1.9 mm slots take the board's ends (5.5 mm, no parts there), a latch finger at each upright's top that snaps over the board's top edge (press it back to lift the board out), and two T-heads through notches in the board's bottom edge, their bars 4.7 mm wide, 1.4 mm off the stakes of the USB-C left of each notch.  Plugging in pushes the board onto the base's front edge, right behind the receptacles (relieved round their shell stakes); unplugging pulls it onto the slots and the T-heads.  The board's PH 8 lead, on its rear face, goes over the base into the window.  In front of the board, a comb on the drawer floor holds each standing receptacle's body in a U (0.1 mm round the GCT USB4145's max body, its bottom flat with r 1 corners, open on top so the board still drops in, up to just over the bodies), 2.1 mm off the board's face (the parts under each receptacle).  Bambu Studio, H2D, PETG 0.20: 1 h 46, 18.9 g, no supports.  The same cradle fits a sled bay's port block |
 | DATA board strip | `x4_cradle.scad` (`PART="strip"`) | closes the comb's U's over the receptacles: its underside 0.1 mm over the bodies, 5 × PT 2.3×8 into the comb between the ports (heads in slots across the strip), so a cable pulled any way bears on the cradle, not on the receptacles' joints (the design review, the user's pick 2026-10-26).  5 mm tall for stiffness between the screws.  Off before the board comes out.  No port numbers (port 1 is the leftmost seen from the DUT's side, see the drawer): one STL for both boards.  Prints with its flat underside on the bed, no supports: 7 min, 1.3 g |
@@ -63,39 +63,33 @@ constants it reads.)
 
 The drawer slides 140 mm along the slope on the tray's two ledges (PETG on
 PETG); its rear flange segments run under the lips, so it cannot tip at full
-stroke.  A pair of 6 × 3 mm magnets holds it closed against the slope, up to
-≈ 3 N along the slide: one in the drawer, from below, and one in the tray's
-left ledge, on a pad.
-The pockets are a slip fit (Ø + 0.25 mm): **glue the magnets**, a drop of CA
-gel in each.  The other magnet pulls each one out through its pocket's mouth,
-and the drawer's boss leaves a 0.9 mm wall around its pocket, too thin to
-press-fit into.  **Check the polarity first**: stack the pair, mark both outer
-faces, and glue the marked faces into the pockets, so the two bare faces
-attract.
+stroke.  Two teeth under the drawer's front hold it closed against the
+slope: they drop behind the tray's fascia as the drawer closes, and the
+drawer's own weight keeps them there.  **To open, lift the front a little
+(1.3 mm), then pull.**  To close, push: the teeth ride up over the fascia
+and drop behind it.  No parts.
+The teeth stand 4.3 mm under the front: a drawer taken out of its tray rests
+on them.
 Pulled out, the drawer rests on a PT 2.3 stop screw through the left lip, the
 flange still under the lips.  Want smoother?  Print the trays in a POM-like
 "igus" filament.
 
-`drawer.detent: printed` needs no parts: a spring tab cut in the tray's left
-ledge (2.5 × 20 mm, free at its front end) carries a 0.6 mm bump that drops
-into a notch under the drawer's left wall, ≈ 3 N (the tab bends in the print
-plane, 0.56 %).  Its three slits stop 0.25 mm short of the ledge's underside,
-so the tab prints on that skin: cut it after printing, a knife down each slit.
-It prints poorly: the tab sags.
+`drawer.detent` picks another detent:
 
-`drawer.detent: catch` or `notch` needs no parts either: two teeth under the
-drawer's front drop behind the tray's fascia as the drawer closes.  The
-drawer's own weight keeps them there, so a loaded drawer holds better.
-
-| Detent | To open | The teeth |
+| Detent | To open | How it holds |
 |---|---|---|
-| `catch` | pull the front (a few N) | face at 55°, 1.2 mm under the fascia's top |
-| `notch` | lift the front 1.3 mm, then pull | face upright, 1.3 mm under the fascia's top |
+| `notch` (the rack's) | lift the front 1.3 mm, then pull | two teeth, faces upright, 1.3 mm under the fascia's top |
+| `catch` | pull the front (a few N) | the same teeth, faces at 55°, 1.2 mm deep |
+| `magnet` | pull (up to ≈ 3 N along the slide) | two 6 × 3 mm magnets, one under the drawer, one in the tray's left ledge |
+| `printed` | pull (≈ 3 N) | a spring tab in the tray's left ledge; it prints poorly (the tab sags) |
 
-The teeth stand 4.3 mm under the front: a drawer taken out of its tray rests
-on them.  To try them on a drawer you already have, print
-`drawer_front_plain_catch.stl` or `drawer_front_plain_notch.stl` (plate
-`drawer_fronts_seat_test`) and screw it on in place of its front.
+With `magnet`, the pockets are a slip fit (Ø + 0.25 mm): **glue the
+magnets**, a drop of CA gel in each.  **Check the polarity first**: stack the
+pair, mark both outer faces, and glue the marked faces into the pockets, so
+the two bare faces attract.
+With `printed`, the tab's three slits stop 0.25 mm short of the ledge's
+underside, so the tab prints on that skin: cut it after printing, a knife
+down each slit.
 
 ### Drag chain
 

@@ -45,7 +45,7 @@ constants, the web scene, the BOM and the PCB outlines/connector positions.
             ┌───────── ceiling: tray of the row above, or the cap plate (camera pod inserts) ─────────┐
             │                                                                                         │
  drawer ──▶ │  [front panel + label]  board on its plate  ⟵ short USB ⟶ [DATA port] [rear bay]       │
- ledges ──▶ ├──── C-channel lips ────────────────────────────────────────────────── magnet detent ──┤
+ ledges ──▶ ├──── C-channel lips ─────────────────────────────────────────────────────────────────────┤
  plenum ──▶ │  [bay node PCB]  ─ext cable→ [chain fixed end] ⊂═══ drag chain U ═══⊃ [foot]          │
  fascia ──▶ │  PC USB-C · status LED · SERVICE switch                                                 │
             └──────── tray: runners in the grooves of the ladders on both sides (tilted) ────────────┘
@@ -54,8 +54,8 @@ constants, the web scene, the BOM and the PCB outlines/connector positions.
 * **Tray** (printed): slides into the ladders' grooves and clicks in; forms
   the 23 mm *plenum* that hides the bay node and the drag chain; its front
   wall is the fascia, its bottom the ceiling of the bay below; two side
-  ledges under C-channel lips carry the drawer, the left one the
-  closed-position magnet.
+  ledges under C-channel lips carry the drawer; the fascia's top edge
+  holds the closed drawer's teeth.
 * **Drawer** (printed): front panel with a finger pull, plate
   pocket, rear bay with the DATA port (our small board screwed to the floor,
   its USB-C behind a U in the port wall, the 8-wire PH lead from the node

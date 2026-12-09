@@ -34,11 +34,10 @@ bridges at 90 % flow and 25 mm/s, and sparse infill at 8000 mm/s².
 | `chain_slot_test_petg` | `chain_link_slot_1`, `chain_link_slot_1_2`, `chain_link_slot_1_4` | PETG black | test | 0 h 14 | 3.9 |
 | `slot_bin_petg` | `slot_bin` | PETG black | 1 | 2 h 01 | 81.4 |
 | `slot_bin_test_petg` | `slot_bin_test` ×3 | PETG black | test | 0 h 33 | 8.6 |
-| `tray` | `tray` | PLA black | 1 | 3 h 30 | 121.2 |
-| `tray_right` | `tray_right` | PLA black | 1 | 3 h 30 | 120.9 |
-| `drawer` | `drawer` | PLA black | 1 | 1 h 24 | 54.3 |
-| `drawer_fronts` | `drawer`, `drawer_front_plain` ×2 | PLA black | 1 | 2 h 24 | 87.6 |
-| `drawer_fronts_seat_test` | `drawer_front_plain_catch`, `drawer_front_plain_notch` | PLA grey | test | 1 h 03 | 34.3 |
+| `tray` | `tray` | PLA black | 1 | 3 h 29 | 120.8 |
+| `tray_right` | `tray_right` | PLA black | 1 | 3 h 28 | 120.5 |
+| `drawer` | `drawer` | PLA black | 1 | 1 h 23 | 54.3 |
+| `drawer_fronts` | `drawer`, `drawer_front_plain` ×2 | PLA black | 1 | 2 h 26 | 88.5 |
 | `plate` | `plate` | PLA black | 1 | 2 h 13 | 57.8 |
 | `floor_plate` | `floor_plate` | PLA black | 1 | 1 h 47 | 59.0 |
 | `floor_plate_right` | `floor_plate_right` | PLA black | 1 | 1 h 47 | 59.0 |
@@ -64,10 +63,6 @@ pull it square to the wall with a luggage scale until the wall breaks at its
 foot.  The bin's walls break, pushed sideways at their top, at about 0.65
 times that force at a rear corner and 1.5 times half-way along
 (`slot_bin.scad` › `test_piece`).
-`drawer_fronts_seat_test` prints two plain drawer fronts with teeth under
-them, to hold the drawer shut: `catch` (pull to open) and `notch` (lift, then
-pull).  Screw one onto a drawer in place of its front, load the drawer and
-close it ([mechanical.md](mechanical.md#drawer-motion)).
 
 After changing a part, rebuild its STL (`python tools/build.py stl`), then
 the plates: `python tools/plates.py`.  `--slice` also updates the times and

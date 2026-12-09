@@ -60,7 +60,7 @@ hardware:              # icon key (notice.py hw_shape): name on the parts pages,
   pt23x8: {name: PT 2.3 × 8}                           # self-tapping, head ≤ Ø 4.5: the guide lips' screws
   pt26x14: {name: PT 2.6 × 14}                         # the camera pod's board and diffuser
   sp12: {name: M3 × 12 hex spacer, label: Spacer M3 × 12}   # male-female
-  mag: {name: Magnet 6 × 3}                            # the drawer's detent: one in the drawer, one in the tray ledge
+  mag: {name: Magnet 6 × 3}                            # the drawer's detent with drawer.detent: magnet (one in the drawer, one in the tray ledge)
   tie: {name: Cable tie 2.5 × 100, label: Cable tie}
   jumper: {name: 6-pin jumper, label: 6-pin jumper}    # JST PH, plugs on the same face, pin n to pin 7-n (bom/rack-bom.csv)
   usbc: {name: "USB-C cable, 5 A", label: USB-C 5 A}    # e-marked, the charger's
@@ -86,8 +86,8 @@ pages:
     page: 2
     footer: "{name}"
     parts: {lb: 2, la: 2, lc: 2, fp: 1, tr: 1, dr: 1, cp: 1, bb: 2, nd: 1, an: 1, ft: 1, dc: 1, xt: 1, dp: 1, xc: 1, xs: 1, hx: 1, ps: 3, pc: 3, po: 1}
-    hardware: {insert: 29, m3x8: 13, m3x6: 4, pt26x8: 1, pt23x8: 6, mag: 2}
-    note: "First, heat-set the inserts: 4 per ladder (rear edge), 6 in the tray, 4 under the cap plate, 3 in the drawer's bosses. Glue the 2 magnets (drawer, tray ledge) with CA: they must attract. Drag chain: 8 printed links and their bars. Pegs: python tools/plate_layout.py &lt;bay&gt;."
+    hardware: {insert: 29, m3x8: 13, m3x6: 4, pt26x8: 1, pt23x8: 6}
+    note: "First, heat-set the inserts: 4 per ladder (rear edge), 6 in the tray, 4 under the cap plate, 3 in the drawer's bosses. Drag chain: 8 printed links and their bars. Pegs: python tools/plate_layout.py &lt;bay&gt;."
 
   - file: A-01.dc.html
     board: {title: "One bay: 1–2", row: titleA}
@@ -185,9 +185,9 @@ pages:
     title: Next bay, parts
     page: 12
     footer: "{name} · next bay"
-    banner: "The middle ladder is shared. Heat-set the new inserts and glue the magnets (CA, attracting) first."
+    banner: "The middle ladder is shared. Heat-set the new inserts first."
     parts: {lb: 1, la: 1, lc: 1, fp: 1, tr: 1, dr: 1, cp: 1, bb: 2, nd: 1, an: 1, ft: 1, dc: 1, xt: 1, dp: 1, xc: 1, xs: 1, hx: 1, pp: 1, pc: 2, po: 1}
-    hardware: {jumper: 1, tie: 2, insert: 21, m3x8: 13, m3x6: 4, pt26x8: 1, pt23x8: 6, mag: 2}   # the new lb and la, the tray, the cap plate
+    hardware: {jumper: 1, tie: 2, insert: 21, m3x8: 13, m3x6: 4, pt26x8: 1, pt23x8: 6}   # the new lb and la, the tray, the cap plate
 
   - file: B-01.dc.html
     board: {title: "Next bay: 1–2", row: titleB}

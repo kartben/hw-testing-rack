@@ -114,9 +114,9 @@ later, take its tray out first.
    against the drawer's walls, a PT 2.3×8 either side from inside the drawer,
    through the post at the wall's front end into the front (before the plate);
    the lead down into the right gap, along the right wall and through the
-   port wall's foot into the rear bay.  With `drawer.detent: printed` instead
-   of the magnets, free the tray's detent tab: a knife down each of the three
-   slits round it, through the skin at their bottom.  The rear bay takes either standing DATA
+   port wall's foot into the rear bay.  With `drawer.detent: printed`, free
+   the tray's detent tab: a knife down each of the three slits round it,
+   through the skin at their bottom.  The rear bay takes either standing DATA
    board, the DATA ×6 or the DATA ×4 v2, in the printed `x4_cradle`: an M3 heat-set insert
    into each of the drawer's three Ø8 DATA ×4 bosses, the cradle onto them
    (3 × M3×8), the DATA lead up through the cable window at the rear right
@@ -141,7 +141,7 @@ later, take its tray out first.
    edge down until both tabs click.
 
 A **sled or fixed bay** (`mount: sled` / `fixed`) skips steps 2 and 4: no chain,
-anchor (nor its two inserts), foot or magnets.  The DATA board goes into the
+anchor (nor its two inserts) or foot.  The DATA board goes into the
 `drawer_block` as into a drawer's rear bay; the DATA lead (the same 50 cm PH 8)
 runs from J7 back along the plenum and up through the block's window into its
 PH, its slack coiled in the plenum.  Slide the

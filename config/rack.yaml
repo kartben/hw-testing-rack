@@ -76,11 +76,13 @@ drawer:
                          # (pcb.data_port_x4.usb); a single DATA board's USB-C sits on the fourth, and the
                          # optional AUX pigtail goes through a free one
   flange: [3.0, 3.0]     # runner flange (width, height) captured by the guides
-  detent: magnet         # the closed drawer's detent: magnet, the two magnets below (glued; ≈ 3 N at most along the
-                         # slide); printed, a spring tab in the tray's left ledge and a notch under the drawer (no
-                         # parts, ≈ 3 N); catch or notch, two teeth under the front that drop behind the tray's fascia,
-                         # held there by the drawer's weight (no parts: lib/carrier.scad › SEAT_*).  The user,
-                         # 2026-12-05: magnets, the printed tab sagged in both test prints on the H3C
+  detent: notch          # the closed drawer's detent: notch, two teeth under the front drop behind the tray's fascia,
+                         # held there by the drawer's weight, their faces upright (lift the front, then pull; no
+                         # parts: lib/carrier.scad › SEAT_*); catch, the same teeth with a 55° face (pull); magnet,
+                         # the two magnets below (glued; ≈ 3 N at most along the slide); printed, a spring tab in the
+                         # tray's left ledge and a notch under the drawer (no parts, ≈ 3 N).  The user, 2026-12-09:
+                         # notch, its grey test front held a loaded drawer shut (2026-12-05: magnets, the printed
+                         # tab sagged in both test prints on the H3C)
   magnet: [6, 3]         # the detent magnets (detent: magnet): Ø × t, one in the drawer, one in the tray's ledge
   plate: 5.0             # board plate thickness: the pegs' clip sits inside it (plate_grid)
   port_mouth: 1.0        # the standing DATA boards' USB-C mouths behind the port wall's back face: a straight plug's

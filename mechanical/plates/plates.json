@@ -109,32 +109,26 @@
  },
  "tray": {
   "copies": 1,
-  "time_s": 12658,
-  "grams": 121.2,
+  "time_s": 12574,
+  "grams": 120.8,
   "outside": false
  },
  "tray_right": {
   "copies": 1,
-  "time_s": 12611,
-  "grams": 120.9,
+  "time_s": 12535,
+  "grams": 120.5,
   "outside": false
  },
  "drawer": {
   "copies": 1,
-  "time_s": 5048,
+  "time_s": 5030,
   "grams": 54.3,
   "outside": false
  },
  "drawer_fronts": {
   "copies": 1,
-  "time_s": 8640,
-  "grams": 87.6,
-  "outside": false
- },
- "drawer_fronts_seat_test": {
-  "copies": 0,
-  "time_s": 3810,
-  "grams": 34.3,
+  "time_s": 8795,
+  "grams": 88.5,
   "outside": false
  },
  "plate": {
