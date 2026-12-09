@@ -121,13 +121,16 @@ module display_frame() {
 }
 
 // the seat's teeth (FRONT_SEAT), their profile in the drawer's y-z plane: the face, its tip SEAT_DEPTH under the
-// fascia's top, the ramp up behind it, upright to the floor's plane.  The catch's face runs through the fascia's rear
-// top edge (SEAT_GAP 0); the notch's is upright under it, its upper part at SEAT_FACE through the same height
+// fascia's top, the ramp up behind it, upright to the floor's plane.  The catch's face runs at SEAT_FACE through the
+// fascia's rear top edge (SEAT_GAP 0).  The notch's runs from the panel's bottom chamfer (VL_CHAMFER, so the tooth
+// grows out of the panel from the bed up) to the fascia's top, SEAT_GAP behind its rear edge (≈ 50° as printed),
+// then upright for SEAT_BAND, then back at 45° to the tip
 function seat_profile(kind) = let (
         k = kind == "catch" ? 0 : 1, f = DRAWER_Y0 + CARRIER_FASCIA + SEAT_GAP[k], top = -SEAT_DROP,
-        tip = top - SEAT_DEPTH[k], run = 1 / tan(SEAT_FACE), t0 = f + (k == 0 ? SEAT_DEPTH[k] * run : 0),
-        t1 = t0 + SEAT_TIP, r1 = t1 + (-2 - tip) / tan(SEAT_RAMP))
-    [[f + top * run, 0], [f, top], [t0, tip], [t1, tip], [r1, -2], [r1, 0]];
+        tip = top - SEAT_DEPTH[k], run = 1 / tan(SEAT_FACE[k]), band = k == 0 ? top : top - SEAT_BAND,
+        y0 = k == 0 ? f + top * run : DRAWER_Y0 + VL_CHAMFER,
+        t0 = f + (band - tip) * run, t1 = t0 + SEAT_TIP, r1 = t1 + (-2 - tip) / tan(SEAT_RAMP))
+    concat([[y0, 0], [f, top]], k == 1 ? [[f, band]] : [], [[t0, tip], [t1, tip], [r1, -2], [r1, 0]]);
 module seat_teeth(kind) for (t = SEAT_TEETH)
     translate([t[0], 0, 0]) rotate([90, 0, 90]) linear_extrude(t[1] - t[0]) polygon(seat_profile(kind));
 

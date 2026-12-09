@@ -66,10 +66,12 @@ PETG); its rear flange segments run under the lips, so it cannot tip at full
 stroke.  Two teeth under the drawer's front hold it closed against the
 slope: they drop behind the tray's fascia as the drawer closes, and the
 drawer's own weight keeps them there.  **To open, lift the front a little
-(1.3 mm), then pull.**  To close, push: the teeth ride up over the fascia
+(0.6 mm), then pull.**  To close, push: the teeth ride up over the fascia
 and drop behind it.  No parts.
 The teeth stand 4.3 mm under the front: a drawer taken out of its tray rests
-on them.
+on them.  As printed, face down, only their upright band overhangs: a
+0.6 mm step out.  To try them on a drawer, print one front in grey (plate
+`drawer_front_test`) and screw it on in place of its front.
 Pulled out, the drawer rests on a PT 2.3 stop screw through the left lip, the
 flange still under the lips.  Want smoother?  Print the trays in a POM-like
 "igus" filament.
@@ -78,7 +80,7 @@ flange still under the lips.  Want smoother?  Print the trays in a POM-like
 
 | Detent | To open | How it holds |
 |---|---|---|
-| `notch` (the rack's) | lift the front 1.3 mm, then pull | two teeth, faces upright, 1.3 mm under the fascia's top |
+| `notch` (the rack's) | lift the front 0.6 mm, then pull | two teeth, their faces upright for 0.6 mm under the fascia's top, then back at 45° to their tip, 1.3 mm down |
 | `catch` | pull the front (a few N) | the same teeth, faces at 55°, 1.2 mm deep |
 | `magnet` | pull (up to ≈ 3 N along the slide) | two 6 × 3 mm magnets, one under the drawer, one in the tray's left ledge |
 | `printed` | pull (≈ 3 N) | a spring tab in the tray's left ledge; it prints poorly (the tab sags) |

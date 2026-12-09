@@ -152,6 +152,8 @@ PLATES = {
     "drawer_fronts": ("pla", [BLACK], 1, [
         obj("drawer", [("drawer", 1, 0)], 84, 160),
         obj("front_1", [("drawer_front_plain", 1, 90)], 185, 160), obj("front_2", [("drawer_front_plain", 1, 90)], 232, 160)]),
+    # one plain front in grey, to try the seat's teeth on a drawer (lib/carrier.scad › SEAT_*)
+    "drawer_front_test": ("pla", [GREY], 0, [obj("front", [("drawer_front_plain", 1, 90)], 165, 160)]),
     "plate": ("pla", [BLACK], 1, [obj("plate", [("plate", 1, 0)], 165, 160)]),   # A1's
     "floor_plate": ("pla", [BLACK], 1, [obj("floor_plate", [("floor_plate", 1, 0)], 165, 160)]),
     "floor_plate_right": ("pla", [BLACK], 1, [obj("floor_plate_right", [("floor_plate_right", 1, 0)], 165, 160)]),

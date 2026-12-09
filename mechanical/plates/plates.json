@@ -127,8 +127,14 @@
  },
  "drawer_fronts": {
   "copies": 1,
-  "time_s": 8795,
-  "grams": 88.5,
+  "time_s": 8799,
+  "grams": 88.6,
+  "outside": false
+ },
+ "drawer_front_test": {
+  "copies": 0,
+  "time_s": 1956,
+  "grams": 17.2,
   "outside": false
  },
  "plate": {

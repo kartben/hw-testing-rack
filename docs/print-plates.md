@@ -37,7 +37,8 @@ bridges at 90 % flow and 25 mm/s, and sparse infill at 8000 mm/s².
 | `tray` | `tray` | PLA black | 1 | 3 h 29 | 120.8 |
 | `tray_right` | `tray_right` | PLA black | 1 | 3 h 28 | 120.5 |
 | `drawer` | `drawer` | PLA black | 1 | 1 h 23 | 54.3 |
-| `drawer_fronts` | `drawer`, `drawer_front_plain` ×2 | PLA black | 1 | 2 h 26 | 88.5 |
+| `drawer_fronts` | `drawer`, `drawer_front_plain` ×2 | PLA black | 1 | 2 h 26 | 88.6 |
+| `drawer_front_test` | `drawer_front_plain` | PLA grey | test | 0 h 32 | 17.2 |
 | `plate` | `plate` | PLA black | 1 | 2 h 13 | 57.8 |
 | `floor_plate` | `floor_plate` | PLA black | 1 | 1 h 47 | 59.0 |
 | `floor_plate_right` | `floor_plate_right` | PLA black | 1 | 1 h 47 | 59.0 |

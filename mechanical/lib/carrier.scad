@@ -93,14 +93,18 @@ DETENT_TAB_Y0 = DETENT_TAB_Y - DETENT_BUMP[1] / 2 - 1.2;   // the tab's free (fr
 // closes, a 30° ramp behind each tooth lifts the front over the fascia, and it falls in behind.  The drawer's weight,
 // down the tilted shelf, then holds the teeth against the fascia's rear top edge: no parts, and the heavier the
 // drawer, the firmer it holds.  "catch": the teeth's face at SEAT_FACE, on the edge with the drawer closed; a pull of
-// a few N lifts the front out.  "notch": upright under the fascia's top, SEAT_GAP behind it; lift the front by
-// SEAT_DEPTH, then pull.  The front prints face down: the faces overhang SEAT_FACE, the notch's upright one bridges
-// SEAT_DEPTH out.
+// a few N lifts the front out.  "notch": upright for SEAT_BAND under the fascia's top, SEAT_GAP behind it, then
+// back at 45° to its tip; lift the front by SEAT_BAND, then pull.  The front prints face down, so a face upright in
+// the drawer is a ceiling as printed: the notch keeps only its band upright (a SEAT_BAND step out), its face above
+// the fascia's top runs from the front's bottom edge down to the band (≈ 50° as printed), and below the band it
+// goes back at 45° to the tip.
 SEAT_DROP = CARRIER_PLENUM - CARRIER_WALL_H;       // the fascia's top under the drawer's bottom (3.0)
 SEAT_TEETH = [[6, 16], [DRAWER_W - 16, DRAWER_W - 6]];   // drawer x: inside the ledges (DRAWER_X0 + 4, carrier x)
 SEAT_DEPTH = [1.2, 1.3];                           // catch, notch: their tips under the fascia's top
-SEAT_GAP = [0, 0.3];                               // catch, notch: off the fascia's rear top edge, the drawer closed
-SEAT_FACE = 55;                                    // from the drawer's floor (the overhang from upright, as printed)
+SEAT_GAP = [0, SEAT_DROP - CARRIER_FASCIA];        // catch, notch: off the fascia's rear top edge, the drawer closed
+SEAT_FACE = [55, 45];                              // catch: its face; notch: under its band (from the floor's plane;
+                                                   // the overhang from upright, as printed)
+SEAT_BAND = 0.6;                                   // the notch: its upright face, under the fascia's top
 SEAT_RAMP = 30;
 SEAT_TIP = 0.4;                                    // the flat at the tip
 // The optional covers' detent (parts/covers.scad): two side-hinged tabs on the covers' rear skirt, their bumps in
