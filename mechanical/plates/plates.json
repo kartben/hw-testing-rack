@@ -59,6 +59,12 @@
   "grams": 9.4,
   "outside": false
  },
+ "front_bars": {
+  "copies": 1,
+  "time_s": 4249,
+  "grams": 48.0,
+  "outside": false
+ },
  "covers_petg": {
   "copies": 1,
   "time_s": 7795,

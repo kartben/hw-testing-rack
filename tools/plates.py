@@ -118,6 +118,9 @@ PLATES = {
     "clips_petg": ("petg", [BLACK], 1, [obj(f"clip_{p}_{s}", [(f"clip_{p}_{s}", 1, 0)], 130 + 35 * i, 150 + 25 * j)
                                         for j, p in enumerate(("floor", "cap"))
                                         for i, s in enumerate(("left", "middle", "right"))]),
+    # the bars across the ladders' front edges, low and high (front_bar.scad): 343 mm long, along the bed's diagonal
+    "front_bars": ("pla", [BLACK], 1, [obj(f"front_bar_{k + 1}", [("front_bar", 1, 44)], 165 + 8.5 * s, 160 - 8.8 * s)
+                                       for k, s in enumerate((-1, 1))]),
     "covers_petg": ("petg", [BLACK], 1, [obj("cover_1", [("cover_box4", 1, 0)], 165, 120),
                                          obj("cover_2", [("cover_box4", 1, 0)], 165, 200)]),
     # the two drawers' drag chains: anchor, foot, 8 links and their bars each

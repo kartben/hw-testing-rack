@@ -26,6 +26,7 @@ bridges at 90 % flow and 25 mm/s, and sparse infill at 8000 mm/s².
 | `pegs_petg` | `peg_cam` ×4, `peg_stop_h6` ×4, `peg_base_h6` ×2, `peg_base_h9` ×2, `peg_pin_d21_h9` ×2 | PETG black | 1 | 0 h 32 | 7.4 |
 | `diffuser_petg_clear` | `camera_diffuser` | PETG clear | 1 | 0 h 05 | 1.1 |
 | `clips_petg` | `clip_floor_left`, `clip_floor_middle`, `clip_floor_right`, `clip_cap_left`, `clip_cap_middle`, `clip_cap_right` | PETG black | 1 | 0 h 22 | 9.4 |
+| `front_bars` | `front_bar` ×2 | PLA black | 1 | 1 h 10 | 48.0 |
 | `covers_petg` | `cover_box4` ×2 | PETG black | 1 | 2 h 09 | 106.0 |
 | `chain_petg` | `chain_anchor` ×2, `chain_foot` ×2, `chain_link` ×16, `chain_bar` ×16 | PETG black | 1 | 1 h 40 | 34.2 |
 | `chain_test_petg` | `chain_anchor`, `chain_foot`, `chain_link` ×2, `chain_bar` ×2 | PETG black | test | 0 h 43 | 9.8 |
@@ -44,7 +45,7 @@ bridges at 90 % flow and 25 mm/s, and sparse infill at 8000 mm/s².
 | `cap_plate_right_petg` | `cap_plate_right` | PETG black | 1 | 1 h 53 | 58.4 |
 | `power_box` | `power_box_base`, `bay_label_a1`, `bay_label_a2` | PLA black + white | 1 | 2 h 15 | 64.4 |
 | `power_box_lid` | `power_box_lid` | PLA black | 1 | 0 h 39 | 21.2 |
-| **All** | | | | **45 h 26** | **1434** |
+| **All** | | | | **46 h 37** | **1482** |
 
 Times and weights are Bambu Studio's estimates.  "All" counts each plate as
 many times as its copies.  Print `chain_test_petg` before `chain_petg`: one

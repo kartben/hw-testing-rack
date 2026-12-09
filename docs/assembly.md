@@ -18,6 +18,8 @@ the latest CI run).
 * Front clips, one per ladder over the floor plates and one over the cap
   plates: `clip_floor_left` and `clip_cap_left` on the rack's left ladder,
   `_right` on its right ladder, `_middle` on each ladder between two bays.
+* Front bars across two bays (three ladders): `front_bar` ×2, one low on the
+  base ladders and one high on the row ladders.
 * Per bay: `tray`, `drawer` and `drawer_front`, `chain_foot`, `chain_anchor`, the board `plate`
   and the pegs its boards need (`python tools/plate_layout.py <bay>`), its label
   (`bay_label_<bay>` and `bay_label_<bay>_inlay`, one object in two colours:
@@ -61,6 +63,12 @@ rack's side.  In the rack's left half use `tray.stl`, `floor_plate.stl` and
    goes in front of the ladder, its leg down behind the plate's front lip,
    against the plate's side wall, and its arm along the ladder's outer face.
    They stop the ladders from moving apart at the front.
+9. **Front bars**: push one onto the base ladders' front edges, its bottom
+   edge 40 mm up from the table, over the power box; and one onto the row
+   ladders, its top edge 20 mm under the cap plate.  Each of its U's takes a
+   ladder's front post, and the barbs on the U's arms click into the window
+   behind the post.  They stop the ladders from rocking.  To take a bar off,
+   spread the tips of each U's arms.
 
 ## 3. The next bay
 
