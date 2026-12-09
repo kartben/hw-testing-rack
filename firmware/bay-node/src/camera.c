@@ -24,13 +24,10 @@
  * arrives in pieces that share a timestamp, cut at the JPEG's end
  * (hwtr/jpeg.h): the FIFO may run on past it.
  *
- * The upstream driver (video_arducam_mega.c) captures from a work item that
- * a 30 ms timer submits while streaming; video_stream_stop() does not stop
- * it, and the item resubmits itself in a loop while no buffer is queued.  So
- * captures are switched on and off by plugging the driver's work queue
- * (drained, with the buffers handed back so the frame in progress can
- * finish), and that queue runs at the lowest application priority: its SPI
- * reads and any spin give way to the network.
+ * The upstream driver (video_arducam_mega.c) captures from a work item on its
+ * own work queue, which runs at the lowest application priority: its SPI
+ * reads give way to the network.  video_stream_stop() cancels the capture
+ * and hands the queued buffers back unfilled (bytesused 0).
  *
  * The light: lit while frames are taken for a client that wants it (the
  * bay's setting, or ?light=), the first frame waits for the sensor's auto
@@ -204,7 +201,8 @@ static K_MUTEX_DEFINE(lock); /* cfg, the counters, clients[] for the readers */
 
 static bool present;
 static bool driver_up;     /* device_init() done and the buffers queued */
-static bool driver_failed; /* device_init() failed: it cannot run again */
+static bool driver_failed; /* no PSRAM for the frame buffers */
+static int driver_err;     /* the last device_init() error, logged once */
 static uint8_t driver_id;  /* the ID the driver started with */
 static const char *model = "";
 static bool fmt_dirty = true;
@@ -342,18 +340,15 @@ static void apply_controls(void)
 	}
 }
 
-/* Every finished piece back to the driver (an ISR: k_fifo only) */
-static void recycle(struct k_timer *timer)
+/* Every buffer back to the driver */
+static void recycle(void)
 {
 	struct video_buffer *b;
 
-	ARG_UNUSED(timer);
 	while (video_dequeue(cam, &b, K_NO_WAIT) == 0) {
 		(void)video_enqueue(cam, b);
 	}
 }
-
-static K_TIMER_DEFINE(recycle_timer, recycle, NULL);
 
 static void capture_on(void)
 {
@@ -367,24 +362,17 @@ static void capture_on(void)
 		apply_controls();
 	}
 	(void)video_stream_start(cam, VIDEO_BUF_TYPE_OUTPUT);
-	(void)k_work_queue_unplug(&ac_work_q);
 	capturing = true;
 }
 
-/*
- * No more captures: the frame being read finishes, with the buffers handed
- * back as it fills them, and the work queue stays plugged
- */
+/* No more captures: a frame being read is dropped, its buffers go back */
 static void capture_off(void)
 {
 	if (!capturing) {
 		return;
 	}
 	(void)video_stream_stop(cam, VIDEO_BUF_TYPE_OUTPUT);
-	k_timer_start(&recycle_timer, K_MSEC(5), K_MSEC(5));
-	(void)k_work_queue_drain(&ac_work_q, true);
-	k_timer_stop(&recycle_timer);
-	recycle(NULL);
+	recycle();
 	capturing = false;
 }
 
@@ -452,7 +440,7 @@ static int read_id(uint8_t *id)
 /*
  * The camera's ID when two reads in a row agree on one the driver knows,
  * else 0.  An empty J6 reads 0xFF (MISO's pull-up).  Never during a
- * capture: the driver's queue must be drained (capture_off()).
+ * capture (capture_off()).
  */
 static uint8_t probe_id(void)
 {
@@ -466,7 +454,7 @@ static uint8_t probe_id(void)
 	return a;
 }
 
-/* The driver, the first time a camera answers: its sizes, the buffers, its queue plugged */
+/* The driver, the first time a camera answers: its sizes, the buffers, its queue's priority */
 static int driver_start(uint8_t id)
 {
 	struct video_caps vc = {.type = VIDEO_BUF_TYPE_OUTPUT};
@@ -474,9 +462,11 @@ static int driver_start(uint8_t id)
 	int ret = device_init(cam);
 
 	if (ret != 0) {
-		/* An init that failed stays failed: the next try is the node's restart */
-		driver_failed = true;
-		LOG_ERR("camera 0x%02x on J6, its driver failed (%d): restart the node", id, ret);
+		/* Tried again at the next look at J6 */
+		if (ret != driver_err) {
+			LOG_ERR("camera 0x%02x on J6, its driver failed (%d)", id, ret);
+		}
+		driver_err = ret;
 		return ret;
 	}
 
@@ -505,8 +495,7 @@ static int driver_start(uint8_t id)
 		(void)video_enqueue(cam, b);
 	}
 
-	/* Plugged until a client wants a frame; below the network */
-	(void)k_work_queue_drain(&ac_work_q, true);
+	/* Below the network */
 	k_thread_priority_set(k_work_queue_thread_get(&ac_work_q),
 			      K_LOWEST_APPLICATION_THREAD_PRIO);
 	driver_up = true;
@@ -833,6 +822,11 @@ static int one_frame(bool *sent)
 		if (video_dequeue(cam, &b, K_MSEC(FRAME_TIMEOUT_MS)) != 0) {
 			capture_off();
 			return -ETIMEDOUT;
+		}
+		if (b->bytesused == 0) {
+			/* Flushed unfilled */
+			(void)video_enqueue(cam, b);
+			continue;
 		}
 		if (*sent && b->timestamp != ts) {
 			/* The next capture: this frame ended before its EOI */
