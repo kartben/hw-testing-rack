@@ -25,6 +25,8 @@ extern "C" {
 #define RACK_HUB_TRIES       3    /* ENUM_ASSIGNs per position */
 #define RACK_HUB_LOST_MS     3500 /* no STATUS for that long: lost */
 #define RACK_HUB_DEBOUNCE_MS 200  /* unsolicited ENUM_REQ -> re-enumeration */
+#define RACK_HUB_ASKED_MS    1000 /* the node that asked got no address: again after */
+#define RACK_HUB_ASKED_TRIES 3
 #define RACK_HUB_CMD_MS      100  /* CMD retry period */
 #define RACK_HUB_CMD_TRIES   3
 #define RACK_HUB_CMD_SLOTS   8
@@ -109,6 +111,8 @@ struct rack_hub {
 	uint32_t deadline;
 	bool reenum;
 	uint32_t reenum_at;
+	uint8_t asked_mac[6]; /* the node that asked outside an enumeration */
+	uint8_t asked_tries;  /* enumerations for it so far (0: none waiting) */
 	uint32_t enumerated_ms;
 	uint32_t enumerations;
 	uint8_t seq;

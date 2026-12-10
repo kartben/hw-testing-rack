@@ -102,7 +102,9 @@ the native_sim test drives), wrapped by `src/bus.c`:
 * rows are enumerated one after the other, POS low on the others, so only
   one node at a time can ask;
 * a node that asks outside an enumeration (it rebooted, or was plugged in)
-  makes the hub enumerate everything again: ids depend on positions only;
+  makes the hub enumerate everything again: ids depend on positions only.
+  If that node still has no address (busy at boot, it missed its turn), the
+  hub tries again 1 s later, up to three times;
 * a node silent for 3.5 s is shown as lost; one that never confirms its
   address stops its row (the nodes after it cannot get POS);
 * the board memory: the hub keeps the bays' board targets, by the board's

@@ -16,6 +16,8 @@
 #define MAX_NODES 16
 #define QUEUE_LEN 256
 #define HUB       (-1)
+/* a is later than b, across the wrap */
+#define AFTER(a, b) ((int32_t)((a) - (b)) > 0)
 
 struct sim_node {
 	bool present;  /* plugged in and powered */
@@ -29,6 +31,13 @@ struct sim_node {
 	uint8_t id_seen;
 	int grants;
 	struct rack_grant grant;
+	/* A node busy elsewhere (flash work at boot): frames wait in its queue, the newest
+	 * lost once it holds queue_len, until then
+	 */
+	uint32_t busy_until;
+	struct rack_frame backlog[8];
+	int backlogged;
+	int queue_len;
 	int mems; /* board memory messages from the hub */
 	uint8_t mem[RACK_MSG_MAX];
 	size_t mem_len;
@@ -259,9 +268,18 @@ static void deliver(void)
 			rack_hub_rx(&sim.hub, &f, sim.now);
 		}
 		for (int i = 0; i < MAX_NODES; i++) {
-			if (i != from && sim.nodes[i].present && sim.nodes[i].firmware) {
-				rack_node_rx(&sim.nodes[i].rn, &f, sim.now);
+			struct sim_node *n = &sim.nodes[i];
+
+			if (i == from || !n->present || !n->firmware) {
+				continue;
 			}
+			if (AFTER(n->busy_until, sim.now)) {
+				if (n->backlogged < n->queue_len) {
+					n->backlog[n->backlogged++] = f;
+				}
+				continue;
+			}
+			rack_node_rx(&n->rn, &f, sim.now);
 		}
 	}
 }
@@ -273,9 +291,16 @@ static void run(uint32_t ms)
 		rack_hub_tick(&sim.hub, sim.now);
 		deliver();
 		for (int i = 0; i < MAX_NODES; i++) {
-			if (sim.nodes[i].present && sim.nodes[i].firmware) {
-				rack_node_tick(&sim.nodes[i].rn, sim.now);
+			struct sim_node *n = &sim.nodes[i];
+
+			if (!n->present || !n->firmware || AFTER(n->busy_until, sim.now)) {
+				continue;
 			}
+			for (int b = 0; b < n->backlogged; b++) {
+				rack_node_rx(&n->rn, &n->backlog[b], sim.now);
+			}
+			n->backlogged = 0;
+			rack_node_tick(&n->rn, sim.now);
 		}
 		deliver();
 	}
@@ -460,6 +485,47 @@ ZTEST(rack_bus, test_node_reboot)
 	zassert_equal(sim.hub.enumerations, 2);
 	zassert_equal(rack_hub_count(&sim.hub), 3);
 	assert_ids();
+}
+
+/*
+ * A2 restarts, asks, then is busy while the hub enumerates again (on the bench: flash work
+ * on the first boot of a new firmware): its queue fills, the last call (ENUM_POLL) is lost,
+ * and it has not seen POS_IN go low. The hub enumerates again, as the node that asked got
+ * no address.
+ */
+ZTEST(rack_bus, test_busy_node)
+{
+	struct sim_node *a2;
+
+	plug(0, 1, true);
+	a2 = plug(0, 2, true);
+	rack_hub_enumerate(&sim.hub, rows_mask(), 0, sim.now);
+	run(3000);
+	assert_ids();
+
+	reboot(a2);
+	run(5);
+	zassert_equal(sim.events[RACK_HUB_EV_UNSOLICITED], 1);
+	/* 4 frames: on the bench the queue holds 8, but the bus carries more than here */
+	a2->busy_until = sim.now + 1500;
+	a2->queue_len = 4;
+	run(1400);
+	zassert_equal(sim.hub.enumerations, 2);
+	zassert_equal(sim.hub.count[0], 1, "A2 missed it");
+	zassert_equal(a2->backlogged, 4);
+
+	run(3000);
+	zassert_equal(sim.hub.enumerations, 3);
+	zassert_equal(sim.hub.count[0], 2);
+	assert_ids();
+
+	/* Never there: three more tries, then the hub stops */
+	reboot(a2);
+	run(5);
+	a2->firmware = false;
+	run(10000);
+	zassert_equal(sim.hub.enumerations, 3 + 1 + RACK_HUB_ASKED_TRIES);
+	zassert_equal(sim.hub.count[0], 1);
 }
 
 ZTEST(rack_bus, test_late_node)

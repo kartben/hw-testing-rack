@@ -10,8 +10,9 @@ firmware contract on top of it.  Both firmwares use one header for it,
 > [`firmware/common/lib`](../firmware/common/lib/) (`rack_proto.c`, the hub's
 > `rack_hub.c`, the node's `rack_node.c`) and tested on a simulated rack
 > on native_sim ([`firmware/common/tests/rack_bus`](../firmware/common/tests/rack_bus/)):
-> enumeration, a node rebooting, a late node, a dead node, a lost node, a
-> lost HELLO, a retried command, a row switched off, board memory messages.
+> enumeration, a node rebooting, a late node, a node busy while it is
+> enumerated, a dead node, a lost node, a lost HELLO, a retried command, a
+> row switched off, board memory messages.
 
 ## Basics
 
@@ -208,7 +209,9 @@ POS stays low on rows that are off: no current into an unpowered node.
 rebooted, or one was plugged in: the hub then lowers every POS, sends
 ADDR_RESET and enumerates every powered row again.  Ids depend on positions
 only, so every node gets its id back; the whole rack takes well under a
-second.  The same happens when a row is turned on.
+second.  The same happens when a row is turned on.  If the node that asked
+got no address (busy when its turn came, it missed the poll), the hub
+enumerates again 1 s later, up to three times.
 
 ## Errors and timing
 
@@ -218,6 +221,7 @@ second.  The same happens when a row is turned on.
 | No HELLO after three ENUM_ASSIGNs | the hub marks the position failed and stops that row: the nodes after it cannot get POS (as with a dead node, can.md) |
 | A node without CAN firmware | it never asks and holds POS_OUT low: the row stops there |
 | Two frames with the same identifier | per-node ranges have one owner each; two ENUM_REQs differ by their MAC-derived identifier (a 1-in-128 clash only if two nodes ask at the very same moment, and they retry with a MAC-derived jitter) |
+| The node that asked gets no address | the hub enumerates again 1 s later, up to three times: a node busy at boot (flash work) can miss its turn and the poll |
 | A STATUS from an address the hub did not give | the hub rebooted while the nodes kept theirs: it enumerates again |
 | Bus off | the TWAI recovers by itself (128 × 11 recessive bits); both sides count it |
 | CMD without REPLY | two retries 100 ms apart, then "no answer" to whoever asked |

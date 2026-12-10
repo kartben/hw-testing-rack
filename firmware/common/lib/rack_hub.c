@@ -103,6 +103,20 @@ void rack_hub_enumerate(struct rack_hub *h, uint8_t rows, uint32_t settle_ms, ui
 	emit(h, RACK_HUB_EV_ENUM_START, 0, NULL);
 }
 
+static bool addressed(const struct rack_hub *h, const uint8_t mac[6])
+{
+	for (int r = 0; r < RACK_ROWS; r++) {
+		for (int p = 1; p <= RACK_POSITIONS; p++) {
+			const struct rack_hub_node *n = &h->nodes[r][p];
+
+			if (n->state == RACK_NODE_OK && memcmp(n->mac, mac, 6) == 0) {
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
 static void next_row(struct rack_hub *h, uint32_t now)
 {
 	do {
@@ -118,6 +132,20 @@ static void next_row(struct rack_hub *h, uint32_t now)
 		}
 		h->phase = RACK_HUB_IDLE;
 		h->enumerated_ms = now;
+		/*
+		 * The node that asked got no address: busy when its turn came (flash work at
+		 * boot), it missed the poll with its queue full. It asks again only once POS_IN
+		 * has gone low, so enumerate again.
+		 */
+		if (h->asked_tries > 0) {
+			if (addressed(h, h->asked_mac) || h->asked_tries > RACK_HUB_ASKED_TRIES) {
+				h->asked_tries = 0;
+			} else {
+				h->asked_tries++;
+				h->reenum = true;
+				h->reenum_at = now + RACK_HUB_ASKED_MS;
+			}
+		}
 		emit(h, RACK_HUB_EV_ENUM_DONE, (uint8_t)rack_hub_count(h), NULL);
 		return;
 	}
@@ -153,6 +181,10 @@ static void on_req(struct rack_hub *h, const uint8_t mac[6], uint32_t now)
 		if (!h->reenum) {
 			h->reenum = true;
 			h->reenum_at = now + RACK_HUB_DEBOUNCE_MS;
+		}
+		if (h->asked_tries == 0 || memcmp(h->asked_mac, mac, 6) != 0) {
+			memcpy(h->asked_mac, mac, 6);
+			h->asked_tries = 1;
 		}
 		emit(h, RACK_HUB_EV_UNSOLICITED, 0, mac);
 	}
