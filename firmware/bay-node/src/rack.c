@@ -124,6 +124,8 @@ static void on_address(void *ctx, uint8_t id)
 	LOG_INF("rack position %s (node 0x%02x)", position, id);
 	/* In a rack from now on: a test boot also waits for the rack bus */
 	(void)bay_settings_save_racked();
+	/* The hub learns which boards' records this node holds */
+	boards_rack_joined(id);
 
 	/* Without a bay id the node is named after its place: bay-c3.local */
 	for (size_t i = 0; i < sizeof(lower); i++) {
@@ -261,6 +263,12 @@ static void on_grant(void *ctx, const struct rack_grant *g)
 	grant_seen = k_uptime_get();
 }
 
+static void on_mem(void *ctx, const uint8_t *msg, size_t len)
+{
+	ARG_UNUSED(ctx);
+	boards_rack_rx(msg, len);
+}
+
 static const struct rack_node_ops ops = {
 	.send = bus_send,
 	.pos_in = get_pos_in,
@@ -271,6 +279,7 @@ static const struct rack_node_ops ops = {
 	.command = command,
 	.hub = on_hub,
 	.grant = on_grant,
+	.mem = on_mem,
 };
 
 /* --- Thread --------------------------------------------------------------- */
@@ -420,6 +429,20 @@ void bay_rack_tx(uint32_t *sent, uint32_t *failed)
 	*failed = (uint32_t)atomic_get(&tx_errors);
 }
 
+int bay_rack_mem_send(const uint8_t *msg, size_t len)
+{
+	int ret;
+
+	if (node_id == 0) {
+		return -ENOTCONN;
+	}
+	k_mutex_lock(&node_lock, K_FOREVER);
+	ret = rack_node_mem_send(&node, msg, len);
+	k_mutex_unlock(&node_lock);
+
+	return ret != 0 ? -EIO : 0;
+}
+
 #else /* no rack-bus node: a board without the row cable */
 
 int bay_rack_init(void)
@@ -462,6 +485,13 @@ void bay_rack_tx(uint32_t *sent, uint32_t *failed)
 {
 	*sent = 0;
 	*failed = 0;
+}
+
+int bay_rack_mem_send(const uint8_t *msg, size_t len)
+{
+	ARG_UNUSED(msg);
+	ARG_UNUSED(len);
+	return -ENOTCONN;
 }
 
 #endif

@@ -12,6 +12,10 @@
  * comes back when its board shows up again on any port.  A board without a
  * serial number stays with its port.
  *
+ * In a rack the hub keeps them too (docs/rack-protocol.md › Board memory): a
+ * board that comes in without a record here gets the one another bay set for
+ * it, and that bay lets its own go.
+ *
  * SPDX-License-Identifier: Apache-2.0
  */
 
@@ -231,6 +235,11 @@ static bool same_board(const struct board_rec *a, const struct board_rec *b)
 {
 	return followable(a) && followable(b) && a->vid == b->vid &&
 	       strcmp(a->serial, b->serial) == 0;
+}
+
+static const char *label(const struct board_rec *r)
+{
+	return r->board[0] ? r->board : r->nick;
 }
 
 /* --- JSON ------------------------------------------------------------------------ */
@@ -553,6 +562,73 @@ static void forget(const struct board_rec *r)
 	}
 }
 
+/* --- The rack's board memory, on the hub (docs/rack-protocol.md) ---------------- */
+
+BUILD_ASSERT(RACK_SERIAL_LEN == USB_STR_LEN &&
+	     SIZEOF_FIELD(struct rack_board, board) == BOARD_LEN &&
+	     SIZEOF_FIELD(struct rack_board, runner) == RUNNER_LEN &&
+	     SIZEOF_FIELD(struct rack_board, probe_id) == PROBE_LEN &&
+	     SIZEOF_FIELD(struct rack_board, console) == CONSOLE_LEN &&
+	     SIZEOF_FIELD(struct rack_board, nick) == NICK_LEN &&
+	     SIZEOF_FIELD(struct rack_board, icon) == ICON_LEN);
+
+/* Under the lock, as everything that uses them */
+static BAY_EXT_RAM struct rack_board msg_board;
+static BAY_EXT_RAM uint8_t msg_buf[RACK_MSG_MAX];
+static BAY_EXT_RAM struct board_rec msg_rec;
+
+static void to_rack(const struct board_rec *r, struct rack_board *b)
+{
+	memset(b, 0, sizeof(*b));
+	b->key.vid = r->vid;
+	b->pid = r->pid;
+	b->map = r->map;
+	strcpy(b->key.serial, r->serial);
+	strcpy(b->board, r->board);
+	strcpy(b->runner, r->runner);
+	strcpy(b->probe_id, r->probe_id);
+	strcpy(b->console, r->console);
+	strcpy(b->nick, r->nick);
+	strcpy(b->icon, r->icon);
+}
+
+static void from_rack(const struct rack_board *b, struct board_rec *r)
+{
+	memset(r, 0, sizeof(*r));
+	r->version = REC_VERSION;
+	r->pinned = 1;
+	r->vid = b->key.vid;
+	r->pid = b->pid;
+	r->map = b->map;
+	strcpy(r->serial, b->key.serial);
+	strcpy(r->board, b->board);
+	strcpy(r->runner, b->runner);
+	strcpy(r->probe_id, b->probe_id);
+	strcpy(r->console, b->console);
+	strcpy(r->nick, b->nick);
+	strcpy(r->icon, b->icon);
+}
+
+/* A message to the hub about a record's board (only its key, but for PUT) */
+static void tell_hub(uint8_t op, uint8_t flags, const struct board_rec *r)
+{
+	int len;
+
+	to_rack(r, &msg_board);
+	len = rack_mem_enc(msg_buf, sizeof(msg_buf), op, flags, &msg_board);
+	if (len > 0) {
+		(void)bay_rack_mem_send(msg_buf, len);
+	}
+}
+
+static void ask_hub(const struct usb_dev_info *u)
+{
+	memset(&msg_rec, 0, sizeof(msg_rec));
+	msg_rec.vid = u->vid;
+	strcpy(msg_rec.serial, u->serial);
+	tell_hub(RACK_MEM_GET, 0, &msg_rec);
+}
+
 /* --- A board on another port -------------------------------------------------- */
 
 /*
@@ -609,6 +685,8 @@ int boards_follow(void)
 		if (count == 0) {
 			k = known_of(u);
 			if (k < 0) {
+				/* Not here: another bay's, perhaps */
+				ask_hub(u);
 				continue;
 			}
 		}
@@ -625,11 +703,12 @@ int boards_follow(void)
 		*r = found;
 		(void)save(port);
 		if (from != 0) {
-			LOG_INF("port %d: %s follows its board from port %d", port,
-				r->board[0] ? r->board : r->nick, from);
+			LOG_INF("port %d: %s follows its board from port %d", port, label(r), from);
 		} else {
-			LOG_INF("port %d: %s, its board back", port, r->board[0] ? r->board : r->nick);
+			LOG_INF("port %d: %s, its board back", port, label(r));
 		}
+		/* Held here, its board in: the hub's own is newer if another bay had it since */
+		tell_hub(RACK_MEM_PUT, RACK_MEM_PRESENT, r);
 	}
 	k_mutex_unlock(&lock);
 
@@ -650,6 +729,170 @@ static void follow_handler(struct k_work *work)
 void boards_usb_changed(void)
 {
 	k_work_reschedule(&follow_work, K_NO_WAIT);
+}
+
+/* The record for a board in a port here, from the hub: in the port, as a local one would be */
+static void on_record(const struct rack_board *b)
+{
+	struct board_rec *r = &msg_rec;
+	int n = usb_info_list(devs, ARRAY_SIZE(devs));
+
+	from_rack(b, r);
+	for (int port = 1; port <= boards_slots() && n >= 0; port++) {
+		const struct usb_dev_info *u = slot_device(port, n);
+		struct board_rec *cur = &recs[port - 1];
+
+		/* A record that stays with its port: no serial number tells its board */
+		if (u == NULL || !is_board(r, u) ||
+		    (cur->version != 0 && !is_board(cur, u) && !followable(cur))) {
+			continue;
+		}
+		if (cur->version != 0 && is_board(cur, u)) {
+			struct rack_board now;
+
+			to_rack(cur, &now);
+			if (memcmp(&now, b, sizeof(now)) == 0) {
+				return;
+			}
+		} else {
+			remember(cur);
+		}
+		forget(r);
+		*cur = *r;
+		(void)save(port);
+		LOG_INF("port %d: %s, its target from the rack", port, label(cur));
+		return;
+	}
+}
+
+/* Another bay holds the record now: this one's copy goes, unless its board is here */
+static void on_drop(const struct rack_board *b)
+{
+	int n = usb_info_list(devs, ARRAY_SIZE(devs));
+	int k;
+
+	for (int port = 1; port <= boards_slots() && n >= 0; port++) {
+		const struct usb_dev_info *u = slot_device(port, n);
+		struct board_rec *cur = &recs[port - 1];
+
+		if (!followable(cur) || cur->vid != b->key.vid ||
+		    strcmp(cur->serial, b->key.serial) != 0 || (u != NULL && is_board(cur, u))) {
+			continue;
+		}
+		LOG_INF("port %d: %s, its board in another bay now", port, label(cur));
+		memset(cur, 0, sizeof(*cur));
+		(void)save(port);
+	}
+	from_rack(b, &msg_rec);
+	k = known_find(&msg_rec);
+	if (k >= 0) {
+		memset(&known[k], 0, sizeof(known[k]));
+		(void)save_known(k);
+	}
+}
+
+void boards_rack_handle(const uint8_t *msg, size_t len)
+{
+	static BAY_EXT_RAM struct rack_board b;
+	uint8_t op, flags;
+
+	k_mutex_lock(&lock, K_FOREVER);
+	if (rack_mem_dec(msg, len, &op, &flags, &b) == 0) {
+		if (op == RACK_MEM_RECORD) {
+			on_record(&b);
+		} else if (op == RACK_MEM_DROP) {
+			on_drop(&b);
+		}
+	}
+	k_mutex_unlock(&lock);
+}
+
+struct rack_msg_buf {
+	uint16_t len;
+	uint8_t data[RACK_MSG_MAX];
+};
+
+K_MSGQ_DEFINE(rack_msgq, sizeof(struct rack_msg_buf), 4, 4);
+
+static void rack_handler(struct k_work *work)
+{
+	static struct rack_msg_buf m;
+
+	ARG_UNUSED(work);
+	while (k_msgq_get(&rack_msgq, &m, K_NO_WAIT) == 0) {
+		boards_rack_handle(m.data, m.len);
+	}
+}
+
+static K_WORK_DEFINE(rack_work, rack_handler);
+
+void boards_rack_rx(const uint8_t *msg, size_t len)
+{
+	struct rack_msg_buf m = {.len = (uint16_t)MIN(len, sizeof(m.data))};
+
+	memcpy(m.data, msg, m.len);
+	if (k_msgq_put(&rack_msgq, &m, K_NO_WAIT) != 0) {
+		LOG_WRN("a board memory message from the hub dropped");
+	}
+	k_work_submit(&rack_work);
+}
+
+/* Tell the hub the next record held here, from *next on: false once there are none left */
+static bool sync_step(int *next)
+{
+	bool sent = false;
+	int n;
+
+	k_mutex_lock(&lock, K_FOREVER);
+	n = usb_info_list(devs, ARRAY_SIZE(devs));
+	for (; *next < BOARDS_MAX + KNOWN_MAX && !sent; (*next)++) {
+		int i = *next;
+
+		if (i < BOARDS_MAX) {
+			const struct usb_dev_info *u =
+				i < boards_slots() && n >= 0 ? slot_device(i + 1, n) : NULL;
+
+			if (i < boards_slots() && followable(&recs[i])) {
+				tell_hub(RACK_MEM_PUT,
+					 u != NULL && is_board(&recs[i], u) ? RACK_MEM_PRESENT : 0,
+					 &recs[i]);
+				sent = true;
+			}
+		} else if (followable(&known[i - BOARDS_MAX].rec)) {
+			tell_hub(RACK_MEM_PUT, 0, &known[i - BOARDS_MAX].rec);
+			sent = true;
+		}
+	}
+	k_mutex_unlock(&lock);
+
+	return sent;
+}
+
+static int sync_next;
+
+static void sync_handler(struct k_work *work)
+{
+	if (sync_step(&sync_next)) {
+		k_work_reschedule(k_work_delayable_from_work(work), K_MSEC(20));
+	}
+}
+
+static K_WORK_DELAYABLE_DEFINE(sync_work, sync_handler);
+
+void boards_rack_joined(uint8_t id)
+{
+	/* Once the boards in the ports are enumerated; the nodes one after the other */
+	sync_next = 0;
+	k_work_reschedule(&sync_work,
+			  K_MSEC(5000 + 100 * (RACK_NODE_ROW(id) * RACK_POSITIONS + RACK_NODE_POS(id))));
+}
+
+void boards_rack_sync(void)
+{
+	int next = 0;
+
+	while (sync_step(&next)) {
+	}
 }
 
 /* The device in the slot now, as a record's pin; false when the slot is empty */
@@ -681,10 +924,13 @@ static bool rec_empty(const struct board_rec *r)
 /*
  * A port's new record.  put_away: the one it replaces, another board's, is
  * put away for when that board shows up again (a target cleared is not).
+ * about: the board a record cleared was for, which the rack forgets too.
  */
-static const char *store(int port, const struct board_rec *r, bool put_away)
+static const char *store(int port, const struct board_rec *r, bool put_away,
+			 const struct board_rec *about)
 {
-	int ret;
+	const struct usb_dev_info *u;
+	int ret, n;
 
 	k_mutex_lock(&lock, K_FOREVER);
 	if (put_away && !same_board(&recs[port - 1], r)) {
@@ -693,6 +939,16 @@ static const char *store(int port, const struct board_rec *r, bool put_away)
 	forget(r);
 	recs[port - 1] = *r;
 	ret = save(port);
+
+	/* The rack's memory: the board's new record, or none for it any more */
+	if (followable(r)) {
+		n = usb_info_list(devs, ARRAY_SIZE(devs));
+		u = slot_device(port, MAX(n, 0));
+		tell_hub(RACK_MEM_PUT,
+			 RACK_MEM_EDIT | (u != NULL && is_board(r, u) ? RACK_MEM_PRESENT : 0), r);
+	} else if (r->version == 0 && about != NULL && about->pinned && about->serial[0] != '\0') {
+		tell_hub(RACK_MEM_FORGET, 0, about);
+	}
 	k_mutex_unlock(&lock);
 
 	return ret == 0 ? NULL : "not saved";
@@ -793,7 +1049,7 @@ const char *boards_put(int port, char *body, size_t len)
 		if (rec_empty(&r)) {
 			memset(&r, 0, sizeof(r));
 		}
-		return store(port, &r, !mine);
+		return store(port, &r, !mine, mine ? &old : &pin);
 	}
 
 	/* No board: the slot has no target any more (its nickname and icon stay) */
@@ -808,7 +1064,7 @@ const char *boards_put(int port, char *body, size_t len)
 			r.pid = to->pid;
 			strcpy(r.serial, to->serial);
 		}
-		return store(port, &r, !mine);
+		return store(port, &r, !mine, to);
 	}
 	if (!made_of(req.board, BOARD_LEN - 1, board_char)) {
 		return "board: a Zephyr board target, 1-63 of A-Z a-z 0-9 _ @ . / + -";
@@ -848,5 +1104,5 @@ const char *boards_put(int port, char *body, size_t len)
 
 	LOG_INF("port %d: board %s", port, r.board);
 
-	return store(port, &r, true);
+	return store(port, &r, true, NULL);
 }

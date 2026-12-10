@@ -134,6 +134,11 @@ jobs:
           - name: hub_budget
             board: native_sim/native/64
             app: firmware/power-hub/tests/budget
+          # The hub's board memory (src/memory.c): records from made-up
+          # nodes, what goes back, ZMS on the simulated flash, run below
+          - name: hub_memory
+            board: native_sim/native/64
+            app: firmware/power-hub/tests/memory
           # The patched USB/IP service (zephyr/patches.yml) on the virtual USB
           # bus, a device unplugged mid-session, run below
           - name: usbip
@@ -204,11 +209,11 @@ jobs:
         if: matrix.name == 'usbip'
         run: python3 hw-testing-rack/firmware/common/tests/usbip/test_usbip.py --exe build/zephyr/zephyr.exe
 
-      - name: Rack bus protocol / firmware updates / DATA x4 ports / board targets / co-processor image and analyzer / DATA lead / pin matrix / hub budget / USB hub / DNS-SD / CH446Q on native_sim
+      - name: Rack bus protocol / firmware updates / DATA x4 ports / board targets / co-processor image and analyzer / DATA lead / pin matrix / hub budget / hub board memory / USB hub / DNS-SD / CH446Q on native_sim
         if: >-
           matrix.name == 'rack_bus' || matrix.name == 'update' || matrix.name == 'ports' || matrix.name == 'boards' ||
           matrix.name == 'coproc' || matrix.name == 'analyzer' || matrix.name == 'wires' ||
-          matrix.name == 'data_lead' || matrix.name == 'hub_budget' || matrix.name == 'usbh_hub' ||
+          matrix.name == 'data_lead' || matrix.name == 'hub_budget' || matrix.name == 'hub_memory' || matrix.name == 'usbh_hub' ||
           matrix.name == 'dnssd' || matrix.name == 'ch446q'
         run: |
           build/zephyr/zephyr.exe | tee test.log

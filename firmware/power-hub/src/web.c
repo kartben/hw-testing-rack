@@ -411,6 +411,75 @@ static int events_handler(struct http_client_ctx *client, enum http_transaction_
 	return 0;
 }
 
+/* --- /api/memory: the boards remembered for every bay, a few per chunk ------- */
+
+static void mem_board_json(struct out *o, const struct hub_mem_board *m)
+{
+	char node[4];
+
+	put(o, "{\"vid\":\"%04x\",\"pid\":\"%04x\",\"serial\":", m->b.key.vid, m->b.pid);
+	json_string(o, m->b.key.serial);
+	put(o, ",\"node\":\"%s\",\"board\":", rack_node_name(m->holder, node));
+	json_string(o, m->b.board);
+	put(o, ",\"runner\":");
+	json_string(o, m->b.runner);
+	put(o, ",\"probe_id\":");
+	json_string(o, m->b.probe_id);
+	put(o, ",\"console\":");
+	json_string(o, m->b.console);
+	put(o, ",\"map\":%s,\"nick\":", m->b.map ? "true" : "false");
+	json_string(o, m->b.nick);
+	put(o, ",\"icon\":");
+	json_string(o, m->b.icon);
+	put(o, "}");
+}
+
+static int memory_handler(struct http_client_ctx *client, enum http_transaction_status status,
+			  const struct http_request_ctx *req, struct http_response_ctx *rsp,
+			  void *user_data)
+{
+	static int slot = -1; /* -1: nothing sent yet */
+	static bool any;
+	struct out o = {resp_buf, sizeof(resp_buf)};
+	struct hub_mem_board m;
+	int shown = 0;
+
+	ARG_UNUSED(client);
+	ARG_UNUSED(req);
+	ARG_UNUSED(user_data);
+
+	if (status == HTTP_SERVER_TRANSACTION_ABORTED ||
+	    status == HTTP_SERVER_TRANSACTION_COMPLETE) {
+		slot = -1;
+		return 0;
+	}
+	if (status != HTTP_SERVER_REQUEST_DATA_FINAL) {
+		return 0;
+	}
+
+	if (slot < 0) {
+		put(&o, "{\"boards\":[");
+		slot = 0;
+		any = false;
+	}
+	/* A few at a time: 64 full records do not fit in resp_buf */
+	for (; slot < mem_slots() && shown < 16; slot++) {
+		if (mem_get(slot, &m) == 0) {
+			put(&o, any ? "," : "");
+			mem_board_json(&o, &m);
+			any = true;
+			shown++;
+		}
+	}
+	if (slot >= mem_slots()) {
+		put(&o, "]}");
+	}
+	respond(rsp, &o);
+	rsp->final_chunk = slot >= mem_slots() || o.overflow;
+
+	return 0;
+}
+
 /* --- POST /api/... ------------------------------------------------------------ */
 
 enum api_action {
@@ -621,6 +690,15 @@ static struct http_resource_detail_dynamic status_detail = {
 		.content_type = "application/json",
 	},
 	.cb = status_handler,
+};
+
+static struct http_resource_detail_dynamic memory_detail = {
+	.common = {
+		.type = HTTP_RESOURCE_TYPE_DYNAMIC,
+		.bitmask_of_supported_http_methods = BIT(HTTP_GET),
+		.content_type = "application/json",
+	},
+	.cb = memory_handler,
 };
 
 static struct http_resource_detail_dynamic events_detail = {
@@ -877,6 +955,7 @@ HTTP_SERVICE_DEFINE(hub_http, NULL, &http_port, CONFIG_HTTP_SERVER_MAX_CLIENTS, 
 HTTP_RESOURCE_DEFINE(index_res, hub_http, "/", &index_detail);
 HTTP_RESOURCE_DEFINE(status_res, hub_http, "/api/status", &status_detail);
 HTTP_RESOURCE_DEFINE(events_res, hub_http, "/api/events", &events_detail);
+HTTP_RESOURCE_DEFINE(memory_res, hub_http, "/api/memory", &memory_detail);
 HTTP_RESOURCE_DEFINE(row_res, hub_http, "/api/row", &row_detail);
 HTTP_RESOURCE_DEFINE(pd_res, hub_http, "/api/pd", &pd_detail);
 HTTP_RESOURCE_DEFINE(enumerate_res, hub_http, "/api/enumerate", &enumerate_detail);

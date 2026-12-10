@@ -1,7 +1,7 @@
 /*
  * Board targets follow their board (src/boards.c), on a DATA x4's four ports:
  * the ports and the USB devices plugged in them are stubs, the records go to
- * NVS on the simulated flash.
+ * ZMS on the simulated flash.
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -24,9 +24,21 @@ static const struct usb_dev_info C = {.vid = 0x1a86, .pid = 0x7523};
 static const struct usb_dev_info D = {.vid = 0x303a, .pid = 0x1001, .serial = "34:85:18:9A:3C:10"};
 static const struct usb_dev_info E1 = {.vid = 0x10c4, .pid = 0xea60, .serial = "0001"};
 static const struct usb_dev_info E2 = {.vid = 0x10c4, .pid = 0xea60, .serial = "0001"};
+/* Boards the tests above never set: nothing of theirs on this node yet */
+static const struct usb_dev_info G = {.vid = 0x2341, .pid = 0x0069, .serial = "G0001"};
+static const struct usb_dev_info H = {.vid = 0x239a, .pid = 0x80f4, .serial = "H0001"};
 
 static const struct usb_dev_info *plugged[PORTS + 1];
 static bool unknown_board;
+
+/* What the node told the hub, while it is in a rack */
+static bool racked;
+static struct {
+	uint8_t op;
+	uint8_t flags;
+	struct rack_board b;
+} told[64];
+static int n_told;
 
 /* --- What boards.c asks of the rest of the node --------------------------- */
 
@@ -79,6 +91,18 @@ void bay_slot_name(int port, char *buf, size_t size)
 char *bay_json_str(char *p, char *end, const char *s)
 {
 	return p + snprintf(p, end - p, s == NULL || s[0] == '\0' ? "null" : "\"%s\"", s);
+}
+
+int bay_rack_mem_send(const uint8_t *msg, size_t len)
+{
+	if (!racked) {
+		return -ENOTCONN;
+	}
+	zassert_true(n_told < ARRAY_SIZE(told));
+	zassert_ok(rack_mem_dec(msg, len, &told[n_told].op, &told[n_told].flags, &told[n_told].b));
+	n_told++;
+
+	return 0;
 }
 
 /* --- Helpers -------------------------------------------------------------- */
@@ -184,7 +208,9 @@ static void before(void *f)
 {
 	ARG_UNUSED(f);
 	unknown_board = false;
+	racked = false;
 	clear_all();
+	n_told = 0;
 }
 
 ZTEST_SUITE(boards, NULL, setup, before, NULL, NULL);
@@ -216,7 +242,7 @@ ZTEST(boards, test_moved)
 	zassert_str_equal(field(4, "board"), "frdm_mcxn947/mcxn947/cpu0");
 	zassert_str_equal(field(4, "runner"), "linkserver");
 
-	/* In NVS as in memory: brd/2 gone, neither put away */
+	/* In flash as in memory: brd/2 gone, neither put away */
 	struct stored s;
 
 	stored(&s);
@@ -341,3 +367,171 @@ ZTEST(boards, test_unknown_data_board)
 	zassert_ok(boards_follow());
 	zassert_str_equal(field(2, "board"), "frdm_mcxn947/mcxn947/cpu0");
 }
+
+/* --- The rack's board memory ------------------------------------------------- */
+
+/* The last message about a board (NULL: none) */
+static const struct rack_board *told_last(uint8_t op, const struct usb_dev_info *u, uint8_t *flags)
+{
+	for (int i = n_told - 1; i >= 0; i--) {
+		if (told[i].op == op && told[i].b.key.vid == u->vid &&
+		    strcmp(told[i].b.key.serial, u->serial) == 0) {
+			if (flags != NULL) {
+				*flags = told[i].flags;
+			}
+			return &told[i].b;
+		}
+	}
+
+	return NULL;
+}
+
+/* The hub sends a message about a board */
+static void hub_says(uint8_t op, const struct usb_dev_info *u, const char *board, const char *nick)
+{
+	struct rack_board b = {.key.vid = u->vid, .pid = u->pid, .map = 1, .console = "usb"};
+	uint8_t buf[RACK_MSG_MAX];
+	int len;
+
+	strcpy(b.key.serial, u->serial);
+	strcpy(b.board, board);
+	strcpy(b.nick, nick);
+	len = rack_mem_enc(buf, sizeof(buf), op, 0, &b);
+	zassert_true(len > 0);
+	boards_rack_handle(buf, len);
+}
+
+/* Set, renamed, cleared: the hub hears of each, and of nothing outside a rack */
+ZTEST(boards, test_rack_told)
+{
+	const struct rack_board *b;
+	uint8_t flags;
+
+	plug(1, &A);
+	put(1, "{\"board\": \"frdm_mcxn947/mcxn947/cpu0\"}");
+	zassert_equal(n_told, 0);
+
+	racked = true;
+	put(1, "{\"board\": \"frdm_mcxn947/mcxn947/cpu0\", \"runner\": \"linkserver\"}");
+	b = told_last(RACK_MEM_PUT, &A, &flags);
+	zassert_not_null(b);
+	zassert_equal(flags, RACK_MEM_EDIT | RACK_MEM_PRESENT);
+	zassert_str_equal(b->board, "frdm_mcxn947/mcxn947/cpu0");
+	zassert_str_equal(b->runner, "linkserver");
+	zassert_equal(b->pid, A.pid);
+
+	put(1, "{\"nick\": \"FRDM\"}");
+	zassert_str_equal(told_last(RACK_MEM_PUT, &A, NULL)->nick, "FRDM");
+
+	put(1, "{\"board\": \"\", \"nick\": \"\"}");
+	zassert_not_null(told_last(RACK_MEM_FORGET, &A, NULL), "a target cleared is forgotten");
+
+	/* A board without a serial number stays out of it */
+	n_told = 0;
+	plug(2, &C);
+	put(2, "{\"board\": \"arduino_uno_r4\"}");
+	zassert_equal(n_told, 0);
+}
+
+/* A board without a record here: the node asks, the hub's record goes to its port */
+ZTEST(boards, test_rack_record)
+{
+	struct stored s;
+
+	racked = true;
+	plug(2, &G);
+	zassert_ok(boards_follow());
+	zassert_not_null(told_last(RACK_MEM_GET, &G, NULL));
+	zassert_str_equal(field(2, "board"), "null");
+
+	hub_says(RACK_MEM_RECORD, &G, "arduino_uno_r4@wifi", "Uno");
+	zassert_str_equal(field(2, "board"), "arduino_uno_r4@wifi");
+	zassert_str_equal(field(2, "nick"), "Uno");
+	zassert_str_equal(field(2, "mismatch"), "false");
+	stored(&s);
+	zassert_str_equal(s.board[2], "arduino_uno_r4@wifi");
+
+	/* Newer from the hub: it replaces the board's own */
+	hub_says(RACK_MEM_RECORD, &G, "arduino_uno_r4@wifi", "Uno 2");
+	zassert_str_equal(field(2, "nick"), "Uno 2");
+
+	/* For a board that is not here (any more): nothing */
+	hub_says(RACK_MEM_RECORD, &H, "adafruit_feather_rp2040", "Feather");
+	for (int port = 1; port <= PORTS; port++) {
+		zassert_str_equal(field(port, "nick"), port == 2 ? "Uno 2" : "null");
+	}
+
+	/* Over another board's record: that one is put away */
+	plug(3, &D);
+	put(3, "{\"board\": \"xiao_esp32s3/esp32s3/procpu\"}");
+	plug(3, &H);
+	zassert_ok(boards_follow());
+	zassert_not_null(told_last(RACK_MEM_GET, &H, NULL));
+	hub_says(RACK_MEM_RECORD, &H, "adafruit_feather_rp2040", "Feather");
+	zassert_str_equal(field(3, "board"), "adafruit_feather_rp2040");
+	stored(&s);
+	zassert_not_null(strstr(s.known_boards, "xiao_esp32s3"), "%s", s.known_boards);
+}
+
+/* Another bay took the record: the copy here goes, unless its board is in */
+ZTEST(boards, test_rack_drop)
+{
+	static const struct usb_dev_info F = {.vid = 0x2fe3, .pid = 0x0100, .serial = "F00D"};
+	struct stored s;
+
+	racked = true;
+	plug(1, &A);
+	put(1, "{\"board\": \"frdm_mcxn947/mcxn947/cpu0\"}");
+	hub_says(RACK_MEM_DROP, &A, "", "");
+	zassert_str_equal(field(1, "board"), "frdm_mcxn947/mcxn947/cpu0", "its board is here");
+
+	plug(1, NULL);
+	hub_says(RACK_MEM_DROP, &A, "", "");
+	zassert_str_equal(field(1, "board"), "null");
+	stored(&s);
+	zassert_str_equal(s.board[1], "");
+
+	/* A record put away goes too */
+	plug(4, &F);
+	put(4, "{\"board\": \"nrf52840dk/nrf52840\"}");
+	plug(4, &D);
+	put(4, "{\"board\": \"xiao_esp32s3/esp32s3/procpu\"}");
+	stored(&s);
+	zassert_not_null(strstr(s.known_boards, "nrf52840dk"), "%s", s.known_boards);
+	hub_says(RACK_MEM_DROP, &F, "", "");
+	stored(&s);
+	zassert_is_null(strstr(s.known_boards, "nrf52840dk"), "%s", s.known_boards);
+	zassert_str_equal(field(4, "board"), "xiao_esp32s3/esp32s3/procpu");
+}
+
+/* On joining a rack, the node tells every record it holds; a board moved here tells too */
+ZTEST(boards, test_rack_sync)
+{
+	uint8_t flags;
+
+	plug(1, &A);
+	put(1, "{\"board\": \"frdm_mcxn947/mcxn947/cpu0\"}");
+	plug(2, &B);
+	put(2, "{\"board\": \"nucleo_g474re\"}");
+	plug(2, NULL);
+	plug(3, &C);
+	put(3, "{\"board\": \"arduino_uno_r4\"}");
+
+	racked = true;
+	boards_rack_sync();
+	zassert_not_null(told_last(RACK_MEM_PUT, &A, &flags));
+	zassert_equal(flags, RACK_MEM_PRESENT);
+	zassert_str_equal(told_last(RACK_MEM_PUT, &B, &flags)->board, "nucleo_g474re");
+	zassert_equal(flags, 0, "B is not plugged in");
+	zassert_is_null(told_last(RACK_MEM_PUT, &C, NULL), "no serial number");
+
+	/* B back in another port: it follows, and the hub hears it is here */
+	n_told = 0;
+	plug(4, &B);
+	zassert_ok(boards_follow());
+	zassert_str_equal(field(4, "board"), "nucleo_g474re");
+	zassert_not_null(told_last(RACK_MEM_PUT, &B, &flags));
+	zassert_equal(flags, RACK_MEM_PRESENT);
+	zassert_is_null(told_last(RACK_MEM_GET, &B, NULL), "found here, not asked for");
+}
+

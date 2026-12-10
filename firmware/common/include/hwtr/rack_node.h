@@ -39,6 +39,8 @@ struct rack_node_ops {
 	void (*hub)(void *ctx, const struct rack_hub_state *state);
 	/* optional: the bay's power grant (GRANT, every second while the hub sends them) */
 	void (*grant)(void *ctx, const struct rack_grant *grant);
+	/* optional: a board memory message from the hub (MEM_DOWN), put back together */
+	void (*mem)(void *ctx, const uint8_t *msg, size_t len);
 };
 
 struct rack_node {
@@ -60,6 +62,7 @@ struct rack_node {
 	struct rack_reply reply; /* the last one, sent again for a repeated sequence */
 	bool have_hub;
 	struct rack_hub_state hub;
+	struct rack_msg_rx mem_rx;
 };
 
 void rack_node_init(struct rack_node *n, const struct rack_node_ops *ops, void *ctx,
@@ -72,6 +75,12 @@ void rack_node_info_changed(struct rack_node *n, uint32_t now);
 
 /* Report a DUT fault (only once the node has an address) */
 void rack_node_alert(struct rack_node *n, const struct rack_alert *a);
+
+/*
+ * Send a board memory message to the hub (MEM_UP), every piece of it now:
+ * 0, or -1 without an address or if a piece could not be sent (the rest is not)
+ */
+int rack_node_mem_send(struct rack_node *n, const uint8_t *msg, size_t len);
 
 #ifdef __cplusplus
 }

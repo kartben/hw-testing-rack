@@ -131,6 +131,10 @@ void rack_node_rx(struct rack_node *n, const struct rack_frame *f, uint32_t now)
 		if (node == n->id && n->ops->grant != NULL) {
 			n->ops->grant(n->ctx, &grant);
 		}
+	} else if (n->id != 0 && rack_dec_piece(f, RACK_FN_MEM_DOWN, &node) == 0) {
+		if (node == n->id && rack_msg_feed(&n->mem_rx, f) == 1 && n->ops->mem != NULL) {
+			n->ops->mem(n->ctx, n->mem_rx.buf, n->mem_rx.len);
+		}
 	} else if (rack_dec_hub(f, &n->hub) == 0) {
 		n->have_hub = true;
 		if (n->ops->hub != NULL) {
@@ -184,4 +188,21 @@ void rack_node_alert(struct rack_node *n, const struct rack_alert *a)
 	}
 	rack_enc_alert(&f, n->id, a);
 	send(n, &f);
+}
+
+int rack_node_mem_send(struct rack_node *n, const uint8_t *msg, size_t len)
+{
+	struct rack_frame f;
+
+	if (n->id == 0 || len == 0 || len > RACK_MSG_MAX) {
+		return -1;
+	}
+	for (int i = 0; i < rack_pieces(len); i++) {
+		rack_enc_piece(&f, RACK_FN_MEM_UP, n->id, msg, len, i);
+		if (n->ops->send(n->ctx, &f) != 0) {
+			return -1;
+		}
+	}
+
+	return 0;
 }

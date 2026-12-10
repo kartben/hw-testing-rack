@@ -104,7 +104,10 @@ the native_sim test drives), wrapped by `src/bus.c`:
 * a node that asks outside an enumeration (it rebooted, or was plugged in)
   makes the hub enumerate everything again: ids depend on positions only;
 * a node silent for 3.5 s is shown as lost; one that never confirms its
-  address stops its row (the nodes after it cannot get POS).
+  address stops its row (the nodes after it cannot get POS);
+* the board memory: the hub keeps the bays' board targets, by the board's
+  USB ID and serial number, so a target follows its board to another bay
+  (`src/memory.c`, 64 boards in flash, `CONFIG_HUB_MEM_BOARDS`).
 
 ## Shell
 
@@ -119,6 +122,7 @@ the native_sim test drives), wrapped by `src/bus.c`:
 | `hub enumerate` | enumerate the rack bus again |
 | `hub node <C3\|0x23> identify\|reset\|bootloader\|power-cycle\|reboot` | a command to a node (answer in `hub events`) |
 | `hub events` | recent events |
+| `hub memory [clear]` | the boards the hub remembers: USB ID and serial, the bay holding the record, target; `clear` forgets them (the bays keep theirs) |
 | `hub shed [DCBA]` | show or set the shed order (saved) |
 | `hub budget [margin <0-50> \| cap <W>\|off]` | the rows' budget: contract or cap, margin, what they draw, rows shed; set the margin or a cap (saved) |
 | `hub id [id]` | show or set the rack id, hostname `rack-<id>.local` (saved) |
@@ -165,6 +169,7 @@ happened.*
 |---|---|
 | `GET /api/status` | `pd` (state, contract, VBUS, the rows' current, the voltage asked for, the granted current, PG, the charger's PDOs), `rows` (state, current, nodes with position, IP, DUT state and current, `camera`: `none`, `ready` or `active`, `data_board`: `x4`, `x6`, `unknown` or null, `grant_mw`: the last GRANT sent, null none, `waiting`: its DATA ports waiting for power), `budget` (`limit_mw`/`limit_ma`: what the rows may draw, `total_ma`, `margin_pct`, `cap_mw`, `shed`: the rows shed now, `sheds` since boot, `shed_order`), `can` |
 | `GET /api/events` | recent events, newest first (`age_s`, `kind`, `text`) |
+| `GET /api/memory` | the boards the hub remembers: `{"boards": [{vid, pid, serial, node (the bay holding the record), board, runner, probe_id, console, map, nick, icon}]}` |
 | `POST /api/row` | `{"row": "B", "action": "on" \| "off" \| "cycle", "ms": 2000}` |
 | `POST /api/pd` | `{"pref": "epr" \| "20v"}` |
 | `POST /api/enumerate` | `{}` |
@@ -195,8 +200,8 @@ back.
 
 ## Access
 
-Anyone on the network can read the page, `/api/status`, `/api/events` and
-`/metrics`.  Everything that acts (`/api/row`, `/api/pd`, `/api/enumerate`,
+Anyone on the network can read the page, `/api/status`, `/api/events`,
+`/api/memory` and `/metrics`.  Everything that acts (`/api/row`, `/api/pd`, `/api/enumerate`,
 `/api/node`) is an admin request: `X-Bay-Auth: <nonce>:<HMAC-SHA256(key,
 nonce \n method \n path \n body)>` with a single-use nonce, as on the bay
 nodes (`firmware/common/lib/admin.c`; the page's `rack.mjs` signs).  The key

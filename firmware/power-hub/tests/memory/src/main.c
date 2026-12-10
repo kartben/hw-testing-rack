@@ -1,0 +1,305 @@
+/*
+ * The hub's board memory (src/memory.c): a board set on one bay, taken by
+ * another (RECORD to it, DROP to the first), unknown boards, copies a node
+ * tells about when it joins (with or without the board plugged in), a target
+ * cleared, the oldest board going when the memory is full, the records in ZMS
+ * on the simulated flash.
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+#include <stdarg.h>
+#include <stdio.h>
+#include <string.h>
+
+#include <zephyr/kernel.h>
+#include <zephyr/ztest.h>
+#include <zephyr/settings/settings.h>
+#include <zephyr/storage/flash_map.h>
+
+#include "hub.h"
+
+#define A1 RACK_NODE_ID(0, 1)
+#define A2 RACK_NODE_ID(0, 2)
+#define B1 RACK_NODE_ID(1, 1)
+
+/* --- What memory.c asks of the rest of the hub -------------------------------- */
+
+static struct {
+	uint8_t node;
+	uint8_t op;
+	struct rack_board b;
+} sent[16];
+static int n_sent;
+static char last_event[80];
+
+int bus_mem_send(uint8_t node, const uint8_t *msg, size_t len)
+{
+	uint8_t flags;
+
+	zassert_true(n_sent < ARRAY_SIZE(sent));
+	sent[n_sent].node = node;
+	zassert_ok(rack_mem_dec(msg, len, &sent[n_sent].op, &flags, &sent[n_sent].b));
+	n_sent++;
+
+	return 0;
+}
+
+void hub_event(enum hub_ev_kind kind, const char *fmt, ...)
+{
+	va_list ap;
+
+	ARG_UNUSED(kind);
+	va_start(ap, fmt);
+	vsnprintf(last_event, sizeof(last_event), fmt, ap);
+	va_end(ap);
+}
+
+/* --- Helpers -------------------------------------------------------------- */
+
+static struct rack_board board(const char *serial, const char *target, const char *nick)
+{
+	struct rack_board b = {.key.vid = 0x1fc9, .pid = 0x0143, .map = 1, .console = "usb"};
+
+	strcpy(b.key.serial, serial);
+	strcpy(b.board, target);
+	strcpy(b.nick, nick);
+
+	return b;
+}
+
+static void from(uint8_t node, uint8_t op, uint8_t flags, const struct rack_board *b)
+{
+	uint8_t buf[RACK_MSG_MAX];
+	int len = rack_mem_enc(buf, sizeof(buf), op, flags, b);
+
+	zassert_true(len > 0);
+	mem_handle(node, buf, len);
+}
+
+/* What the hub sent a node about a board: its op, 0 if nothing */
+static uint8_t sent_to(uint8_t node, const char *serial, struct rack_board *b)
+{
+	for (int i = n_sent - 1; i >= 0; i--) {
+		if (sent[i].node == node && strcmp(sent[i].b.key.serial, serial) == 0) {
+			if (b != NULL) {
+				*b = sent[i].b;
+			}
+			return sent[i].op;
+		}
+	}
+
+	return 0;
+}
+
+/* The board's record in the hub: its holder, 0 if none */
+static uint8_t held_by(const char *serial, struct rack_board *b)
+{
+	struct hub_mem_board m;
+
+	for (int i = 0; i < mem_slots(); i++) {
+		if (mem_get(i, &m) == 0 && strcmp(m.b.key.serial, serial) == 0) {
+			if (b != NULL) {
+				*b = m.b;
+			}
+			return m.holder;
+		}
+	}
+
+	return 0;
+}
+
+static int stored_cb(const char *key, size_t len, settings_read_cb read_cb, void *cb_arg,
+		     void *param)
+{
+	int *n = param;
+
+	ARG_UNUSED(key);
+	ARG_UNUSED(len);
+	ARG_UNUSED(read_cb);
+	ARG_UNUSED(cb_arg);
+	(*n)++;
+
+	return 0;
+}
+
+static int stored(void)
+{
+	int n = 0;
+
+	zassert_ok(settings_load_subtree_direct("mem", stored_cb, &n));
+
+	return n;
+}
+
+static void *setup(void)
+{
+	const struct flash_area *fa;
+
+	zassert_ok(flash_area_open(PARTITION_ID(storage_partition), &fa));
+	zassert_ok(flash_area_erase(fa, 0, fa->fa_size));
+	flash_area_close(fa);
+	zassert_ok(settings_subsys_init());
+	zassert_ok(settings_load());
+
+	return NULL;
+}
+
+static void before(void *f)
+{
+	ARG_UNUSED(f);
+	(void)mem_clear();
+	n_sent = 0;
+	last_event[0] = '\0';
+}
+
+ZTEST_SUITE(memory, NULL, setup, before, NULL, NULL);
+
+/* --- Tests ---------------------------------------------------------------- */
+
+/* Set on A1, plugged into A2: A2 asks and gets it, A1 lets its copy go */
+ZTEST(memory, test_moved)
+{
+	struct rack_board frdm = board("3ZQ1J4ZBMTNKS", "frdm_mcxn947/mcxn947/cpu0", "FRDM");
+	struct rack_board got;
+
+	from(A1, RACK_MEM_PUT, RACK_MEM_EDIT | RACK_MEM_PRESENT, &frdm);
+	zassert_equal(held_by(frdm.key.serial, NULL), A1);
+	zassert_equal(n_sent, 0);
+	zassert_equal(stored(), 1);
+
+	from(A2, RACK_MEM_GET, 0, &frdm);
+	zassert_equal(sent_to(A2, frdm.key.serial, &got), RACK_MEM_RECORD);
+	zassert_mem_equal(&got, &frdm, sizeof(got));
+	zassert_equal(sent_to(A1, frdm.key.serial, NULL), RACK_MEM_DROP);
+	zassert_equal(held_by(frdm.key.serial, NULL), A2);
+	zassert_str_equal(last_event, "board FRDM moved from A1 to A2");
+
+	/* Asked again by its holder: the record, no DROP */
+	n_sent = 0;
+	from(A2, RACK_MEM_GET, 0, &frdm);
+	zassert_equal(n_sent, 1);
+	zassert_equal(sent[0].op, RACK_MEM_RECORD);
+}
+
+/* A board the hub does not know: no answer */
+ZTEST(memory, test_unknown)
+{
+	struct rack_board b = board("NOPE", "", "");
+
+	from(A1, RACK_MEM_GET, 0, &b);
+	zassert_equal(n_sent, 0);
+	zassert_equal(held_by("NOPE", NULL), 0);
+}
+
+/* A node joins and tells its copies: whose wins */
+ZTEST(memory, test_copies)
+{
+	struct rack_board v1 = board("066DFF49515", "nucleo_g474re", "Nucleo");
+	struct rack_board v2 = board("066DFF49515", "nucleo_g474re", "Nucleo 2");
+	struct rack_board got;
+
+	/* On A2, plugged in, newer */
+	from(A2, RACK_MEM_PUT, RACK_MEM_EDIT | RACK_MEM_PRESENT, &v2);
+
+	/* A1's old copy, the board not there: it goes */
+	from(A1, RACK_MEM_PUT, 0, &v1);
+	zassert_equal(sent_to(A1, v1.key.serial, NULL), RACK_MEM_DROP);
+	zassert_equal(held_by(v1.key.serial, &got), A2);
+	zassert_str_equal(got.nick, "Nucleo 2");
+
+	/* The board now in A1 (A1 found its old copy): A1 gets the newer one */
+	n_sent = 0;
+	from(A1, RACK_MEM_PUT, RACK_MEM_PRESENT, &v1);
+	zassert_equal(sent_to(A1, v1.key.serial, &got), RACK_MEM_RECORD);
+	zassert_str_equal(got.nick, "Nucleo 2");
+	zassert_equal(sent_to(A2, v1.key.serial, NULL), RACK_MEM_DROP);
+	zassert_equal(held_by(v1.key.serial, NULL), A1);
+
+	/* Set on B1: that one wins, A1 lets go */
+	n_sent = 0;
+	from(B1, RACK_MEM_PUT, RACK_MEM_EDIT, &v1);
+	zassert_equal(sent_to(A1, v1.key.serial, NULL), RACK_MEM_DROP);
+	zassert_equal(held_by(v1.key.serial, &got), B1);
+	zassert_str_equal(got.nick, "Nucleo");
+}
+
+/* What the hub only heard of from a node without the board gives way to a node with it */
+ZTEST(memory, test_copy_with_the_board)
+{
+	struct rack_board old = board("34:85:18:9A:3C:10", "xiao_esp32s3/esp32s3/procpu", "old");
+	struct rack_board here = board("34:85:18:9A:3C:10", "xiao_esp32s3/esp32s3/procpu", "here");
+	struct rack_board got;
+
+	from(A1, RACK_MEM_PUT, 0, &old);
+	from(A2, RACK_MEM_PUT, RACK_MEM_PRESENT, &here);
+	zassert_equal(held_by(here.key.serial, &got), A2);
+	zassert_str_equal(got.nick, "here");
+	zassert_equal(sent_to(A1, here.key.serial, NULL), RACK_MEM_DROP);
+	zassert_equal(sent_to(A2, here.key.serial, NULL), 0);
+}
+
+/* A target cleared: forgotten, the holder told if it was another node */
+ZTEST(memory, test_forget)
+{
+	struct rack_board b = board("F00D", "nrf52840dk/nrf52840", "");
+
+	from(A1, RACK_MEM_PUT, RACK_MEM_EDIT, &b);
+	from(A1, RACK_MEM_FORGET, 0, &b);
+	zassert_equal(held_by("F00D", NULL), 0);
+	zassert_equal(n_sent, 0);
+	zassert_equal(stored(), 0);
+
+	from(A1, RACK_MEM_PUT, RACK_MEM_EDIT, &b);
+	from(A2, RACK_MEM_FORGET, 0, &b);
+	zassert_equal(held_by("F00D", NULL), 0);
+	zassert_equal(sent_to(A1, "F00D", NULL), RACK_MEM_DROP);
+}
+
+/* Full: the board set or taken longest ago goes */
+ZTEST(memory, test_oldest_goes)
+{
+	char serial[8];
+
+	for (int i = 0; i < 5; i++) {
+		struct rack_board b;
+
+		snprintf(serial, sizeof(serial), "PICO%d", i);
+		b = board(serial, "rpi_pico", "");
+		from(A1, RACK_MEM_PUT, RACK_MEM_EDIT, &b);
+		if (i == 2) {
+			/* PICO0 taken by A2: PICO1 is the oldest now */
+			from(A2, RACK_MEM_GET, 0, &(struct rack_board){.key = {0x1fc9, "PICO0"}});
+		}
+	}
+	zassert_equal(held_by("PICO0", NULL), A2);
+	zassert_equal(held_by("PICO1", NULL), 0);
+	for (int i = 2; i < 5; i++) {
+		snprintf(serial, sizeof(serial), "PICO%d", i);
+		zassert_equal(held_by(serial, NULL), A1, "%s", serial);
+	}
+	zassert_equal(stored(), 4);
+}
+
+/* Unchanged, told again (a node joining again): nothing written, nothing sent */
+ZTEST(memory, test_told_again)
+{
+	struct rack_board b = board("3ZQ1J4ZBMTNKS", "frdm_mcxn947/mcxn947/cpu0", "FRDM");
+	struct hub_mem_board m;
+	uint32_t stamp = 0;
+
+	from(A1, RACK_MEM_PUT, RACK_MEM_EDIT | RACK_MEM_PRESENT, &b);
+	for (int i = 0; i < mem_slots(); i++) {
+		if (mem_get(i, &m) == 0) {
+			stamp = m.stamp;
+		}
+	}
+	from(A1, RACK_MEM_PUT, RACK_MEM_PRESENT, &b);
+	from(A1, RACK_MEM_PUT, 0, &b);
+	for (int i = 0; i < mem_slots(); i++) {
+		if (mem_get(i, &m) == 0) {
+			zassert_equal(m.stamp, stamp);
+		}
+	}
+	zassert_equal(n_sent, 0);
+}

@@ -443,6 +443,8 @@ void bay_rack_info_changed(void);
 bool bay_rack_identifying(void);
 /* Frames sent on the rack bus, and those that failed or were not acknowledged */
 void bay_rack_tx(uint32_t *sent, uint32_t *failed);
+/* A board memory message to the hub (MEM_UP); -ENOTCONN without a rack address */
+int bay_rack_mem_send(const uint8_t *msg, size_t len);
 
 /* --- A fatal error restarts the node, reported after (fault.c) ------------ */
 
@@ -553,6 +555,17 @@ const char *boards_put(int port, char *body, size_t len);
 int boards_follow(void);
 /* New devices, their strings read: boards_follow() from the system work queue */
 void boards_usb_changed(void);
+/*
+ * The rack's board memory, on the hub: a board that comes in without a record
+ * here gets the one another bay had for it.  A message from the hub (from the
+ * rack thread: queued for the system work queue), and handling one now.
+ */
+void boards_rack_rx(const uint8_t *msg, size_t len);
+void boards_rack_handle(const uint8_t *msg, size_t len);
+/* The node got a rack address: it tells the hub, a little later, the records it holds */
+void boards_rack_joined(uint8_t id);
+/* Tell it now, every record at once (tests) */
+void boards_rack_sync(void);
 
 /* --- Web page, JSON API, /metrics (web.c) --------------------------------- */
 

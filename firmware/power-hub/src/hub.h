@@ -157,6 +157,26 @@ void bus_status(struct hub_bus_status *st);
 int bus_row_nodes(int row, struct rack_hub_node nodes[RACK_POSITIONS + 1]);
 /* The rows with a node found on them (bit 0 = A) */
 uint8_t bus_rows_found(void);
+/* Send a node a board memory message (MEM_DOWN): 0, or -EIO */
+int bus_mem_send(uint8_t node, const uint8_t *msg, size_t len);
+
+/* --- Board memory: each board's record, for every bay (memory.c) ------------- */
+
+struct hub_mem_board {
+	struct rack_board b;
+	uint8_t holder; /* the node that holds it now */
+	uint32_t stamp;
+};
+
+/* A message from a node (the bus thread): queued, never waits */
+void mem_rx(uint8_t node, const uint8_t *msg, size_t len);
+/* Handle a node's message now: what memory.c's thread does with the queued ones */
+void mem_handle(uint8_t node, const uint8_t *msg, size_t len);
+/* The slots, and the board in one: 0, -ENOENT if it is free, -EINVAL past the last */
+int mem_slots(void);
+int mem_get(int slot, struct hub_mem_board *out);
+/* Forget every board: how many there were */
+int mem_clear(void);
 
 /* --- Settings (main.c) ----------------------------------------------------- */
 

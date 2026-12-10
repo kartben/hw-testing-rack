@@ -258,7 +258,7 @@ int main(void)
 	}
 	if (ret != 0) {
 		LOG_ERR("settings unavailable (%d): defaults only%s", ret,
-			ret == -EDEADLK ? "; storage partition not NVS: west flash --erase" : "");
+			ret == -ENOTSUP ? "; storage partition not ZMS: west flash --erase" : "");
 	}
 
 #if defined(CONFIG_HWTR_UPDATE)

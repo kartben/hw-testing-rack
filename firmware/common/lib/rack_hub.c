@@ -211,6 +211,39 @@ static bool known(struct rack_hub *h, struct rack_hub_node *n, uint32_t now)
 	return true;
 }
 
+/* A piece of a node's message: its slot, a free one for a piece 0 (or the oldest stalled) */
+static void on_piece(struct rack_hub *h, uint8_t node, const struct rack_frame *f, uint32_t now)
+{
+	struct rack_msg_rx *rx = NULL;
+
+	for (int i = 0; i < RACK_HUB_MEM_SLOTS && rx == NULL; i++) {
+		if (h->mem_rx[i].next != 0 && h->mem_rx[i].node == node) {
+			rx = &h->mem_rx[i];
+		}
+	}
+	if (rx == NULL && (f->data[0] & ~RACK_PIECE_LAST) == 0) {
+		for (int i = 0; i < RACK_HUB_MEM_SLOTS && rx == NULL; i++) {
+			struct rack_msg_rx *s = &h->mem_rx[i];
+
+			if (s->next == 0 || AFTER(now, s->since + RACK_HUB_MEM_MS)) {
+				rx = s;
+			}
+		}
+	}
+	if (rx == NULL) {
+		return;
+	}
+	if ((f->data[0] & ~RACK_PIECE_LAST) == 0) {
+		rx->node = node;
+		rx->since = now;
+	}
+	if (rack_msg_feed(rx, f) == 1) {
+		struct rack_msg m = {.data = rx->buf, .len = rx->len};
+
+		emit(h, RACK_HUB_EV_MEM, node, &m);
+	}
+}
+
 static void on_reply(struct rack_hub *h, uint8_t node, const struct rack_reply *r)
 {
 	for (int i = 0; i < RACK_HUB_CMD_SLOTS; i++) {
@@ -259,6 +292,12 @@ void rack_hub_rx(struct rack_hub *h, const struct rack_frame *f, uint32_t now)
 		}
 	} else if (rack_dec_reply(f, &node, &reply) == 0) {
 		on_reply(h, node, &reply);
+	} else if (rack_dec_piece(f, RACK_FN_MEM_UP, &node) == 0) {
+		n = rack_hub_node(h, node);
+		if (known(h, n, now)) {
+			seen(h, n, node, now);
+			on_piece(h, node, f, now);
+		}
 	}
 }
 
@@ -375,4 +414,23 @@ int rack_hub_cmd(struct rack_hub *h, uint8_t node, uint8_t op, const uint8_t *ar
 	}
 
 	return -1;
+}
+
+int rack_hub_mem_send(struct rack_hub *h, uint8_t node, const uint8_t *msg, size_t len)
+{
+	struct rack_hub_node *n = rack_hub_node(h, node);
+	struct rack_frame f;
+
+	if (n == NULL || (n->state != RACK_NODE_OK && n->state != RACK_NODE_LOST) || len == 0 ||
+	    len > RACK_MSG_MAX) {
+		return -1;
+	}
+	for (int i = 0; i < rack_pieces(len); i++) {
+		rack_enc_piece(&f, RACK_FN_MEM_DOWN, node, msg, len, i);
+		if (h->ops->send(h->ctx, &f) != 0) {
+			return -1;
+		}
+	}
+
+	return 0;
 }

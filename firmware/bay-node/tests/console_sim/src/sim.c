@@ -363,3 +363,10 @@ void bay_rack_tx(uint32_t *sent, uint32_t *failed)
 	*sent = 0;
 	*failed = 0;
 }
+
+int bay_rack_mem_send(const uint8_t *msg, size_t len)
+{
+	ARG_UNUSED(msg);
+	ARG_UNUSED(len);
+	return -ENOTCONN;
+}

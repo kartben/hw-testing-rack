@@ -124,6 +124,12 @@ static void on_event(void *ctx, enum rack_hub_event ev, uint8_t node, const void
 		hub_event(HUB_EV_NODE, "node %s: no answer to command 0x%02x", name, c->op);
 		break;
 	}
+	case RACK_HUB_EV_MEM: {
+		const struct rack_msg *m = arg;
+
+		mem_rx(node, m->data, m->len);
+		break;
+	}
 	default:
 		break;
 	}
@@ -361,4 +367,15 @@ uint8_t bus_rows_found(void)
 	k_mutex_unlock(&lock);
 
 	return m;
+}
+
+int bus_mem_send(uint8_t node, const uint8_t *msg, size_t len)
+{
+	int ret;
+
+	k_mutex_lock(&lock, K_FOREVER);
+	ret = rack_hub_mem_send(&hub, node, msg, len);
+	k_mutex_unlock(&lock);
+
+	return ret != 0 ? -EIO : 0;
 }

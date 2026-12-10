@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # The node's board targets (src/boards.c) on native_sim: a DATA x4's four
-# ports and the USB devices in them stubbed (src/main.c), the records in NVS
+# ports and the USB devices in them stubbed (src/main.c), the records in ZMS
 # on the simulated flash: ztest.
 
 cmake_minimum_required(VERSION 3.20.0)

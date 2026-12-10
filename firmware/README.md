@@ -186,7 +186,7 @@ $ python -m serial.tools.miniterm rfc2217://bay-b3.local:4001 115200   # DUT con
 | USB devices | each enumerated device on the page's USB devices card, in `/api/usb` and `bay usb`: its name (the product string, else a table of known IDs, else vid:pid), maker, serial number, the classes of its interfaces (CDC ACM, HID, mass storage, CMSIS-DAP…), speed, bus id and slot, and its USB/IP client.  A thread reads each device's strings once, as it shows up, into PSRAM (`src/usb_info.c`) |
 | DATA ×4 | a DATA ×4 board in the drawer (probed after each DUT_5V on): four ports, each switched on through the bay's budget, its ~FAULT, current and RESET/BOOT; `bay port`, `/api/ports`.  See [docs/multi-dut-node.md](../docs/multi-dut-node.md) |
 | DATA ×6 | a DATA ×6 instead, on the same lead with the same image: the probe tells the boards apart (a DATA ×4 answers at 0x21, a DATA ×6 at 0x4C); six ports, each switched on through the bay's budget, its ~FAULT and current, no RESET/BOOT; the co-processor's hub port is its USB-C 6, left to USB/IP.  Tested on native_sim, not on a board yet ([docs/multi-dut-node.md › Which board](../docs/multi-dut-node.md#which-board-data-4-or-data-6)) |
-| Board targets | each slot's Zephyr board, runner, probe and console, in NVS for the device in it; `/api/boards`, the page's Edit; `bayctl hwmap` reads them ([Board targets](#board-targets)) |
+| Board targets | each slot's Zephyr board, runner, probe and console, in flash (ZMS) for the device in it; `/api/boards`, the page's Edit; `bayctl hwmap` reads them ([Board targets](#board-targets)) |
 | Rack bus | CAN on the row cable (TWAI, IO18 TX / IO17 RX, 250 kbit/s) and the POS token (IO16 in, IO42 out): the node takes its position from the hub (node id = row × 16 + position, `C3` = 0x23), sends STATUS every second and INFO (IP, firmware) every 10 s, an ALERT on a DUT fault, and runs the hub's commands (power, reset, bootloader, identify, reboot; the ones that disturb the board are refused while the bay is reserved).  `src/rack.c` on `common/lib/rack_node.c`; the protocol is [docs/rack-protocol.md](../docs/rack-protocol.md) |
 | Network | Wi-Fi station, DHCP, Wi-Fi credentials library (settings or build time), reconnects on its own; hostname `bay-<id>` answered over mDNS, its services advertised over DNS-SD (below); no power save, 20 MHz channels and 11 dBm of TX power, see [Wi-Fi in the rack](#wi-fi-in-the-rack) (`common/lib/net.c`, as the hub) |
 | Shell | `bay …` commands, `radio`, plus the stock `wifi`, `net` shells, on UART0 and telnet |
@@ -380,7 +380,7 @@ installed Chrome or Edge) regenerates `docs/img/web-ui-*.png`.
 ### Board targets
 
 Each slot (the bay, or a DATA board's A1.1–A1.4 or A1.1–A1.6) keeps the Zephyr board in it,
-in NVS (`src/boards.c`): its target, west runner, probe id, the console
+in flash (ZMS, `src/boards.c`): its target, west runner, probe id, the console
 twister reads, and whether it goes in the hardware map.  The USB devices
 card shows it in the port's row once unfolded, with Edit (control right); the dialog
 suggests the targets `mechanical/boards/boards.yaml` lists for the
@@ -390,8 +390,9 @@ device's USB ID (`usb:`, per board and per target).
 
 - **Pinned to the board.**  The target, the board's name and its icon are
   saved for the device in the slot then (USB ID and serial number).
-- **It follows the board.**  Plug the board into another port of the bay:
-  its target, name and icon move there with it.
+- **It follows the board.**  Plug the board into another port of the bay,
+  or into another bay of the rack: its target, name and icon move there
+  with it.  The power hub keeps every bay's targets (64 boards) for that.
 - **Another board in the slot** is flagged until you save its own target.
   The first board's target is then put away.  It comes back when that board
   is plugged in again, on any port of the bay.  The node keeps the last 16

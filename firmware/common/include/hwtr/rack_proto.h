@@ -46,6 +46,8 @@ enum rack_fn {
 	RACK_FN_STATUS = 0x5, /* 0x280 + id: node -> hub, every second */
 	RACK_FN_INFO = 0x6,   /* 0x300 + id: node -> hub */
 	RACK_FN_GRANT = 0x7,  /* 0x380 + id: hub -> node, the bay's power grant, every second */
+	RACK_FN_MEM_UP = 0xC,   /* 0x600 + id: node -> hub, board memory, a message in pieces */
+	RACK_FN_MEM_DOWN = 0xD, /* 0x680 + id: hub -> node, the same */
 	RACK_FN_REQ = 0xE,    /* 0x700 + MAC hash: ENUM_REQ, node without an address */
 	RACK_FN_ENUM = 0xF,   /* 0x780 + id: HELLO; 0x7F0: ENUM_ASSIGN */
 };
@@ -183,6 +185,86 @@ struct rack_grant {
 	uint16_t mw;
 	uint8_t flags;
 };
+
+/* --- Board memory (MEM_UP, MEM_DOWN): messages longer than a frame ------------ */
+
+/*
+ * A message goes in pieces: byte 0 is the piece's index, RACK_PIECE_LAST on
+ * the last one; bytes 1-7 carry the message, 7 bytes a piece (fewer in the
+ * last).  A node sends one message at a time.
+ */
+#define RACK_PIECE_LAST 0x80
+#define RACK_PIECE_DATA 7
+#define RACK_MSG_MAX    256
+
+enum rack_mem_op {
+	RACK_MEM_PUT = 0x01,    /* node: a board's record, held here */
+	RACK_MEM_GET = 0x02,    /* node: this board came in, its record? */
+	RACK_MEM_FORGET = 0x03, /* node: the board's record was cleared here */
+	RACK_MEM_RECORD = 0x81, /* hub: the record a GET asked for */
+	RACK_MEM_DROP = 0x82,   /* hub: another node holds the record now: drop it */
+};
+
+/* Byte 1 of a message */
+#define RACK_MEM_EDIT    (1U << 0) /* PUT: set or changed here, just now */
+#define RACK_MEM_PRESENT (1U << 1) /* PUT: the board is plugged in here */
+
+#define RACK_SERIAL_LEN 64 /* with the NUL, as the strings below */
+
+/* A board: its USB vendor id and serial number */
+struct rack_board_key {
+	uint16_t vid;
+	char serial[RACK_SERIAL_LEN];
+};
+
+/* What a node set for a board: its Zephyr target and the rest */
+struct rack_board {
+	struct rack_board_key key;
+	uint16_t pid;
+	uint8_t map; /* in twister's hardware map */
+	char board[64];
+	char runner[24];
+	char probe_id[48];
+	char console[8];
+	char nick[16];
+	char icon[12];
+};
+
+/*
+ * A message: op, flags, the key (vid, serial with its NUL), then for PUT and
+ * RECORD the pid, map and the strings board .. icon, each with its NUL.
+ * Encoding returns its length, or -1 if it does not fit; decoding returns 0,
+ * or -1 if it is not a whole message (the fields after the key are zeroed
+ * for the ops that have none).
+ */
+int rack_mem_enc(uint8_t *buf, size_t size, uint8_t op, uint8_t flags, const struct rack_board *b);
+int rack_mem_dec(const uint8_t *buf, size_t len, uint8_t *op, uint8_t *flags,
+		 struct rack_board *b);
+bool rack_mem_has_record(uint8_t op);
+bool rack_board_key_eq(const struct rack_board_key *a, const struct rack_board_key *b);
+
+int rack_pieces(size_t len);
+/* Piece i of a message from or to a node, on MEM_UP or MEM_DOWN */
+void rack_enc_piece(struct rack_frame *f, enum rack_fn fn, uint8_t node, const uint8_t *msg,
+		    size_t len, int i);
+/* 0 if the frame is a piece on that function, from or to a valid node */
+int rack_dec_piece(const struct rack_frame *f, enum rack_fn fn, uint8_t *node);
+
+/* A message being put back together */
+struct rack_msg_rx {
+	uint8_t node;  /* whose (the hub has a few of these) */
+	uint8_t next;  /* index of the piece expected, 0 while idle */
+	uint16_t len;
+	uint32_t since; /* ms, piece 0's arrival: a stalled message is given up */
+	uint8_t buf[RACK_MSG_MAX];
+};
+
+/*
+ * Add a piece: 1 when the message is whole (buf, len; the next piece starts
+ * another), 0 while it is not, -1 if the piece was out of order: the message
+ * is dropped, and the receiver waits for a piece 0
+ */
+int rack_msg_feed(struct rack_msg_rx *rx, const struct rack_frame *f);
 
 /* --- Encoding (node is the sender's or the addressee's id) ------------------ */
 

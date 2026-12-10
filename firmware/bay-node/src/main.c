@@ -219,9 +219,9 @@ int main(void)
 		ret = settings_load();
 	}
 	if (ret != 0) {
-		/* -EDEADLK: NVS found no usable sector, e.g. another firmware's data */
+		/* -ENOTSUP: ZMS found no usable sector, e.g. another firmware's data */
 		LOG_ERR("settings unavailable (%d): defaults only%s", ret,
-			ret == -EDEADLK ? "; storage partition not NVS: west flash --erase" : "");
+			ret == -ENOTSUP ? "; storage partition not ZMS: west flash --erase" : "");
 	}
 
 #if defined(CONFIG_HWTR_UPDATE)

@@ -298,6 +298,31 @@ static int cmd_events(const struct shell *sh, size_t argc, char **argv)
 	return 0;
 }
 
+static int cmd_memory(const struct shell *sh, size_t argc, char **argv)
+{
+	struct hub_mem_board m;
+	char node[4];
+	int n = 0;
+
+	if (argc > 1) {
+		if (strcmp(argv[1], "clear") != 0) {
+			shell_error(sh, "usage: hub memory [clear]");
+			return -EINVAL;
+		}
+		shell_print(sh, "%d board(s) forgotten (the nodes keep theirs)", mem_clear());
+		return 0;
+	}
+	for (int i = 0; i < mem_slots(); i++) {
+		if (mem_get(i, &m) == 0) {
+			shell_print(sh, "%04x:%-20s %-3s %-32s %s", m.b.key.vid, m.b.key.serial,
+				    rack_node_name(m.holder, node), m.b.board, m.b.nick);
+			n++;
+		}
+	}
+	shell_print(sh, "%d of %d board(s)", n, mem_slots());
+	return 0;
+}
+
 static int cmd_shed(const struct shell *sh, size_t argc, char **argv)
 {
 	if (argc > 1 && rows_set_shed_order(argv[1]) != 0) {
@@ -406,6 +431,8 @@ SHELL_STATIC_SUBCMD_SET_CREATE(sub_hub,
 	SHELL_CMD_ARG(node, NULL, "<C3|0x23> identify|reset|bootloader|power-cycle|reboot",
 		      cmd_node, 3, 0),
 	SHELL_CMD_ARG(events, NULL, "Recent events", cmd_events, 1, 0),
+	SHELL_CMD_ARG(memory, NULL, "Boards' targets kept for every bay: [clear] forgets them",
+		      cmd_memory, 1, 1),
 	SHELL_CMD_ARG(shed, NULL, "[order]: rows shed first to last (persistent), e.g. DCBA",
 		      cmd_shed, 1, 1),
 	SHELL_CMD_ARG(budget, NULL,

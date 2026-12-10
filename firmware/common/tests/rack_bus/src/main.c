@@ -29,6 +29,9 @@ struct sim_node {
 	uint8_t id_seen;
 	int grants;
 	struct rack_grant grant;
+	int mems; /* board memory messages from the hub */
+	uint8_t mem[RACK_MSG_MAX];
+	size_t mem_len;
 };
 
 static struct {
@@ -43,7 +46,11 @@ static struct {
 	int head, tail;
 	int drop_next_hello;
 	int drop_next_reply;
-	int events[RACK_HUB_EV_NO_REPLY + 1];
+	int drop_piece; /* this MEM_UP piece (index + 1) gets lost */
+	int events[RACK_HUB_EV_MEM + 1];
+	uint8_t mem_from; /* the last board memory message the hub got */
+	uint8_t mem[RACK_MSG_MAX];
+	size_t mem_len;
 } sim;
 
 static void enqueue(int from, const struct rack_frame *f)
@@ -72,9 +79,14 @@ static void hub_set_pos(void *ctx, int row, bool high)
 static void hub_event(void *ctx, enum rack_hub_event ev, uint8_t node, const void *arg)
 {
 	ARG_UNUSED(ctx);
-	ARG_UNUSED(node);
-	ARG_UNUSED(arg);
 	sim.events[ev]++;
+	if (ev == RACK_HUB_EV_MEM) {
+		const struct rack_msg *m = arg;
+
+		sim.mem_from = node;
+		memcpy(sim.mem, m->data, m->len);
+		sim.mem_len = m->len;
+	}
 }
 
 static const struct rack_hub_ops hub_ops = {
@@ -108,6 +120,11 @@ static int node_send(void *ctx, const struct rack_frame *f)
 	}
 	if (sim.drop_next_reply > 0 && rack_dec_reply(f, &node, &r) == 0) {
 		sim.drop_next_reply--;
+		return 0;
+	}
+	if (sim.drop_piece > 0 && rack_dec_piece(f, RACK_FN_MEM_UP, &node) == 0 &&
+	    (f->data[0] & ~RACK_PIECE_LAST) == sim.drop_piece - 1) {
+		sim.drop_piece = 0;
 		return 0;
 	}
 	enqueue((int)(n - sim.nodes), f);
@@ -180,10 +197,19 @@ static void node_grant(void *ctx, const struct rack_grant *g)
 	n->grant = *g;
 }
 
+static void node_mem(void *ctx, const uint8_t *msg, size_t len)
+{
+	struct sim_node *n = ctx;
+
+	n->mems++;
+	memcpy(n->mem, msg, len);
+	n->mem_len = len;
+}
+
 static const struct rack_node_ops node_ops = {
 	.send = node_send, .pos_in = node_pos_in, .set_pos_out = node_set_pos_out,
 	.address = node_address, .status = node_status, .info = node_info,
-	.command = node_command, .grant = node_grant,
+	.command = node_command, .grant = node_grant, .mem = node_mem,
 };
 
 /* --- Simulation ---------------------------------------------------------- */
@@ -545,6 +571,156 @@ ZTEST(rack_bus, test_row_off)
 	zassert_false(sim.hub_pos[1]);
 	zassert_equal(rack_hub_count(&sim.hub), 1);
 	zassert_equal(sim.events[RACK_HUB_EV_NODE_LOST], 0, "a row turned off is not a lost node");
+}
+
+/* --- Board memory ------------------------------------------------------------- */
+
+static const struct rack_board frdm = {
+	.key = {.vid = 0x1fc9, .serial = "3ZQ1J4ZBMTNKS"},
+	.pid = 0x0143,
+	.map = 1,
+	.board = "frdm_mcxn947/mcxn947/cpu0",
+	.runner = "linkserver",
+	.probe_id = "3ZQ1J4ZBMTNKS",
+	.console = "usb:01",
+	.nick = "FRDM \xe2\x9c\x93",
+	.icon = "nxp",
+};
+
+ZTEST(rack_bus, test_mem_codec)
+{
+	uint8_t buf[RACK_MSG_MAX], op, flags;
+	struct rack_board b, big;
+	int len;
+
+	len = rack_mem_enc(buf, sizeof(buf), RACK_MEM_PUT, RACK_MEM_EDIT, &frdm);
+	zassert_true(len > 0 && len < 128, "a record in %d bytes", len);
+	zassert_ok(rack_mem_dec(buf, len, &op, &flags, &b));
+	zassert_equal(op, RACK_MEM_PUT);
+	zassert_equal(flags, RACK_MEM_EDIT);
+	zassert_mem_equal(&b, &frdm, sizeof(b));
+	zassert_true(rack_board_key_eq(&b.key, &frdm.key));
+
+	/* A key alone, whatever else the struct holds */
+	len = rack_mem_enc(buf, sizeof(buf), RACK_MEM_GET, 0, &frdm);
+	zassert_equal(len, 4 + (int)strlen(frdm.key.serial) + 1);
+	zassert_ok(rack_mem_dec(buf, len, &op, &flags, &b));
+	zassert_equal(op, RACK_MEM_GET);
+	zassert_true(rack_board_key_eq(&b.key, &frdm.key));
+	zassert_equal(b.board[0], '\0');
+
+	/* Cut short, or a string without its end: not a message */
+	len = rack_mem_enc(buf, sizeof(buf), RACK_MEM_RECORD, 0, &frdm);
+	zassert_equal(rack_mem_dec(buf, len - 1, &op, &flags, &b), -1);
+	zassert_equal(rack_mem_dec(buf, 3, &op, &flags, &b), -1);
+	zassert_equal(rack_mem_enc(buf, 20, RACK_MEM_RECORD, 0, &frdm), -1);
+
+	/* Every field full: still one message */
+	memset(&big, 'x', sizeof(big));
+	big.key.serial[sizeof(big.key.serial) - 1] = '\0';
+	big.board[sizeof(big.board) - 1] = '\0';
+	big.runner[sizeof(big.runner) - 1] = '\0';
+	big.probe_id[sizeof(big.probe_id) - 1] = '\0';
+	big.console[sizeof(big.console) - 1] = '\0';
+	big.nick[sizeof(big.nick) - 1] = '\0';
+	big.icon[sizeof(big.icon) - 1] = '\0';
+	len = rack_mem_enc(buf, sizeof(buf), RACK_MEM_PUT, 0, &big);
+	zassert_true(len > 0 && len <= RACK_MSG_MAX, "a full record in %d bytes", len);
+	zassert_ok(rack_mem_dec(buf, len, &op, &flags, &b));
+	zassert_mem_equal(b.board, big.board, sizeof(b.board));
+	zassert_mem_equal(b.icon, big.icon, sizeof(b.icon));
+}
+
+static size_t msg(uint8_t *buf, uint8_t op)
+{
+	int len = rack_mem_enc(buf, RACK_MSG_MAX, op, 0, &frdm);
+
+	zassert_true(len > 0);
+	return (size_t)len;
+}
+
+ZTEST(rack_bus, test_mem_messages)
+{
+	struct sim_node *a1 = plug(0, 1, true);
+	struct sim_node *a2 = plug(0, 2, true);
+	uint8_t buf[RACK_MSG_MAX];
+	size_t len = msg(buf, RACK_MEM_PUT);
+
+	/* Without an address a node has nobody to tell */
+	zassert_equal(rack_node_mem_send(&a1->rn, buf, len), -1);
+	zassert_equal(rack_hub_mem_send(&sim.hub, RACK_NODE_ID(0, 1), buf, len), -1);
+
+	rack_hub_enumerate(&sim.hub, rows_mask(), 0, sim.now);
+	run(2000);
+	assert_ids();
+
+	zassert_ok(rack_node_mem_send(&a1->rn, buf, len));
+	run(5);
+	zassert_equal(sim.events[RACK_HUB_EV_MEM], 1);
+	zassert_equal(sim.mem_from, RACK_NODE_ID(0, 1));
+	zassert_equal(sim.mem_len, len);
+	zassert_mem_equal(sim.mem, buf, len);
+	zassert_equal(a2->mems, 0, "a node's message is for the hub");
+
+	len = msg(buf, RACK_MEM_RECORD);
+	zassert_ok(rack_hub_mem_send(&sim.hub, RACK_NODE_ID(0, 2), buf, len));
+	run(5);
+	zassert_equal(a2->mems, 1);
+	zassert_equal(a2->mem_len, len);
+	zassert_mem_equal(a2->mem, buf, len);
+	zassert_equal(a1->mems, 0, "the hub's message is for A2 only");
+}
+
+ZTEST(rack_bus, test_mem_interleaved)
+{
+	struct sim_node *n[2] = {plug(0, 1, true), plug(1, 1, true)};
+	uint8_t put[RACK_MSG_MAX], get[RACK_MSG_MAX];
+	size_t put_len = msg(put, RACK_MEM_PUT), get_len;
+	struct rack_frame f;
+	int pieces;
+
+	rack_hub_enumerate(&sim.hub, rows_mask(), 0, sim.now);
+	run(2000);
+	assert_ids();
+
+	/* A long and a short message on the bus at once, piece by piece */
+	get_len = msg(get, RACK_MEM_GET);
+	pieces = rack_pieces(put_len);
+	zassert_true(pieces > rack_pieces(get_len));
+	for (int i = 0; i < pieces; i++) {
+		rack_enc_piece(&f, RACK_FN_MEM_UP, n[0]->rn.id, put, put_len, i);
+		enqueue(0, &f);
+		if (i < rack_pieces(get_len)) {
+			rack_enc_piece(&f, RACK_FN_MEM_UP, n[1]->rn.id, get, get_len, i);
+			enqueue(1, &f);
+		}
+	}
+	deliver();
+	zassert_equal(sim.events[RACK_HUB_EV_MEM], 2);
+	zassert_equal(sim.mem_from, RACK_NODE_ID(0, 1), "the long one ends last");
+	zassert_mem_equal(sim.mem, put, put_len);
+}
+
+ZTEST(rack_bus, test_mem_lost_piece)
+{
+	struct sim_node *a1 = plug(0, 1, true);
+	uint8_t buf[RACK_MSG_MAX];
+	size_t len = msg(buf, RACK_MEM_PUT);
+
+	rack_hub_enumerate(&sim.hub, rows_mask(), 0, sim.now);
+	run(2000);
+
+	/* Piece 1 lost: the rest does not make a message */
+	sim.drop_piece = 2;
+	zassert_ok(rack_node_mem_send(&a1->rn, buf, len));
+	run(5);
+	zassert_equal(sim.events[RACK_HUB_EV_MEM], 0);
+
+	/* The next one comes through whole */
+	zassert_ok(rack_node_mem_send(&a1->rn, buf, len));
+	run(5);
+	zassert_equal(sim.events[RACK_HUB_EV_MEM], 1);
+	zassert_mem_equal(sim.mem, buf, len);
 }
 
 ZTEST_SUITE(rack_bus, NULL, NULL, before, NULL, NULL);

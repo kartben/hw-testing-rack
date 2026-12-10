@@ -28,6 +28,8 @@ extern "C" {
 #define RACK_HUB_CMD_MS      100  /* CMD retry period */
 #define RACK_HUB_CMD_TRIES   3
 #define RACK_HUB_CMD_SLOTS   8
+#define RACK_HUB_MEM_SLOTS   4    /* board memory messages put back together at once */
+#define RACK_HUB_MEM_MS      500  /* a message stalled that long is given up */
 
 enum rack_node_state {
 	RACK_NODE_NONE = 0,     /* no node known there */
@@ -61,6 +63,13 @@ enum rack_hub_event {
 	RACK_HUB_EV_ALERT,       /* arg: const struct rack_alert * */
 	RACK_HUB_EV_REPLY,       /* arg: const struct rack_reply * */
 	RACK_HUB_EV_NO_REPLY,    /* arg: const struct rack_cmd * */
+	RACK_HUB_EV_MEM,         /* arg: const struct rack_msg *, a board memory message */
+};
+
+/* A whole message (valid during the event only) */
+struct rack_msg {
+	const uint8_t *data;
+	size_t len;
 };
 
 struct rack_hub_ops {
@@ -104,6 +113,7 @@ struct rack_hub {
 	uint32_t enumerations;
 	uint8_t seq;
 	struct rack_hub_cmd_slot cmds[RACK_HUB_CMD_SLOTS];
+	struct rack_msg_rx mem_rx[RACK_HUB_MEM_SLOTS];
 };
 
 void rack_hub_init(struct rack_hub *h, const struct rack_hub_ops *ops, void *ctx);
@@ -127,6 +137,12 @@ int rack_hub_cmd(struct rack_hub *h, uint8_t node, uint8_t op, const uint8_t *ar
 
 /* Send a node its power grant (GRANT), kept in its entry of the node table */
 void rack_hub_grant(struct rack_hub *h, uint8_t node, const struct rack_grant *g);
+
+/*
+ * Send a node a board memory message (MEM_DOWN), every piece of it now: 0,
+ * or -1 if the node is not on the bus or a piece could not be sent
+ */
+int rack_hub_mem_send(struct rack_hub *h, uint8_t node, const uint8_t *msg, size_t len);
 
 /* NULL unless the id is a valid node id */
 struct rack_hub_node *rack_hub_node(struct rack_hub *h, uint8_t id);

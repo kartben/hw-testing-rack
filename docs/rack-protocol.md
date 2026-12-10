@@ -11,7 +11,7 @@ firmware contract on top of it.  Both firmwares use one header for it,
 > `rack_hub.c`, the node's `rack_node.c`) and tested on a simulated rack
 > on native_sim ([`firmware/common/tests/rack_bus`](../firmware/common/tests/rack_bus/)):
 > enumeration, a node rebooting, a late node, a dead node, a lost node, a
-> lost HELLO, a retried command, a row switched off.  Not yet on hardware.
+> lost HELLO, a retried command, a row switched off, board memory messages.
 
 ## Basics
 
@@ -35,6 +35,8 @@ firmware contract on top of it.  Both firmwares use one header for it,
 | `0x280 + id` | **STATUS**: node state, the heartbeat | node → hub | every 1 s |
 | `0x300 + id` | **INFO**: IPv4, firmware version | node → hub | every 10 s and on change |
 | `0x380 + id` | **GRANT**: the bay's power grant on its DATA lead | hub → node | every 1 s |
+| `0x600 + id` | **MEM_UP**: a piece of a board memory message | node → hub | when a board record changes or moves |
+| `0x680 + id` | **MEM_DOWN**: a piece of a board memory message | hub → node | in answer |
 | `0x700`–`0x77F` | **ENUM_REQ**: a node without an address (low 7 bits from its MAC) | node → hub | enumeration |
 | `0x780 + id` | **HELLO**: address taken | node → hub | enumeration |
 | `0x7F0` | **ENUM_ASSIGN**: here is your address | hub → node | enumeration |
@@ -140,6 +142,33 @@ The node switches its DATA ports on only within the grant and sheds the
 last one switched on when the bay goes over it; without a GRANT for 3 s
 (no hub, or an older one) it keeps to its own limit.
 
+### MEM_UP `0x600 + id`, MEM_DOWN `0x680 + id` (board memory)
+
+The hub keeps every bay's board records (target, runner, probe, console,
+name, icon), by the board's USB vendor ID and serial number, so a board's
+record follows it to another bay.  A message is up to 256 bytes, sent in
+pieces of 7: byte 0 is the piece's index, with bit 7 set on the last one.
+
+| Message | | |
+|---|---|---|
+| PUT `0x01` | node → hub | here is a record this node holds; flags: bit 0 the user just set it, bit 1 its board is plugged in here |
+| GET `0x02` | node → hub | a board without a record on this node: has the rack one? |
+| FORGET `0x03` | node → hub | its target was cleared |
+| RECORD `0x81` | hub → node | the rack's record for a board this node asked about, or holds an older copy of |
+| DROP `0x82` | hub → node | another bay holds this board's record now |
+
+A message is its type, its flags, the vendor ID (2 bytes) and the serial
+number with its NUL; PUT and RECORD add the product ID (2 bytes), the
+console map flag (1 byte), then the target, runner, probe, console, name
+and icon, each with its NUL.
+
+A board's record is held by one bay at a time.  The hub keeps the last one
+set, and hands it to the bay where the board is plugged in; the bay that
+held it before gets a DROP.  A node that gets an address sends a PUT for
+each record it holds (5 s later, then one every 20 ms), so the hub learns
+them after it restarts.  The hub keeps 64 boards (`CONFIG_HUB_MEM_BOARDS`)
+in flash; the one set or moved longest ago goes first.
+
 ## Enumeration
 
 The POS token runs along each row (can.md › Addressing): a node sees POS_IN
@@ -195,4 +224,6 @@ second.  The same happens when a row is turned on.
 
 Bus load: 16 nodes × (STATUS and GRANT every second + INFO every 10 s)
 plus the RACK frame is ≈ 35 frames per second, about 2 % of the bus at
-250 kbit/s.
+250 kbit/s.  Board memory messages come in short bursts: up to 37 frames
+for a full record, once a record changes, and for every record a node
+holds when it joins.

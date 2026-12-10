@@ -292,3 +292,158 @@ int rack_dec_grant(const struct rack_frame *f, uint8_t *node, struct rack_grant 
 
 	return 0;
 }
+
+/* --- Board memory ------------------------------------------------------------ */
+
+bool rack_mem_has_record(uint8_t op)
+{
+	return op == RACK_MEM_PUT || op == RACK_MEM_RECORD;
+}
+
+bool rack_board_key_eq(const struct rack_board_key *a, const struct rack_board_key *b)
+{
+	return a->vid == b->vid && strcmp(a->serial, b->serial) == 0;
+}
+
+/* A string with its NUL, at most max - 1 characters of it */
+static int put_str(uint8_t *buf, size_t size, size_t at, const char *s, size_t max)
+{
+	const char *nul = memchr(s, '\0', max - 1);
+	size_t n = nul != NULL ? (size_t)(nul - s) : max - 1;
+
+	if (at + n + 1 > size) {
+		return -1;
+	}
+	memcpy(&buf[at], s, n);
+	buf[at + n] = '\0';
+
+	return (int)(at + n + 1);
+}
+
+static int get_str(const uint8_t *buf, size_t len, size_t at, char *s, size_t max)
+{
+	const uint8_t *nul = at < len ? memchr(&buf[at], '\0', len - at) : NULL;
+	size_t n;
+
+	if (nul == NULL) {
+		return -1;
+	}
+	n = nul - &buf[at];
+	if (n >= max) {
+		return -1;
+	}
+	memcpy(s, &buf[at], n + 1);
+
+	return (int)(at + n + 1);
+}
+
+int rack_mem_enc(uint8_t *buf, size_t size, uint8_t op, uint8_t flags, const struct rack_board *b)
+{
+	int at;
+
+	if (size < 4) {
+		return -1;
+	}
+	buf[0] = op;
+	buf[1] = flags;
+	put16(&buf[2], b->key.vid);
+	at = put_str(buf, size, 4, b->key.serial, sizeof(b->key.serial));
+	if (at < 0 || !rack_mem_has_record(op)) {
+		return at;
+	}
+	if ((size_t)at + 3 > size) {
+		return -1;
+	}
+	put16(&buf[at], b->pid);
+	buf[at + 2] = b->map;
+	at += 3;
+	at = at < 0 ? at : put_str(buf, size, at, b->board, sizeof(b->board));
+	at = at < 0 ? at : put_str(buf, size, at, b->runner, sizeof(b->runner));
+	at = at < 0 ? at : put_str(buf, size, at, b->probe_id, sizeof(b->probe_id));
+	at = at < 0 ? at : put_str(buf, size, at, b->console, sizeof(b->console));
+	at = at < 0 ? at : put_str(buf, size, at, b->nick, sizeof(b->nick));
+	at = at < 0 ? at : put_str(buf, size, at, b->icon, sizeof(b->icon));
+
+	return at;
+}
+
+int rack_mem_dec(const uint8_t *buf, size_t len, uint8_t *op, uint8_t *flags, struct rack_board *b)
+{
+	int at;
+
+	memset(b, 0, sizeof(*b));
+	if (len < 4) {
+		return -1;
+	}
+	*op = buf[0];
+	*flags = buf[1];
+	b->key.vid = get16(&buf[2]);
+	at = get_str(buf, len, 4, b->key.serial, sizeof(b->key.serial));
+	if (at < 0 || !rack_mem_has_record(*op)) {
+		return at < 0 ? -1 : 0;
+	}
+	if ((size_t)at + 3 > len) {
+		return -1;
+	}
+	b->pid = get16(&buf[at]);
+	b->map = buf[at + 2];
+	at += 3;
+	at = at < 0 ? at : get_str(buf, len, at, b->board, sizeof(b->board));
+	at = at < 0 ? at : get_str(buf, len, at, b->runner, sizeof(b->runner));
+	at = at < 0 ? at : get_str(buf, len, at, b->probe_id, sizeof(b->probe_id));
+	at = at < 0 ? at : get_str(buf, len, at, b->console, sizeof(b->console));
+	at = at < 0 ? at : get_str(buf, len, at, b->nick, sizeof(b->nick));
+	at = at < 0 ? at : get_str(buf, len, at, b->icon, sizeof(b->icon));
+
+	return at < 0 ? -1 : 0;
+}
+
+int rack_pieces(size_t len)
+{
+	return (int)((len + RACK_PIECE_DATA - 1) / RACK_PIECE_DATA);
+}
+
+void rack_enc_piece(struct rack_frame *f, enum rack_fn fn, uint8_t node, const uint8_t *msg,
+		    size_t len, int i)
+{
+	size_t at = (size_t)i * RACK_PIECE_DATA;
+	size_t n = len - at < RACK_PIECE_DATA ? len - at : RACK_PIECE_DATA;
+	bool last = at + n >= len;
+
+	frame(f, RACK_CAN_ID(fn, node), (uint8_t)(1 + n));
+	f->data[0] = (uint8_t)i | (last ? RACK_PIECE_LAST : 0);
+	memcpy(&f->data[1], &msg[at], n);
+}
+
+int rack_dec_piece(const struct rack_frame *f, enum rack_fn fn, uint8_t *node)
+{
+	return node_frame(f, fn, 2, node);
+}
+
+int rack_msg_feed(struct rack_msg_rx *rx, const struct rack_frame *f)
+{
+	uint8_t index = f->data[0] & ~RACK_PIECE_LAST;
+	bool last = (f->data[0] & RACK_PIECE_LAST) != 0;
+	size_t n = f->len - 1u;
+
+	if (index == 0) {
+		rx->len = 0;
+	} else if (index != rx->next) {
+		rx->next = 0;
+		return -1;
+	}
+	/* Every piece but the last is full */
+	if ((!last && n != RACK_PIECE_DATA) || rx->len + n > sizeof(rx->buf)) {
+		rx->next = 0;
+		return -1;
+	}
+	memcpy(&rx->buf[rx->len], &f->data[1], n);
+	rx->len += n;
+	if (last) {
+		rx->next = 0;
+		return 1;
+	}
+	rx->next = index + 1;
+
+	return 0;
+}
