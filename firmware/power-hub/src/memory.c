@@ -7,12 +7,15 @@
  * lets it go (DROP).
  *
  * The last CONFIG_HUB_MEM_BOARDS boards, in RAM and in settings
- * ("mem/<slot>").  The bus thread hands the messages over (mem_rx); a thread
- * of their own handles them, as they write to flash.
+ * ("mem/<slot>"), with the date each was last seen plugged in (clock.c's
+ * time of day; until it is known, the uptime).  The bus thread hands the
+ * messages over (mem_rx); a thread of their own handles them, as they write
+ * to flash.
  *
  * SPDX-License-Identifier: Apache-2.0
  */
 
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -35,7 +38,11 @@ struct mem_entry {
 	uint8_t present; /* the board was plugged in there, last the hub heard */
 	uint8_t pad[2];
 	struct rack_board b;
+	uint32_t seen;   /* Unix time the hub last heard of it plugged in; 0: unknown */
 };
+
+/* A record saved before .seen: read with no date */
+#define MEM_ENTRY_NO_SEEN offsetof(struct mem_entry, seen)
 
 struct mem_msg {
 	uint8_t node;
@@ -45,6 +52,8 @@ struct mem_msg {
 
 static struct mem_entry mem[MEM_MAX];
 static uint32_t stamp; /* the newest mem[].stamp */
+/* The uptime (s) + 1 when it was last seen plugged in, since the hub started; 0: not */
+static uint32_t seen_up[MEM_MAX];
 static K_MUTEX_DEFINE(lock);
 K_MSGQ_DEFINE(mem_msgq, sizeof(struct mem_msg), 8, 4);
 
@@ -73,13 +82,15 @@ static int mem_settings_set(const char *name, size_t len, settings_read_cb read_
 		return -ENOENT;
 	}
 	/* Another layout, or more boards than this build keeps: left out */
-	if (len != sizeof(e)) {
+	if (len != sizeof(e) && len != MEM_ENTRY_NO_SEEN) {
 		return 0;
 	}
+	memset(&e, 0, sizeof(e));
 	n = read_cb(cb_arg, &e, len);
 	if (n == (ssize_t)len && e.stamp != 0 && RACK_NODE_VALID(e.holder)) {
 		terminate(&e.b);
 		mem[i] = e;
+		seen_up[i] = 0;
 		stamp = MAX(stamp, e.stamp);
 	}
 
@@ -114,6 +125,12 @@ static struct mem_entry *find(const struct rack_board_key *k)
 	return NULL;
 }
 
+static void wipe(struct mem_entry *e)
+{
+	memset(e, 0, sizeof(*e));
+	seen_up[e - mem] = 0;
+}
+
 /* A free slot, or the one set or taken longest ago */
 static struct mem_entry *new_entry(void)
 {
@@ -121,15 +138,49 @@ static struct mem_entry *new_entry(void)
 
 	for (int i = 0; i < MEM_MAX; i++) {
 		if (mem[i].stamp == 0) {
-			return &mem[i];
+			e = &mem[i];
+			break;
 		}
 		if (mem[i].stamp < e->stamp) {
 			e = &mem[i];
 		}
 	}
-	LOG_INF("board memory full: %04x:%s forgotten", e->b.key.vid, e->b.key.serial);
+	if (e->stamp != 0) {
+		LOG_INF("board memory full: %04x:%s forgotten", e->b.key.vid, e->b.key.serial);
+	}
+	wipe(e);
 
 	return e;
+}
+
+static uint32_t uptime_s(void)
+{
+	return (uint32_t)(k_uptime_get() / MSEC_PER_SEC);
+}
+
+/* Plugged in now, or until now: the hub heard of it */
+static void seen(struct mem_entry *e)
+{
+	e->seen = clock_now();
+	seen_up[e - mem] = uptime_s() + 1;
+}
+
+/* How long ago it was last seen plugged in (0: it is), -1 unknown */
+static int32_t seen_age(int i)
+{
+	uint32_t now = clock_now();
+
+	if (mem[i].present) {
+		return 0;
+	}
+	if (now != 0 && mem[i].seen != 0) {
+		return now > mem[i].seen ? (int32_t)MIN(now - mem[i].seen, INT32_MAX) : 0;
+	}
+	if (seen_up[i] != 0) {
+		return (int32_t)(uptime_s() + 1 - seen_up[i]);
+	}
+
+	return -1;
 }
 
 static const char *label(const struct rack_board *b)
@@ -165,8 +216,8 @@ static void move(struct mem_entry *e, uint8_t node)
 }
 
 /*
- * A node tells what it holds: when it joins, after a board came back to it,
- * and (EDIT) when it was set there.  Set there: that record wins.  Otherwise
+ * A node tells what it holds: when it joins, when a board is plugged in or
+ * out, and (EDIT) when it was set there.  Set there: that record wins.  Otherwise
  * the hub's wins, unless it is only a copy a node told about with the board
  * not plugged in: a node with the board takes it over with its own copy.
  * A copy without the board on a node that does not hold the record goes.
@@ -175,6 +226,7 @@ static void on_put(uint8_t node, uint8_t flags, const struct rack_board *b)
 {
 	struct mem_entry *e = find(&b->key);
 	bool present = (flags & RACK_MEM_PRESENT) != 0;
+	bool was = e != NULL && e->present;
 
 	if (e != NULL && e->holder != node && !(flags & RACK_MEM_EDIT)) {
 		if (!present) {
@@ -183,6 +235,7 @@ static void on_put(uint8_t node, uint8_t flags, const struct rack_board *b)
 		}
 		if (e->present) {
 			send(node, RACK_MEM_RECORD, &e->b);
+			seen(e);
 			e->stamp = ++stamp;
 			move(e, node);
 			save(e);
@@ -190,7 +243,12 @@ static void on_put(uint8_t node, uint8_t flags, const struct rack_board *b)
 		}
 	}
 	if (e != NULL && e->holder == node && memcmp(&e->b, b, sizeof(*b)) == 0) {
-		e->present = present;
+		/* Plugged in or out there: when, kept */
+		if (present != was) {
+			e->present = present;
+			seen(e);
+			save(e);
+		}
 		return;
 	}
 	if (e == NULL) {
@@ -199,6 +257,9 @@ static void on_put(uint8_t node, uint8_t flags, const struct rack_board *b)
 	}
 	e->b = *b;
 	e->present = present;
+	if (present || was) {
+		seen(e);
+	}
 	e->stamp = ++stamp;
 	move(e, node);
 	save(e);
@@ -212,12 +273,16 @@ static void on_get(uint8_t node, const struct rack_board_key *k)
 		return;
 	}
 	send(node, RACK_MEM_RECORD, &e->b);
-	e->present = true;
+	if (e->holder == node && e->present) {
+		return;
+	}
 	if (e->holder != node) {
 		e->stamp = ++stamp;
-		move(e, node);
-		save(e);
 	}
+	e->present = true;
+	seen(e);
+	move(e, node);
+	save(e);
 }
 
 static void on_forget(uint8_t node, const struct rack_board_key *k)
@@ -230,7 +295,7 @@ static void on_forget(uint8_t node, const struct rack_board_key *k)
 	if (e->holder != node) {
 		send(e->holder, RACK_MEM_DROP, &e->b);
 	}
-	memset(e, 0, sizeof(*e));
+	wipe(e);
 	save(e);
 }
 
@@ -307,7 +372,9 @@ int mem_get(int slot, struct hub_mem_board *out)
 	if (mem[slot].stamp != 0) {
 		out->b = mem[slot].b;
 		out->holder = mem[slot].holder;
+		out->present = mem[slot].present != 0;
 		out->stamp = mem[slot].stamp;
+		out->seen_s = seen_age(slot);
 		ret = 0;
 	}
 	k_mutex_unlock(&lock);
@@ -322,7 +389,7 @@ int mem_clear(void)
 	k_mutex_lock(&lock, K_FOREVER);
 	for (int i = 0; i < MEM_MAX; i++) {
 		if (mem[i].stamp != 0) {
-			memset(&mem[i], 0, sizeof(mem[i]));
+			wipe(&mem[i]);
 			save(&mem[i]);
 			n++;
 		}
@@ -330,4 +397,19 @@ int mem_clear(void)
 	k_mutex_unlock(&lock);
 
 	return n;
+}
+
+void mem_clock_set(void)
+{
+	uint32_t now = clock_now();
+	uint32_t up = uptime_s() + 1;
+
+	k_mutex_lock(&lock, K_FOREVER);
+	for (int i = 0; i < MEM_MAX; i++) {
+		if (mem[i].stamp != 0 && mem[i].seen == 0 && seen_up[i] != 0 && now != 0) {
+			mem[i].seen = now - (up - seen_up[i]);
+			save(&mem[i]);
+		}
+	}
+	k_mutex_unlock(&lock);
 }

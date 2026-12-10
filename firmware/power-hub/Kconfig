@@ -184,6 +184,23 @@ config HUB_MEM_BOARDS
 	  board to another bay.  About 250 bytes each, in RAM and in
 	  settings; the board set or moved longest ago goes first.
 
+config HUB_NTP
+	bool "The time of day from an NTP server"
+	default y
+	depends on NETWORKING
+	select SNTP
+	select DNS_RESOLVER
+	help
+	  Once Wi-Fi is up, then every 6 hours: the board memory keeps the
+	  date each board was last seen plugged in, and the web page shows
+	  it.  Without it (or until the server answers) the hub only knows
+	  the boards seen since it started.
+
+config HUB_NTP_SERVER
+	string "NTP server"
+	default "pool.ntp.org"
+	depends on HUB_NTP
+
 config HUB_HTTP_PORT
 	int "TCP port of the web page, JSON API and /metrics"
 	default 80

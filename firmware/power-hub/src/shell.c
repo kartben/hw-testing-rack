@@ -5,6 +5,7 @@
  */
 
 #include <stdlib.h>
+#include <stdio.h>
 #include <string.h>
 
 #include <zephyr/kernel.h>
@@ -314,12 +315,24 @@ static int cmd_memory(const struct shell *sh, size_t argc, char **argv)
 	}
 	for (int i = 0; i < mem_slots(); i++) {
 		if (mem_get(i, &m) == 0) {
-			shell_print(sh, "%04x:%-20s %-3s %-32s %s", m.b.key.vid, m.b.key.serial,
-				    rack_node_name(m.holder, node), m.b.board, m.b.nick);
+			char seen[16];
+
+			if (m.present) {
+				strcpy(seen, "in");
+			} else if (m.seen_s < 0) {
+				strcpy(seen, "out");
+			} else {
+				snprintf(seen, sizeof(seen), "out %dh%02dm", m.seen_s / 3600,
+					 m.seen_s / 60 % 60);
+			}
+			shell_print(sh, "%04x:%-20s %-3s %-12s %-32s %s", m.b.key.vid,
+				    m.b.key.serial, rack_node_name(m.holder, node), seen, m.b.board,
+				    m.b.nick);
 			n++;
 		}
 	}
-	shell_print(sh, "%d of %d board(s)", n, mem_slots());
+	shell_print(sh, "%d of %d board(s); clock %s", n, mem_slots(),
+		    clock_now() != 0 ? "from NTP" : "not set");
 	return 0;
 }
 

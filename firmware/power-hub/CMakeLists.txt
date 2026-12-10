@@ -16,6 +16,7 @@ target_sources(app PRIVATE
   src/budget.c
   src/bus.c
   src/memory.c
+  src/clock.c
   src/events.c
   src/web.c
   src/shell.c

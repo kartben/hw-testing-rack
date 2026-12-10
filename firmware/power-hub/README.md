@@ -109,7 +109,13 @@ the native_sim test drives), wrapped by `src/bus.c`:
   address stops its row (the nodes after it cannot get POS);
 * the board memory: the hub keeps the bays' board targets, by the board's
   USB ID and serial number, so a target follows its board to another bay
-  (`src/memory.c`, 64 boards in flash, `CONFIG_HUB_MEM_BOARDS`).
+  (`src/memory.c`, 64 boards in flash, `CONFIG_HUB_MEM_BOARDS`), and when
+  each board was last plugged in.  The page's **Known boards** card lists them.
+
+The hub takes the time of day from `pool.ntp.org` once Wi-Fi is up, then
+every 6 hours (`CONFIG_HUB_NTP_SERVER`; `CONFIG_HUB_NTP=n` to go without).
+Until the server answers, it only knows how long ago it saw a board since
+it started.
 
 ## Shell
 
@@ -124,7 +130,7 @@ the native_sim test drives), wrapped by `src/bus.c`:
 | `hub enumerate` | enumerate the rack bus again |
 | `hub node <C3\|0x23> identify\|reset\|bootloader\|power-cycle\|reboot` | a command to a node (answer in `hub events`) |
 | `hub events` | recent events |
-| `hub memory [clear]` | the boards the hub remembers: USB ID and serial, the bay holding the record, target; `clear` forgets them (the bays keep theirs) |
+| `hub memory [clear]` | the boards the hub remembers: USB ID and serial, the bay holding the record, `in` or out since when, target, name; whether the clock is set; `clear` forgets them (the bays keep theirs) |
 | `hub shed [DCBA]` | show or set the shed order (saved) |
 | `hub budget [margin <0-50> \| cap <W>\|off]` | the rows' budget: contract or cap, margin, what they draw, rows shed; set the margin or a cap (saved) |
 | `hub id [id]` | show or set the rack id, hostname `rack-<id>.local` (saved) |
@@ -171,7 +177,8 @@ happened.*
 |---|---|
 | `GET /api/status` | `pd` (state, contract, VBUS, the rows' current, the voltage asked for, the granted current, PG, the charger's PDOs), `rows` (state, current, nodes with position, IP, DUT state and current, `camera`: `none`, `ready` or `active`, `data_board`: `x4`, `x6`, `unknown` or null, `grant_mw`: the last GRANT sent, null none, `waiting`: its DATA ports waiting for power), `budget` (`limit_mw`/`limit_ma`: what the rows may draw, `total_ma`, `margin_pct`, `cap_mw`, `shed`: the rows shed now, `sheds` since boot, `shed_order`), `can` |
 | `GET /api/events` | recent events, newest first (`age_s`, `kind`, `text`) |
-| `GET /api/memory` | the boards the hub remembers: `{"boards": [{vid, pid, serial, node (the bay holding the record), board, runner, probe_id, console, map, nick, icon}]}` |
+| `GET /api/memory` | the boards the hub remembers: `{"max": 64, "time": <the hub's Unix time, null until NTP answered>, "boards": [{vid, pid, serial, node (the bay holding the record), board, runner, probe_id, console, map, nick, icon, present (plugged in there), seen_s (how long ago it was last plugged in: 0 while it is, null not known)}]}` |
+| `POST /api/memory/clear` | `{}`: forget every board (the bays keep theirs and tell the hub again when they rejoin the bus) |
 | `POST /api/row` | `{"row": "B", "action": "on" \| "off" \| "cycle", "ms": 2000}` |
 | `POST /api/pd` | `{"pref": "epr" \| "20v"}` |
 | `POST /api/enumerate` | `{}` |
@@ -195,7 +202,7 @@ The simulated hub has the same endpoints, a 140 W EPR charger and eight
 bays in rows A to C (row D on, with nothing on it), unclaimed
 (claim it from the page, then `/dev/boot` presses BOOT); `/dev/drop` makes
 the charger renegotiate down to 30 W (row C shed: D, first in the shed order, is empty), `/dev/fault?row=B` trips
-an eFuse, `/dev/lose?node=0x13` silences a node;
+an eFuse, `/dev/lose?node=0x13` silences a node (its boards show "bay offline");
 `/dev/image?version=0.6.0` is an image to try the update with (laid out as
 `zephyr.signed.bin`, unsigned), `/dev/rollback` makes the next update roll
 back.
@@ -204,7 +211,7 @@ back.
 
 Anyone on the network can read the page, `/api/status`, `/api/events`,
 `/api/memory` and `/metrics`.  Everything that acts (`/api/row`, `/api/pd`, `/api/enumerate`,
-`/api/node`) is an admin request: `X-Bay-Auth: <nonce>:<HMAC-SHA256(key,
+`/api/node`, `/api/memory/clear`) is an admin request: `X-Bay-Auth: <nonce>:<HMAC-SHA256(key,
 nonce \n method \n path \n body)>` with a single-use nonce, as on the bay
 nodes (`firmware/common/lib/admin.c`; the page's `rack.mjs` signs).  The key
 crosses the network once, when the hub is claimed:

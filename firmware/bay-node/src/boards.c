@@ -609,11 +609,60 @@ static void from_rack(const struct rack_board *b, struct board_rec *r)
 	strcpy(r->icon, b->icon);
 }
 
+/* --- The boards the hub was told are plugged in here ---------------------------- */
+
+/* Their vid and serial number (a hash of it) */
+static struct {
+	uint16_t vid;
+	uint32_t serial;
+} told[BOARDS_MAX];
+static int n_told;
+
+static uint32_t serial_hash(const char *s)
+{
+	uint32_t h = 2166136261u; /* FNV-1a */
+
+	for (; *s != '\0'; s++) {
+		h = (h ^ (uint8_t)*s) * 16777619u;
+	}
+
+	return h;
+}
+
+static int told_find(const struct board_rec *r)
+{
+	uint32_t h = serial_hash(r->serial);
+
+	for (int t = 0; t < n_told; t++) {
+		if (told[t].vid == r->vid && told[t].serial == h) {
+			return t;
+		}
+	}
+
+	return -1;
+}
+
+static void told_set(const struct board_rec *r, bool in)
+{
+	int t = told_find(r);
+
+	if (in && t < 0 && n_told < ARRAY_SIZE(told)) {
+		told[n_told].vid = r->vid;
+		told[n_told].serial = serial_hash(r->serial);
+		n_told++;
+	} else if (!in && t >= 0) {
+		told[t] = told[--n_told];
+	}
+}
+
 /* A message to the hub about a record's board (only its key, but for PUT) */
 static void tell_hub(uint8_t op, uint8_t flags, const struct board_rec *r)
 {
 	int len;
 
+	if (op == RACK_MEM_PUT || op == RACK_MEM_FORGET) {
+		told_set(r, op == RACK_MEM_PUT && (flags & RACK_MEM_PRESENT));
+	}
 	to_rack(r, &msg_board);
 	len = rack_mem_enc(msg_buf, sizeof(msg_buf), op, flags, &msg_board);
 	if (len > 0) {
@@ -627,6 +676,51 @@ static void ask_hub(const struct usb_dev_info *u)
 	msg_rec.vid = u->vid;
 	strcpy(msg_rec.serial, u->serial);
 	tell_hub(RACK_MEM_GET, 0, &msg_rec);
+}
+
+/*
+ * After the ports changed: tell the hub of each board plugged in or out since
+ * it last heard, with its record (on a port, or put away).  in[]: the device
+ * in each slot.
+ */
+static void tell_plugged(const struct usb_dev_info *const in[], int slots)
+{
+	for (int t = n_told - 1; t >= 0; t--) {
+		const struct board_rec *r = NULL;
+		bool still = false;
+
+		for (int port = 1; port <= slots && r == NULL; port++) {
+			const struct board_rec *p = &recs[port - 1];
+
+			if (followable(p) && p->vid == told[t].vid &&
+			    serial_hash(p->serial) == told[t].serial) {
+				r = p;
+				still = in[port - 1] != NULL && is_board(p, in[port - 1]);
+			}
+		}
+		for (int k = 0; k < KNOWN_MAX && r == NULL; k++) {
+			const struct board_rec *p = &known[k].rec;
+
+			if (followable(p) && p->vid == told[t].vid &&
+			    serial_hash(p->serial) == told[t].serial) {
+				r = p;
+			}
+		}
+		if (r == NULL) {
+			/* Its record went (another bay holds it now): nothing to tell */
+			told[t] = told[--n_told];
+		} else if (!still) {
+			tell_hub(RACK_MEM_PUT, 0, r);
+		}
+	}
+	for (int port = 1; port <= slots; port++) {
+		const struct board_rec *r = &recs[port - 1];
+
+		if (followable(r) && in[port - 1] != NULL && is_board(r, in[port - 1]) &&
+		    told_find(r) < 0) {
+			tell_hub(RACK_MEM_PUT, RACK_MEM_PRESENT, r);
+		}
+	}
 }
 
 /* --- A board on another port -------------------------------------------------- */
@@ -710,6 +804,7 @@ int boards_follow(void)
 		/* Held here, its board in: the hub's own is newer if another bay had it since */
 		tell_hub(RACK_MEM_PUT, RACK_MEM_PRESENT, r);
 	}
+	tell_plugged(in, slots);
 	k_mutex_unlock(&lock);
 
 	return 0;
@@ -760,6 +855,8 @@ static void on_record(const struct rack_board *b)
 		forget(r);
 		*cur = *r;
 		(void)save(port);
+		/* The hub took it as plugged in here when this bay asked */
+		told_set(cur, true);
 		LOG_INF("port %d: %s, its target from the rack", port, label(cur));
 		return;
 	}

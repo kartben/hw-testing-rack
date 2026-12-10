@@ -550,10 +550,11 @@ int boards_slot_json(char *buf, size_t size, int port);
 const char *boards_put(int port, char *body, size_t len);
 /*
  * Boards on another port than their record's take it there, records put
- * away come back; -EBUSY: the USB host was busy, nothing done
+ * away come back, the hub hears which boards were plugged in or out;
+ * -EBUSY: the USB host was busy, nothing done
  */
 int boards_follow(void);
-/* New devices, their strings read: boards_follow() from the system work queue */
+/* Devices in (their strings read) or out: boards_follow() from the system work queue */
 void boards_usb_changed(void);
 /*
  * The rack's board memory, on the hub: a board that comes in without a record

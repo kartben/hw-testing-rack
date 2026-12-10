@@ -535,3 +535,37 @@ ZTEST(boards, test_rack_sync)
 	zassert_is_null(told_last(RACK_MEM_GET, &B, NULL), "found here, not asked for");
 }
 
+
+/* A board plugged out and back in: the hub hears each, once */
+ZTEST(boards, test_rack_plugged)
+{
+	uint8_t flags;
+
+	racked = true;
+	plug(1, &A);
+	put(1, "{\"board\": \"frdm_mcxn947/mcxn947/cpu0\"}");
+	zassert_ok(boards_follow());
+	n_told = 0;
+	zassert_ok(boards_follow());
+	zassert_equal(n_told, 0, "the hub knows it is in");
+
+	plug(1, NULL);
+	zassert_ok(boards_follow());
+	zassert_not_null(told_last(RACK_MEM_PUT, &A, &flags));
+	zassert_equal(flags, 0);
+	zassert_equal(n_told, 1);
+	zassert_ok(boards_follow());
+	zassert_equal(n_told, 1, "told once");
+
+	plug(1, &A);
+	zassert_ok(boards_follow());
+	zassert_not_null(told_last(RACK_MEM_PUT, &A, &flags));
+	zassert_equal(flags, RACK_MEM_PRESENT);
+	zassert_equal(n_told, 2);
+
+	/* Another board in its place: A is out */
+	plug(1, &D);
+	zassert_ok(boards_follow());
+	zassert_not_null(told_last(RACK_MEM_PUT, &A, &flags));
+	zassert_equal(flags, 0);
+}

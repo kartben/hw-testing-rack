@@ -431,7 +431,12 @@ static void mem_board_json(struct out *o, const struct hub_mem_board *m)
 	json_string(o, m->b.nick);
 	put(o, ",\"icon\":");
 	json_string(o, m->b.icon);
-	put(o, "}");
+	put(o, ",\"present\":%s,\"seen_s\":", m->present ? "true" : "false");
+	if (m->seen_s < 0) {
+		put(o, "null}");
+	} else {
+		put(o, "%d}", m->seen_s);
+	}
 }
 
 static int memory_handler(struct http_client_ctx *client, enum http_transaction_status status,
@@ -458,12 +463,22 @@ static int memory_handler(struct http_client_ctx *client, enum http_transaction_
 	}
 
 	if (slot < 0) {
-		put(&o, "{\"boards\":[");
+		uint32_t now = clock_now();
+
+		put(&o, "{\"max\":%d,\"time\":", mem_slots());
+		if (now != 0) {
+			put(&o, "%u,\"boards\":[", now);
+		} else {
+			put(&o, "null,\"boards\":[");
+		}
 		slot = 0;
 		any = false;
 	}
-	/* A few at a time: 64 full records do not fit in resp_buf */
-	for (; slot < mem_slots() && shown < 16; slot++) {
+	/*
+	 * A few at a time: 64 full records do not fit in resp_buf, 10 always do
+	 * (about 560 bytes each, every string full and escaped)
+	 */
+	for (; slot < mem_slots() && shown < 10; slot++) {
 		if (mem_get(slot, &m) == 0) {
 			put(&o, any ? "," : "");
 			mem_board_json(&o, &m);
@@ -487,6 +502,7 @@ enum api_action {
 	API_PD,
 	API_ENUMERATE,
 	API_NODE,
+	API_MEM_CLEAR,
 	API_CHECK,
 };
 
@@ -579,6 +595,7 @@ static const char *const api_paths[] = {
 	[API_PD] = "/api/pd",
 	[API_ENUMERATE] = "/api/enumerate",
 	[API_NODE] = "/api/node",
+	[API_MEM_CLEAR] = "/api/memory/clear",
 	[API_CHECK] = "/api/access/check",
 };
 
@@ -652,6 +669,9 @@ static int api_handler(struct http_client_ctx *client, enum http_transaction_sta
 	case API_NODE:
 		err = do_node(&areq, fields);
 		break;
+	case API_MEM_CLEAR:
+		hub_event(HUB_EV_NODE, "%d board(s) forgotten", mem_clear());
+		break;
 	case API_CHECK:
 		/* The signature was the point */
 		break;
@@ -681,6 +701,7 @@ static struct http_resource_detail_dynamic row_detail = API_RESOURCE(API_ROW);
 static struct http_resource_detail_dynamic pd_detail = API_RESOURCE(API_PD);
 static struct http_resource_detail_dynamic enumerate_detail = API_RESOURCE(API_ENUMERATE);
 static struct http_resource_detail_dynamic node_detail = API_RESOURCE(API_NODE);
+static struct http_resource_detail_dynamic mem_clear_detail = API_RESOURCE(API_MEM_CLEAR);
 static struct http_resource_detail_dynamic check_detail = API_RESOURCE(API_CHECK);
 
 static struct http_resource_detail_dynamic status_detail = {
@@ -956,6 +977,7 @@ HTTP_RESOURCE_DEFINE(index_res, hub_http, "/", &index_detail);
 HTTP_RESOURCE_DEFINE(status_res, hub_http, "/api/status", &status_detail);
 HTTP_RESOURCE_DEFINE(events_res, hub_http, "/api/events", &events_detail);
 HTTP_RESOURCE_DEFINE(memory_res, hub_http, "/api/memory", &memory_detail);
+HTTP_RESOURCE_DEFINE(mem_clear_res, hub_http, "/api/memory/clear", &mem_clear_detail);
 HTTP_RESOURCE_DEFINE(row_res, hub_http, "/api/row", &row_detail);
 HTTP_RESOURCE_DEFINE(pd_res, hub_http, "/api/pd", &pd_detail);
 HTTP_RESOURCE_DEFINE(enumerate_res, hub_http, "/api/enumerate", &enumerate_detail);

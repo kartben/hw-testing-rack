@@ -80,6 +80,36 @@ CAMERAS_ACTIVE = {0x03}
 # The DATA board on a bay's lead (STATUS byte 6, bits 3-4): A1 and B3 a DATA x4, C1 a DATA x6
 DATA_BOARDS = {0x01: "x4", 0x13: "x4", 0x21: "x6"}
 
+
+def mem_board(node: str, icon: str, nick: str, board: str, runner: str, vid: str, pid: str, serial: str,
+              seen_s: int | None = 0) -> dict:
+    """A board in the hub's memory (src/memory.c); seen_s 0: plugged in, None: not known"""
+    return {"vid": vid, "pid": pid, "serial": serial, "node": node, "board": board, "runner": runner,
+            "probe_id": "", "console": "usb", "map": True, "nick": nick, "icon": icon,
+            "present": seen_s == 0, "seen_s": seen_s}
+
+
+# The board memory: the bays' boards, two unplugged with a date, one from before the hub knew the time
+MEMORY = [
+    mem_board("A1", "nxp", "FRDM-MCXN947", "frdm_mcxn947/mcxn947/cpu0", "linkserver", "1fc9", "0143",
+              "NH3IJ53CA3T55"),
+    mem_board("A1", "nordic", "nRF54L15 DK", "nrf54l15dk/nrf54l15/cpuapp", "nrfutil", "1366", "1068",
+              "001057799557"),
+    mem_board("A1", "st", "B-L475E-IOT01A", "disco_l475_iot1", "stm32cubeprogrammer", "0483", "374b",
+              "066EFF303931594E43205347"),
+    mem_board("A1", "", "", "az3166_iotdevkit", "openocd", "0483", "374b", "066FFF485152728381111033"),
+    mem_board("A3", "rpi", "Pico 2", "rpi_pico2/rp2350a/m33", "uf2", "2e8a", "000f", "E6614C311B5A8E2F"),
+    mem_board("B1", "arduino", "Uno R4 WiFi", "arduino_uno_r4@wifi", "pyocd", "2341", "1002", "4827E2FD1A34"),
+    mem_board("B3", "st", "Nucleo G474", "nucleo_g474re", "openocd", "0483", "374b",
+              "0670FF515055657867093631", 3 * 3600 + 1260),
+    mem_board("C1", "nordic", "nRF52840 DK", "nrf52840dk/nrf52840", "jlink", "1366", "1015", "000683412345"),
+    mem_board("C2", "espressif", "ESP32-C6 DevKit", "esp32c6_devkitc/esp32c6/hpcore", "esp32", "303a", "1001",
+              "40:4C:CA:11:22:33", None),
+    mem_board("C2", "silabs", "xG24 Explorer", "xg24_ek2703a", "silabs_commander", "1366", "0105",
+              "000440123456", 2 * 86400 + 5 * 3600),
+]
+MEM_MAX = 64
+
 hub = {
     "hostname": "rack", "ip": "192.168.1.40", "version": "0.5.0",
     "charger": CHARGER_140W, "pref": "20v", "usb_only": False,   # CONFIG_HUB_PD_EPR: opt-in
@@ -273,6 +303,8 @@ class Handler(PageHandler):
                 self.json(200, status())
             elif path == "/api/events":
                 self.json(200, events_doc())
+            elif path == "/api/memory":
+                self.json(200, {"max": MEM_MAX, "time": int(time.time()), "boards": MEMORY})
             elif path == "/dev/drop":
                 hub["charger"] = CHARGER_30W
                 # D is empty, no node and no current (src/budget.c passes it over): C goes
@@ -375,6 +407,10 @@ class Handler(PageHandler):
                 self.json(200, status())
             elif path == "/api/enumerate":
                 enumerate_rack("requested")
+                self.json(200, status())
+            elif path == "/api/memory/clear":
+                event("node", f"{len(MEMORY)} board(s) forgotten")
+                MEMORY.clear()
                 self.json(200, status())
             elif path == "/api/update/begin":
                 self.json(*firmware.begin(self.client_address[0], body))

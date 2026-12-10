@@ -165,7 +165,10 @@ int bus_mem_send(uint8_t node, const uint8_t *msg, size_t len);
 struct hub_mem_board {
 	struct rack_board b;
 	uint8_t holder; /* the node that holds it now */
+	bool present;   /* plugged in there, last the hub heard */
 	uint32_t stamp;
+	/* How long ago (s) the hub last heard of it plugged in: -1 unknown */
+	int32_t seen_s;
 };
 
 /* A message from a node (the bus thread): queued, never waits */
@@ -177,6 +180,13 @@ int mem_slots(void);
 int mem_get(int slot, struct hub_mem_board *out);
 /* Forget every board: how many there were */
 int mem_clear(void);
+/* The time of day is known now: dates for the boards seen before */
+void mem_clock_set(void);
+
+/* --- The time of day, from NTP (clock.c) ---------------------------------- */
+
+/* Unix time (s); 0 until an NTP server answered */
+uint32_t clock_now(void);
 
 /* --- Settings (main.c) ----------------------------------------------------- */
 

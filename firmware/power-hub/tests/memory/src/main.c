@@ -2,8 +2,8 @@
  * The hub's board memory (src/memory.c): a board set on one bay, taken by
  * another (RECORD to it, DROP to the first), unknown boards, copies a node
  * tells about when it joins (with or without the board plugged in), a target
- * cleared, the oldest board going when the memory is full, the records in ZMS
- * on the simulated flash.
+ * cleared, the oldest board going when the memory is full, when each board was
+ * last seen plugged in, the records in ZMS on the simulated flash.
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -32,6 +32,7 @@ static struct {
 } sent[16];
 static int n_sent;
 static char last_event[80];
+static uint32_t now; /* the time of day, 0: not known */
 
 int bus_mem_send(uint8_t node, const uint8_t *msg, size_t len)
 {
@@ -43,6 +44,11 @@ int bus_mem_send(uint8_t node, const uint8_t *msg, size_t len)
 	n_sent++;
 
 	return 0;
+}
+
+uint32_t clock_now(void)
+{
+	return now;
 }
 
 void hub_event(enum hub_ev_kind kind, const char *fmt, ...)
@@ -109,6 +115,18 @@ static uint8_t held_by(const char *serial, struct rack_board *b)
 	return 0;
 }
 
+/* The board's record in the hub, with what the page shows: 0, or -ENOENT */
+static int get(const char *serial, struct hub_mem_board *m)
+{
+	for (int i = 0; i < mem_slots(); i++) {
+		if (mem_get(i, m) == 0 && strcmp(m->b.key.serial, serial) == 0) {
+			return 0;
+		}
+	}
+
+	return -ENOENT;
+}
+
 static int stored_cb(const char *key, size_t len, settings_read_cb read_cb, void *cb_arg,
 		     void *param)
 {
@@ -151,6 +169,7 @@ static void before(void *f)
 	(void)mem_clear();
 	n_sent = 0;
 	last_event[0] = '\0';
+	now = 0;
 }
 
 ZTEST_SUITE(memory, NULL, setup, before, NULL, NULL);
@@ -281,7 +300,7 @@ ZTEST(memory, test_oldest_goes)
 	zassert_equal(stored(), 4);
 }
 
-/* Unchanged, told again (a node joining again): nothing written, nothing sent */
+/* Unchanged, told again (a node joining again): nothing sent, its place in the queue kept */
 ZTEST(memory, test_told_again)
 {
 	struct rack_board b = board("3ZQ1J4ZBMTNKS", "frdm_mcxn947/mcxn947/cpu0", "FRDM");
@@ -302,4 +321,81 @@ ZTEST(memory, test_told_again)
 		}
 	}
 	zassert_equal(n_sent, 0);
+}
+
+/* Plugged out: when, kept in flash; back in: seen now */
+ZTEST(memory, test_seen)
+{
+	struct rack_board b = board("066DFF49515", "nucleo_g474re", "Nucleo");
+	struct hub_mem_board m;
+
+	now = 1765400000;
+	from(A1, RACK_MEM_PUT, RACK_MEM_EDIT | RACK_MEM_PRESENT, &b);
+	zassert_ok(get(b.key.serial, &m));
+	zassert_true(m.present);
+	zassert_equal(m.seen_s, 0);
+
+	now += 600;
+	from(A1, RACK_MEM_PUT, 0, &b);
+	now += 3600;
+	zassert_ok(get(b.key.serial, &m));
+	zassert_false(m.present);
+	zassert_equal(m.seen_s, 3600);
+	zassert_equal(n_sent, 0);
+
+	/* As the flash has it: the hub restarted */
+	zassert_ok(settings_load_subtree("mem"));
+	zassert_ok(get(b.key.serial, &m));
+	zassert_false(m.present);
+	zassert_equal(m.seen_s, 3600);
+
+	/* Into another bay: seen there now */
+	from(A2, RACK_MEM_GET, 0, &b);
+	zassert_ok(get(b.key.serial, &m));
+	zassert_true(m.present);
+	zassert_equal(m.seen_s, 0);
+	zassert_equal(m.holder, A2);
+}
+
+/* Before the clock is set: from the uptime, then dated once it is */
+ZTEST(memory, test_seen_before_the_clock)
+{
+	struct rack_board b = board("F1F1", "nrf52840dk/nrf52840", "");
+	struct hub_mem_board m;
+
+	from(A1, RACK_MEM_PUT, RACK_MEM_EDIT | RACK_MEM_PRESENT, &b);
+	from(A1, RACK_MEM_PUT, 0, &b);
+	k_sleep(K_SECONDS(5));
+	zassert_ok(get(b.key.serial, &m));
+	zassert_equal(m.seen_s, 5);
+
+	now = 1765400000;
+	mem_clock_set();
+	zassert_ok(get(b.key.serial, &m));
+	zassert_equal(m.seen_s, 5);
+	zassert_ok(settings_load_subtree("mem"));
+	zassert_ok(get(b.key.serial, &m));
+	zassert_equal(m.seen_s, 5, "dated in flash");
+}
+
+/* A record saved before the hub kept dates: read, with no date */
+ZTEST(memory, test_old_record)
+{
+	struct {
+		uint32_t stamp;
+		uint8_t holder;
+		uint8_t present;
+		uint8_t pad[2];
+		struct rack_board b;
+	} old = {.stamp = 1, .holder = A2, .b = board("OLD1", "rpi_pico", "Pico")};
+	struct hub_mem_board m;
+
+	now = 1765400000;
+	zassert_ok(settings_save_one("mem/1", &old, sizeof(old)));
+	zassert_ok(settings_load_subtree("mem"));
+	zassert_ok(get("OLD1", &m));
+	zassert_equal(m.holder, A2);
+	zassert_str_equal(m.b.nick, "Pico");
+	zassert_false(m.present);
+	zassert_equal(m.seen_s, -1);
 }

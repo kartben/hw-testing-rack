@@ -256,9 +256,11 @@ static void read_strings(struct usbh_context *ctx, const struct pending *p)
 }
 
 /* Drop the strings of the devices that left */
-static void cache_prune(struct usbh_context *ctx)
+/* The devices gone: how many */
+static int cache_prune(struct usbh_context *ctx)
 {
 	struct usb_device *d;
+	int gone = 0;
 
 	k_mutex_lock(&cache_lock, K_FOREVER);
 	for (int i = 0; i < ARRAY_SIZE(cache); i++) {
@@ -276,9 +278,12 @@ static void cache_prune(struct usbh_context *ctx)
 		}
 		if (!present) {
 			cache[i].used = false;
+			gone++;
 		}
 	}
 	k_mutex_unlock(&cache_lock);
+
+	return gone;
 }
 
 static void scan(void)
@@ -287,12 +292,13 @@ static void scan(void)
 	struct pending todo[USB_INFO_MAX];
 	struct usb_device *d;
 	int n = 0;
+	int gone;
 
 	if (ctx == NULL || !uhc_is_initialized(ctx->dev) ||
 	    k_mutex_lock(&ctx->mutex, K_MSEC(100)) != 0) {
 		return;
 	}
-	cache_prune(ctx);
+	gone = cache_prune(ctx);
 	SYS_DLIST_FOR_EACH_CONTAINER(&ctx->udevs, d, node) {
 		if (n == ARRAY_SIZE(todo) || d->state != USB_STATE_CONFIGURED) {
 			continue;
@@ -315,7 +321,8 @@ static void scan(void)
 	for (int i = 0; i < n; i++) {
 		read_strings(ctx, &todo[i]);
 	}
-	if (n > 0) {
+	/* A device in or out: the boards follow, the hub hears */
+	if (n > 0 || gone > 0) {
 		boards_usb_changed();
 	}
 }

@@ -152,7 +152,7 @@ pieces of 7: byte 0 is the piece's index, with bit 7 set on the last one.
 
 | Message | | |
 |---|---|---|
-| PUT `0x01` | node → hub | here is a record this node holds; flags: bit 0 the user just set it, bit 1 its board is plugged in here |
+| PUT `0x01` | node → hub | here is a record this node holds; flags: bit 0 the user just set it, bit 1 its board is plugged in here (also sent when the board is plugged in or out) |
 | GET `0x02` | node → hub | a board without a record on this node: has the rack one? |
 | FORGET `0x03` | node → hub | its target was cleared |
 | RECORD `0x81` | hub → node | the rack's record for a board this node asked about, or holds an older copy of |
@@ -167,7 +167,9 @@ A board's record is held by one bay at a time.  The hub keeps the last one
 set, and hands it to the bay where the board is plugged in; the bay that
 held it before gets a DROP.  A node that gets an address sends a PUT for
 each record it holds (5 s later, then one every 20 ms), so the hub learns
-them after it restarts.  The hub keeps 64 boards (`CONFIG_HUB_MEM_BOARDS`)
+them after it restarts.  When a board is plugged in or out, its node sends
+a PUT with bit 1 set or clear: the hub notes when each board was last
+plugged in.  The hub keeps 64 boards (`CONFIG_HUB_MEM_BOARDS`)
 in flash; the one set or moved longest ago goes first.
 
 ## Enumeration
@@ -229,5 +231,5 @@ enumerates again 1 s later, up to three times.
 Bus load: 16 nodes × (STATUS and GRANT every second + INFO every 10 s)
 plus the RACK frame is ≈ 35 frames per second, about 2 % of the bus at
 250 kbit/s.  Board memory messages come in short bursts: up to 37 frames
-for a full record, once a record changes, and for every record a node
-holds when it joins.
+for a full record, once a record changes or its board is plugged in or
+out, and for every record a node holds when it joins.
