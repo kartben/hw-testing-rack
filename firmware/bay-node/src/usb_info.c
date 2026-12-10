@@ -315,6 +315,9 @@ static void scan(void)
 	for (int i = 0; i < n; i++) {
 		read_strings(ctx, &todo[i]);
 	}
+	if (n > 0) {
+		boards_usb_changed();
+	}
 }
 
 static void usb_info_thread(void *p1, void *p2, void *p3)

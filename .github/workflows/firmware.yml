@@ -104,6 +104,11 @@ jobs:
           - name: ports
             board: native_sim/native/64
             app: firmware/bay-node/tests/ports
+          # The board targets (src/boards.c) following their board from port
+          # to port, in NVS on the flash simulator, run below
+          - name: boards
+            board: native_sim/native/64
+            app: firmware/bay-node/tests/boards
           # The DATA x4 co-processor's image (src/coproc.c): the upload into
           # the coproc partition on the flash simulator, run below
           - name: coproc
@@ -199,9 +204,9 @@ jobs:
         if: matrix.name == 'usbip'
         run: python3 hw-testing-rack/firmware/common/tests/usbip/test_usbip.py --exe build/zephyr/zephyr.exe
 
-      - name: Rack bus protocol / firmware updates / DATA x4 ports / co-processor image and analyzer / DATA lead / pin matrix / hub budget / USB hub / DNS-SD / CH446Q on native_sim
+      - name: Rack bus protocol / firmware updates / DATA x4 ports / board targets / co-processor image and analyzer / DATA lead / pin matrix / hub budget / USB hub / DNS-SD / CH446Q on native_sim
         if: >-
-          matrix.name == 'rack_bus' || matrix.name == 'update' || matrix.name == 'ports' ||
+          matrix.name == 'rack_bus' || matrix.name == 'update' || matrix.name == 'ports' || matrix.name == 'boards' ||
           matrix.name == 'coproc' || matrix.name == 'analyzer' || matrix.name == 'wires' ||
           matrix.name == 'data_lead' || matrix.name == 'hub_budget' || matrix.name == 'usbh_hub' ||
           matrix.name == 'dnssd' || matrix.name == 'ch446q'

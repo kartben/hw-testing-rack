@@ -1023,6 +1023,52 @@ class LiveRack(unittest.TestCase):
             bayctl.api(self.node, "/api/ports/4/power", {"action": "on"})
             self.wait_enumerated()
 
+    def test_target_follows_its_board(self):
+        """A board moved to another port takes its target there; one replaced by another gets it back."""
+        def target(n: int) -> str | None:
+            return bayctl.api(self.node, f"/api/ports/{n}/board")["board"]
+
+        self.dev("/dev/usb?preset=ft232&port=4")                       # the FT232 board moved from 2 to 4,
+        self.dev("/dev/usb?preset=ch340&port=2")                       # the CH340 one (no S/N) from 4 to 2
+        try:
+            b = self.load()
+            self.assertEqual((b["B3.4"].platform, b["B3.4"].console, b["B3.4"].probe_id, b["B3.4"].serial),
+                             ("nucleo_g474re", "usb:00", "066DFF495150898367102236", self.FTDI))
+            self.assertFalse(b["B3.4"].mismatch)
+            self.assertIsNone(b["B3.2"].platform)                      # the CH340's: none, its port's gone
+            self.assertFalse(b["B3.2"].mismatch)
+        finally:
+            self.dev("/dev/usb?preset=ft232&port=2")
+            self.dev("/dev/usb?preset=ch340&port=4")
+        self.assertEqual((target(2), target(4)), ("nucleo_g474re", None))   # and back
+
+        self.put(1, {"nick": "FRDM", "icon": "nxp"})
+        self.dev("/dev/usb?preset=xiao&port=1")                        # another board in port 1
+        try:
+            self.assertTrue(bayctl.api(self.node, "/api/ports/1/board")["mismatch"])
+            p1 = self.put(1, {"board": "xiao_esp32c6/esp32c6/hpcore"})   # its target: the MCU-Link's put away
+            self.assertEqual((p1["nick"], p1["icon"]), (None, None))   # the FRDM's name stays with it
+            self.put(1, {"nick": "XIAO"})
+            self.dev("/dev/usb?preset=mculink&port=1")
+            p1 = bayctl.api(self.node, "/api/ports/1/board")
+            self.assertEqual((p1["board"], p1["runner"], p1["nick"], p1["icon"], p1["mismatch"]),
+                             ("frdm_mcxn947/mcxn947/cpu0", "linkserver", "FRDM", "nxp", False))   # back with its board
+            self.dev("/dev/usb?preset=xiao&port=1")
+            p1 = bayctl.api(self.node, "/api/ports/1/board")
+            self.assertEqual((p1["board"], p1["nick"]), ("xiao_esp32c6/esp32c6/hpcore", "XIAO"))
+            self.put(1, {"board": "", "nick": ""})                     # cleared: forgotten, not put away
+        finally:
+            self.dev("/dev/usb?preset=mculink&port=1")
+        self.assertEqual(target(1), "frdm_mcxn947/mcxn947/cpu0")
+        self.put(1, {"nick": "", "icon": ""})
+        self.dev("/dev/usb?preset=xiao&port=1")
+        try:
+            p1 = bayctl.api(self.node, "/api/ports/1/board")
+            self.assertEqual((p1["board"], p1["mismatch"]), ("frdm_mcxn947/mcxn947/cpu0", True))   # the XIAO's: gone
+        finally:
+            self.dev("/dev/usb?preset=mculink&port=1")
+        self.assertEqual(target(1), "frdm_mcxn947/mcxn947/cpu0")
+
     def test_export_import(self):
         """export lab saves the targets with their pins; import lab writes them back, pins kept."""
         before = bayctl.api(self.node, "/api/boards")["slots"]

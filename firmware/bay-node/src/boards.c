@@ -6,6 +6,12 @@
  * board in the slot shows up as a mismatch.  tools/bayctl.py hwmap reads them
  * from every node (GET /api/boards).
  *
+ * A record follows its board, known by its vendor id and serial number: the
+ * board plugged into another port takes its record there.  A record another
+ * board's took the place of is put away ("brd/k<n>", the last KNOWN_MAX), and
+ * comes back when its board shows up again on any port.  A board without a
+ * serial number stays with its port.
+ *
  * SPDX-License-Identifier: Apache-2.0
  */
 
@@ -32,6 +38,7 @@ LOG_MODULE_REGISTER(boards, CONFIG_BAY_LOG_LEVEL);
 #define CONSOLE_LEN 8
 #define NICK_LEN    16 /* UTF-8 bytes, with the NUL */
 #define ICON_LEN    12
+#define KNOWN_MAX   16 /* records put away, for boards off their port */
 
 struct board_rec {
 	uint8_t version; /* 0: no target */
@@ -52,6 +59,12 @@ struct board_rec {
 
 #define REC_V1_LEN offsetof(struct board_rec, nick)
 
+/* A record put away, its board not on any port it had one on */
+struct known_rec {
+	struct board_rec rec;
+	uint32_t stamp; /* when: the oldest is the first to go */
+};
+
 /* The icons the page draws (web/index.html BOARD_ICONS) */
 static const char *const icons[] = {
 	"arduino", "nordic", "st", "rpi", "espressif", "nxp",
@@ -59,10 +72,55 @@ static const char *const icons[] = {
 };
 
 static BAY_EXT_RAM struct board_rec recs[BOARDS_MAX];
+static BAY_EXT_RAM struct known_rec known[KNOWN_MAX];
+static uint32_t stamp; /* the newest known[].stamp */
 static BAY_EXT_RAM struct usb_dev_info devs[USB_INFO_MAX];
 static K_MUTEX_DEFINE(lock);
 
-/* --- Settings: "brd/1" .. "brd/6" ------------------------------------------- */
+/* --- Settings: "brd/1" .. "brd/6", "brd/k0" .. "brd/k15" ---------------------- */
+
+static void terminate(struct board_rec *r)
+{
+	r->board[BOARD_LEN - 1] = '\0';
+	r->runner[RUNNER_LEN - 1] = '\0';
+	r->probe_id[PROBE_LEN - 1] = '\0';
+	r->console[CONSOLE_LEN - 1] = '\0';
+	r->serial[USB_STR_LEN - 1] = '\0';
+	r->nick[NICK_LEN - 1] = '\0';
+	r->icon[ICON_LEN - 1] = '\0';
+}
+
+/* "k<n>": a record put away; -1 for any other name */
+static int known_index(const char *name)
+{
+	char *end;
+	unsigned long k;
+
+	if (name[0] != 'k' || !isdigit((int)name[1])) {
+		return -1;
+	}
+	k = strtoul(name + 1, &end, 10);
+
+	return *end == '\0' && k < KNOWN_MAX ? (int)k : -1;
+}
+
+static int known_settings_set(int k, size_t len, settings_read_cb read_cb, void *cb_arg)
+{
+	struct known_rec r;
+	ssize_t n;
+
+	if (len != sizeof(r)) {
+		return 0;
+	}
+	n = read_cb(cb_arg, &r, len);
+	if (n == (ssize_t)len && r.rec.version == REC_VERSION) {
+		terminate(&r.rec);
+		known[k] = r;
+		stamp = MAX(stamp, r.stamp);
+	}
+
+	return n < 0 ? (int)n : 0;
+}
 
 static int boards_settings_set(const char *name, size_t len, settings_read_cb read_cb,
 			       void *cb_arg)
@@ -70,6 +128,9 @@ static int boards_settings_set(const char *name, size_t len, settings_read_cb re
 	struct board_rec r;
 	ssize_t n;
 
+	if (name != NULL && known_index(name) >= 0) {
+		return known_settings_set(known_index(name), len, read_cb, cb_arg);
+	}
 	if (name == NULL || name[0] < '1' || name[0] > '0' + BOARDS_MAX || name[1] != '\0') {
 		return -ENOENT;
 	}
@@ -80,13 +141,7 @@ static int boards_settings_set(const char *name, size_t len, settings_read_cb re
 	memset(&r, 0, sizeof(r));
 	n = read_cb(cb_arg, &r, len);
 	if (n == (ssize_t)len && r.version == REC_VERSION) {
-		r.board[BOARD_LEN - 1] = '\0';
-		r.runner[RUNNER_LEN - 1] = '\0';
-		r.probe_id[PROBE_LEN - 1] = '\0';
-		r.console[CONSOLE_LEN - 1] = '\0';
-		r.serial[USB_STR_LEN - 1] = '\0';
-		r.nick[NICK_LEN - 1] = '\0';
-		r.icon[ICON_LEN - 1] = '\0';
+		terminate(&r);
 		recs[name[0] - '1'] = r;
 	}
 
@@ -143,16 +198,39 @@ static const struct usb_dev_info *slot_device(int port, int n)
 	return best;
 }
 
-static bool mismatch(const struct board_rec *r, const struct usb_dev_info *u)
+/*
+ * A record set for this board: its vendor and serial number, or its USB ID
+ * when it had no serial number
+ */
+static bool pinned_to(const struct board_rec *r, uint16_t vid, uint16_t pid, const char *serial)
 {
-	if (r->version == 0 || !r->pinned || u == NULL) {
-		return false;
-	}
 	if (r->serial[0] != '\0') {
-		return strcmp(r->serial, u->serial) != 0;
+		return r->vid == vid && strcmp(r->serial, serial) == 0;
 	}
 
-	return r->vid != u->vid || r->pid != u->pid;
+	return r->vid == vid && r->pid == pid;
+}
+
+static bool is_board(const struct board_rec *r, const struct usb_dev_info *u)
+{
+	return pinned_to(r, u->vid, u->pid, u->serial);
+}
+
+static bool mismatch(const struct board_rec *r, const struct usb_dev_info *u)
+{
+	return r->version != 0 && r->pinned && u != NULL && !is_board(r, u);
+}
+
+/* A record whose board can be found again on another port: by its serial number */
+static bool followable(const struct board_rec *r)
+{
+	return r->version != 0 && r->pinned && r->serial[0] != '\0';
+}
+
+static bool same_board(const struct board_rec *a, const struct board_rec *b)
+{
+	return followable(a) && followable(b) && a->vid == b->vid &&
+	       strcmp(a->serial, b->serial) == 0;
 }
 
 /* --- JSON ------------------------------------------------------------------------ */
@@ -233,9 +311,10 @@ static char *slot_json(char *p, char *end, int port, const struct usb_dev_info *
 int boards_json(char *buf, size_t size)
 {
 	char *p = buf, *end = buf + size;
-	int n = usb_info_list(devs, ARRAY_SIZE(devs));
+	int n;
 
 	k_mutex_lock(&lock, K_FOREVER);
+	n = usb_info_list(devs, ARRAY_SIZE(devs));
 	p = put(p, end, "{\"slots\":[");
 	for (int port = 1; port <= boards_slots(); port++) {
 		p = put(p, end, port > 1 ? "," : "");
@@ -255,8 +334,8 @@ int boards_slot_json(char *buf, size_t size, int port)
 	if (port < 1 || port > boards_slots()) {
 		return -ENOENT;
 	}
-	n = usb_info_list(devs, ARRAY_SIZE(devs));
 	k_mutex_lock(&lock, K_FOREVER);
+	n = usb_info_list(devs, ARRAY_SIZE(devs));
 	p = slot_json(buf, buf + size, port, slot_device(port, MAX(n, 0)));
 	k_mutex_unlock(&lock);
 
@@ -403,13 +482,184 @@ static int save(int port)
 		       : settings_delete(key);
 }
 
+static int save_known(int k)
+{
+	char key[16];
+
+	snprintf(key, sizeof(key), "brd/k%d", k);
+
+	return known[k].rec.version != 0 ? settings_save_one(key, &known[k], sizeof(known[k]))
+					 : settings_delete(key);
+}
+
+/* --- Records put away ------------------------------------------------------------ */
+
+static int known_find(const struct board_rec *r)
+{
+	for (int k = 0; k < KNOWN_MAX; k++) {
+		if (same_board(&known[k].rec, r)) {
+			return k;
+		}
+	}
+
+	return -1;
+}
+
+/* The record put away for the board in a slot, or -1 */
+static int known_of(const struct usb_dev_info *u)
+{
+	for (int k = 0; k < KNOWN_MAX; k++) {
+		if (followable(&known[k].rec) && is_board(&known[k].rec, u)) {
+			return k;
+		}
+	}
+
+	return -1;
+}
+
+/* Put away a record (one with a serial number), over its board's older one or the oldest */
+static void remember(const struct board_rec *r)
+{
+	int k = known_find(r);
+
+	if (!followable(r)) {
+		return;
+	}
+	for (int i = 0; k < 0 && i < KNOWN_MAX; i++) {
+		if (known[i].rec.version == 0) {
+			k = i;
+		}
+	}
+	if (k < 0) {
+		k = 0;
+		for (int i = 1; i < KNOWN_MAX; i++) {
+			if (known[i].stamp < known[k].stamp) {
+				k = i;
+			}
+		}
+	}
+	known[k] = (struct known_rec){.rec = *r, .stamp = ++stamp};
+	(void)save_known(k);
+}
+
+/* A board's record put away is out of date once its board has one on a port */
+static void forget(const struct board_rec *r)
+{
+	int k = known_find(r);
+
+	if (k >= 0) {
+		memset(&known[k], 0, sizeof(known[k]));
+		(void)save_known(k);
+	}
+}
+
+/* --- A board on another port -------------------------------------------------- */
+
+/*
+ * The record of the board in a port that has none of its own: on a port the
+ * board left (that port's own board is not in it), else put away.  The
+ * record it replaces is put away.  A port whose record no serial number
+ * identifies keeps it: "another board in the slot".  Two ports with a record
+ * for the board (two boards with one serial number): neither moves.
+ * -EBUSY: the USB host is busy, nothing done.
+ */
+int boards_follow(void)
+{
+	const struct usb_dev_info *in[BOARDS_MAX];
+	int slots = boards_slots();
+	int n;
+
+	/* A DATA board the node does not know: which port is which is unknown */
+	if (ports_board() == DATA_UNKNOWN) {
+		return 0;
+	}
+	k_mutex_lock(&lock, K_FOREVER);
+	n = usb_info_list(devs, ARRAY_SIZE(devs));
+	if (n < 0) {
+		k_mutex_unlock(&lock);
+		return n;
+	}
+	for (int port = 1; port <= slots; port++) {
+		in[port - 1] = slot_device(port, n);
+	}
+	for (int port = 1; port <= slots; port++) {
+		const struct usb_dev_info *u = in[port - 1];
+		struct board_rec *r = &recs[port - 1];
+		struct board_rec found;
+		int from = 0, count = 0, k = -1;
+
+		if (u == NULL || !u->strings || u->serial[0] == '\0' ||
+		    (r->version != 0 && (!mismatch(r, u) || !followable(r)))) {
+			continue;
+		}
+		for (int q = 1; q <= slots; q++) {
+			const struct board_rec *o = &recs[q - 1];
+
+			if (q != port && followable(o) && is_board(o, u) &&
+			    (in[q - 1] == NULL || !is_board(o, in[q - 1]))) {
+				from = q;
+				count++;
+			}
+		}
+		if (count > 1) {
+			LOG_WRN("port %d: %04x:%04x S/N %s: %d ports have a target for it", port, u->vid,
+				u->pid, u->serial, count);
+			continue;
+		}
+		if (count == 0) {
+			k = known_of(u);
+			if (k < 0) {
+				continue;
+			}
+		}
+		if (from != 0) {
+			found = recs[from - 1];
+			memset(&recs[from - 1], 0, sizeof(recs[from - 1]));
+			(void)save(from);
+		} else {
+			found = known[k].rec;
+			memset(&known[k], 0, sizeof(known[k]));
+			(void)save_known(k);
+		}
+		remember(r);
+		*r = found;
+		(void)save(port);
+		if (from != 0) {
+			LOG_INF("port %d: %s follows its board from port %d", port,
+				r->board[0] ? r->board : r->nick, from);
+		} else {
+			LOG_INF("port %d: %s, its board back", port, r->board[0] ? r->board : r->nick);
+		}
+	}
+	k_mutex_unlock(&lock);
+
+	return 0;
+}
+
+static void follow_handler(struct k_work *work);
+static K_WORK_DELAYABLE_DEFINE(follow_work, follow_handler);
+
+static void follow_handler(struct k_work *work)
+{
+	ARG_UNUSED(work);
+	if (boards_follow() == -EBUSY) {
+		k_work_reschedule(&follow_work, K_SECONDS(1));
+	}
+}
+
+void boards_usb_changed(void)
+{
+	k_work_reschedule(&follow_work, K_NO_WAIT);
+}
+
 /* The device in the slot now, as a record's pin; false when the slot is empty */
 static bool pin_to_slot(int port, struct board_rec *r)
 {
 	const struct usb_dev_info *u;
-	int n = usb_info_list(devs, ARRAY_SIZE(devs));
+	int n;
 
 	k_mutex_lock(&lock, K_FOREVER);
+	n = usb_info_list(devs, ARRAY_SIZE(devs));
 	u = slot_device(port, MAX(n, 0));
 	if (u != NULL) {
 		r->pinned = 1;
@@ -426,6 +676,26 @@ static bool pin_to_slot(int port, struct board_rec *r)
 static bool rec_empty(const struct board_rec *r)
 {
 	return r->board[0] == '\0' && r->nick[0] == '\0' && r->icon[0] == '\0';
+}
+
+/*
+ * A port's new record.  put_away: the one it replaces, another board's, is
+ * put away for when that board shows up again (a target cleared is not).
+ */
+static const char *store(int port, const struct board_rec *r, bool put_away)
+{
+	int ret;
+
+	k_mutex_lock(&lock, K_FOREVER);
+	if (put_away && !same_board(&recs[port - 1], r)) {
+		remember(&recs[port - 1]);
+	}
+	forget(r);
+	recs[port - 1] = *r;
+	ret = save(port);
+	k_mutex_unlock(&lock);
+
+	return ret == 0 ? NULL : "not saved";
 }
 
 /*
@@ -452,11 +722,27 @@ static const char *put_name(int fields, const struct board_req *req, struct boar
 	return NULL;
 }
 
+/* A body's pin: false when it is not one */
+static bool pin_of(const struct pin_req *pin, struct board_rec *r)
+{
+	if (pin->vid == NULL || pin->pid == NULL || !hex4(pin->vid, &r->vid) ||
+	    !hex4(pin->pid, &r->pid) ||
+	    (pin->serial != NULL && pin->serial[0] != '\0' &&
+	     !made_of(pin->serial, USB_STR_LEN - 1, serial_char))) {
+		return false;
+	}
+	strcpy(r->serial, pin->serial != NULL ? pin->serial : "");
+	r->pinned = 1;
+
+	return true;
+}
+
 const char *boards_put(int port, char *body, size_t len)
 {
 	static struct board_req req;
 	struct board_rec r = {.version = REC_VERSION, .map = 1};
-	struct board_rec old;
+	struct board_rec old, pin = {0};
+	bool target, mine;
 	const char *err;
 	int fields;
 
@@ -468,11 +754,25 @@ const char *boards_put(int port, char *body, size_t len)
 	if (fields < 0) {
 		return "bad JSON";
 	}
+	target = (fields & F_BOARD) && req.board[0] != '\0';
+
+	/* The board the record is for: the body's pin (a restore), else the one in the slot now */
+	if (target && (fields & F_PIN)) {
+		if (!pin_of(&req.pin, &pin)) {
+			return "pin: {\"vid\": \"0483\", \"pid\": \"374b\", \"serial\": \"...\"}";
+		}
+	} else {
+		(void)pin_to_slot(port, &pin);
+	}
 	k_mutex_lock(&lock, K_FOREVER);
 	old = recs[port - 1];
 	k_mutex_unlock(&lock);
-	strcpy(r.nick, old.version ? old.nick : "");
-	strcpy(r.icon, old.version ? old.icon : "");
+
+	/* The slot's record is that board's (or no board's in particular): its name stays */
+	mine = old.version != 0 &&
+	       !(followable(&old) && pin.pinned && !pinned_to(&old, pin.vid, pin.pid, pin.serial));
+	strcpy(r.nick, mine ? old.nick : "");
+	strcpy(r.icon, mine ? old.icon : "");
 	err = put_name(fields, &req, &r);
 	if (err != NULL) {
 		return err;
@@ -480,36 +780,35 @@ const char *boards_put(int port, char *body, size_t len)
 
 	/* Only a nickname or an icon: the target stays */
 	if (!(fields & (F_BOARD | F_PIN)) && (fields & (F_NICK | F_ICON))) {
-		if (old.version != 0) {
+		if (mine) {
 			strcpy(old.nick, r.nick);
 			strcpy(old.icon, r.icon);
 			r = old;
-		} else {
-			pin_to_slot(port, &r);
+		} else if (pin.pinned) {
+			r.pinned = 1;
+			r.vid = pin.vid;
+			r.pid = pin.pid;
+			strcpy(r.serial, pin.serial);
 		}
 		if (rec_empty(&r)) {
 			memset(&r, 0, sizeof(r));
 		}
-		k_mutex_lock(&lock, K_FOREVER);
-		recs[port - 1] = r;
-		k_mutex_unlock(&lock);
-		return save(port) == 0 ? NULL : "not saved";
+		return store(port, &r, !mine);
 	}
 
 	/* No board: the slot has no target any more (its nickname and icon stay) */
-	if (!(fields & F_BOARD) || req.board[0] == '\0') {
+	if (!target) {
+		const struct board_rec *to = mine ? &old : &pin;
+
 		if (r.nick[0] == '\0' && r.icon[0] == '\0') {
 			memset(&r, 0, sizeof(r));
-		} else if (old.version != 0 && old.pinned) {
+		} else if (to->pinned) {
 			r.pinned = 1;
-			r.vid = old.vid;
-			r.pid = old.pid;
-			strcpy(r.serial, old.serial);
+			r.vid = to->vid;
+			r.pid = to->pid;
+			strcpy(r.serial, to->serial);
 		}
-		k_mutex_lock(&lock, K_FOREVER);
-		recs[port - 1] = r;
-		k_mutex_unlock(&lock);
-		return save(port) == 0 ? NULL : "not saved";
+		return store(port, &r, !mine);
 	}
 	if (!made_of(req.board, BOARD_LEN - 1, board_char)) {
 		return "board: a Zephyr board target, 1-63 of A-Z a-z 0-9 _ @ . / + -";
@@ -540,27 +839,14 @@ const char *boards_put(int port, char *body, size_t len)
 	if (fields & F_MAP) {
 		r.map = req.map;
 	}
-
-	/* Pinned to the body's device (a restore), else to the one in the slot now */
-	if (fields & F_PIN) {
-		if (req.pin.vid == NULL || req.pin.pid == NULL || !hex4(req.pin.vid, &r.vid) ||
-		    !hex4(req.pin.pid, &r.pid) ||
-		    (req.pin.serial != NULL && req.pin.serial[0] != '\0' &&
-		     !made_of(req.pin.serial, USB_STR_LEN - 1, serial_char))) {
-			return "pin: {\"vid\": \"0483\", \"pid\": \"374b\", \"serial\": \"...\"}";
-		}
-		if (req.pin.serial != NULL) {
-			strcpy(r.serial, req.pin.serial);
-		}
+	if (pin.pinned) {
 		r.pinned = 1;
-	} else {
-		pin_to_slot(port, &r);
+		r.vid = pin.vid;
+		r.pid = pin.pid;
+		strcpy(r.serial, pin.serial);
 	}
 
-	k_mutex_lock(&lock, K_FOREVER);
-	recs[port - 1] = r;
-	k_mutex_unlock(&lock);
 	LOG_INF("port %d: board %s", port, r.board);
 
-	return save(port) == 0 ? NULL : "not saved";
+	return store(port, &r, true);
 }

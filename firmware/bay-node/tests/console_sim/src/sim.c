@@ -6,16 +6,19 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+#include <stdlib.h>
 #include <string.h>
 
 #include <zephyr/kernel.h>
 #include <zephyr/settings/settings.h>
+#include <zephyr/shell/shell.h>
 #include <zephyr/sys/printk.h>
 
 #include "bay.h"
 
 static bool power_on = true;
 static bool force_pc;
+static int board; /* the board in the bay, boards[] below; -1: none (sim usb) */
 static char id[BAY_ID_MAX_LEN + 1] = "b3";
 
 /* --- DUT power, RESET, BOOT ----------------------------------------------- */
@@ -180,7 +183,7 @@ const char *bay_data_path_str(enum bay_data_path path)
 
 int usb_host_device_count(void)
 {
-	return 1;
+	return board >= 0 ? 1 : 0;
 }
 
 int usb_host_usbip_sessions(void)
@@ -188,22 +191,53 @@ int usb_host_usbip_sessions(void)
 	return 0;
 }
 
-/* A probe whose strings need escaping in JSON: they come from the device */
+/*
+ * The board in the bay: a probe whose strings need escaping in JSON (they
+ * come from the device), or another one ("sim usb 1"), or none ("sim usb -1")
+ */
+static const struct usb_dev_info boards[] = {
+	{.busid = "1-1", .addr = 1, .level = 1, .speed = 2, .vid = 0x1fc9, .pid = 0x0143,
+	 .classes = USB_CLS_CDC_ACM | USB_CLS_HID | USB_CLS_CMSIS_DAP | USB_CLS_PROBE,
+	 .strings = true, .offered = true, .known = "NXP MCU-Link", .tty_n = 1, .tty_if = {1},
+	 .manufacturer = "NXP \"Semi\"",
+	 .product = "MCU-Link \\ CMSIS-DAP\t\x01", .serial = "3ZQ1J4ZBMTNKS"},
+	{.busid = "1-1", .addr = 2, .level = 1, .speed = 2, .vid = 0x303a, .pid = 0x1001,
+	 .classes = USB_CLS_CDC_ACM | USB_CLS_VENDOR | USB_CLS_PROBE, .strings = true,
+	 .offered = true, .tty_n = 1, .tty_if = {0}, .manufacturer = "Espressif",
+	 .product = "USB JTAG/serial debug unit", .serial = "34:85:18:9A:3C:10"},
+};
+
 int usb_info_list(struct usb_dev_info *out, int max)
 {
-	static const struct usb_dev_info devs[] = {
-		{.busid = "1-1", .addr = 1, .level = 1, .speed = 2, .vid = 0x1fc9, .pid = 0x0143,
-		 .classes = USB_CLS_CDC_ACM | USB_CLS_HID | USB_CLS_CMSIS_DAP | USB_CLS_PROBE,
-		 .strings = true, .offered = true, .known = "NXP MCU-Link", .tty_n = 1, .tty_if = {1},
-		 .manufacturer = "NXP \"Semi\"",
-		 .product = "MCU-Link \\ CMSIS-DAP\t\x01", .serial = "3ZQ1J4ZBMTNKS"},
-	};
-	int n = MIN(max, (int)ARRAY_SIZE(devs));
+	if (board < 0 || max < 1) {
+		return 0;
+	}
+	out[0] = boards[board];
 
-	memcpy(out, devs, n * sizeof(devs[0]));
-
-	return n;
+	return 1;
 }
+
+/* Another board in the bay, as the node finds it once its strings are read */
+static int cmd_sim_usb(const struct shell *sh, size_t argc, char **argv)
+{
+	int n = atoi(argv[1]);
+
+	if (n < -1 || n >= (int)ARRAY_SIZE(boards)) {
+		shell_error(sh, "-1 (none) to %d", (int)ARRAY_SIZE(boards) - 1);
+		return -EINVAL;
+	}
+	board = n;
+	if (boards_follow() == 0) {
+		shell_print(sh, "SIM: usb %d", n);
+	}
+
+	return 0;
+}
+
+SHELL_STATIC_SUBCMD_SET_CREATE(sim_cmds,
+	SHELL_CMD_ARG(usb, NULL, "The board in the bay: -1 (none), 0, 1", cmd_sim_usb, 2, 0),
+	SHELL_SUBCMD_SET_END);
+SHELL_CMD_REGISTER(sim, &sim_cmds, "Simulation", NULL);
 
 int usb_host_usbip_client(const char *busid, uint32_t *ip, uint32_t *since_s)
 {

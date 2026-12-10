@@ -388,9 +388,17 @@ device's USB ID (`usb:`, per board and per target).
 
 <img src="../docs/img/web-ui-board-target.png" width="480" alt="Board target dialog of B3.4, a XIAO ESP32-C6 (303a:1001): the Zephyr board xiao_esp32c6/esp32c6/hpcore picked from five suggestions, runner esp32 (the board's default), probe id empty (the device's serial number), console the device's USB serial, in twister's hardware map">
 
-- **Pinned to the board.**  The target is saved for the device in the slot
-  then (USB ID and serial number); another board in the slot shows
-  "Another board in the slot" until its target is saved.
+- **Pinned to the board.**  The target, the board's name and its icon are
+  saved for the device in the slot then (USB ID and serial number).
+- **It follows the board.**  Plug the board into another port of the bay:
+  its target, name and icon move there with it.
+- **Another board in the slot** is flagged until you save its own target.
+  The first board's target is then put away.  It comes back when that board
+  is plugged in again, on any port of the bay.  The node keeps the last 16
+  targets put away.  Clearing a target forgets it.
+- **A board needs a serial number** to be found on another port.  Without
+  one, its target stays with the port.  Boards that share a serial number
+  (cheap USB-serial chips often say `0001`) are not told apart.
 - **Probe id**: empty means the device's USB serial number, so west flashes
   this board and not its neighbour.
 - **Console**: `usb`, the device's first tty

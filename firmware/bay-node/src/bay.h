@@ -534,7 +534,7 @@ uint32_t access_console_redeem(const char *ticket);
 /* GET /api/access document; admin adds the rules and the refusal log */
 int access_json(char *buf, size_t size, uint32_t ip, bool admin);
 
-/* --- Board targets, one per slot (boards.c) -------------------------------- */
+/* --- Board targets, one per slot, following their board (boards.c) --------- */
 
 /* Slots: a DATA x6's six ports at most */
 #define BOARDS_MAX 6
@@ -546,6 +546,13 @@ int boards_json(char *buf, size_t size);
 int boards_slot_json(char *buf, size_t size, int port);
 /* PUT /api/ports/<port>/board, the body changed in place: NULL, or the error */
 const char *boards_put(int port, char *body, size_t len);
+/*
+ * Boards on another port than their record's take it there, records put
+ * away come back; -EBUSY: the USB host was busy, nothing done
+ */
+int boards_follow(void);
+/* New devices, their strings read: boards_follow() from the system work queue */
+void boards_usb_changed(void);
 
 /* --- Web page, JSON API, /metrics (web.c) --------------------------------- */
 

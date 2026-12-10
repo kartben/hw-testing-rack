@@ -16,8 +16,9 @@ board (docs/multi-dut-node.md): four boards, sub-slots B3.1 to B3.4, served by
 is a DATA ×6 instead: six boards, B3.1 to B3.6, USB-C 1 on hub port 6 and USB-C n on
 n - 1, no RESET or BOOT line, no matrix, no co-processor.  Each slot's
 Zephyr board target (GET /api/boards, GET and PUT /api/ports/<n>/board, src/boards.c)
-lives in memory; /board-targets.json is built from mechanical/boards/boards.yaml
-as the firmware's build does (board_targets.py).  Test hooks:
+lives in memory and follows its board to another port, as the node's does;
+/board-targets.json is built from mechanical/boards/boards.yaml as the
+firmware's build does (board_targets.py).  Test hooks:
 
     /dev/fault[?port=n]   trip a fake over-current (the DUT, or port n)
     /dev/draw?port=n&ma=900   port n's board draws this much (ma=0: its usual), for the admission rule
@@ -338,6 +339,8 @@ def usb_doc() -> dict:
 
 BOARDS_YAML = WEB.parents[2] / "mechanical" / "boards" / "boards.yaml"
 boards: dict[int, dict] = {}        # port -> board, runner, probe_id, console, map, pinned
+known: list[dict] = []              # records put away for boards off their port, oldest first
+KNOWN_MAX = 16
 BOARD_RE = re.compile(r"[A-Za-z0-9_@./+-]{1,63}$")
 RUNNER_RE = re.compile(r"[a-z0-9_-]{1,23}$")
 PROBE_RE = re.compile(r"[!#-\[\]-~]{1,47}$")      # printable, no space, quote or backslash
@@ -366,14 +369,68 @@ def slot_device(n: int) -> dict | None:
             "product": dev["product"], "serial": dev["serial"], "strings": True, "ttys": dev.get("ttys", [])}
 
 
+def is_board(rec: dict, dev: dict) -> bool:
+    """The device (or pin) is the board the record was pinned to: its vendor and serial number, else its
+    USB ID."""
+    pinned = rec["pinned"]
+    if pinned["serial"]:
+        return (pinned["vid"], pinned["serial"]) == (dev["vid"], dev["serial"])
+    return (pinned["vid"], pinned["pid"]) == (dev["vid"], dev["pid"])
+
+
+def followable(rec: dict | None) -> bool:
+    """A record whose board can be found again on another port: pinned to a serial number."""
+    return bool(rec and rec.get("pinned") and rec["pinned"].get("serial"))
+
+
+def same_board(a: dict | None, b: dict | None) -> bool:
+    return (followable(a) and followable(b)
+            and (a["pinned"]["vid"], a["pinned"]["serial"]) == (b["pinned"]["vid"], b["pinned"]["serial"]))
+
+
+def remember(rec: dict | None) -> None:
+    """Put a record away (one with a serial number), over its board's older one; the oldest goes past 16."""
+    if followable(rec):
+        forget(rec)
+        known.append(rec)
+        del known[:-KNOWN_MAX]
+
+
+def forget(rec: dict | None) -> None:
+    known[:] = [k for k in known if not same_board(k, rec)]
+
+
+def follow() -> None:
+    """src/boards.c boards_follow(), which the node runs once a new device's strings are read: a board on a
+    port with no record of its own takes its record from the port it left (whose own board is not in it), else
+    from the ones put away; the record it replaces is put away.  A record pinned without a serial number
+    stays (another board in the slot); two ports with a record for the board: neither moves."""
+    devs = {n: slot_device(n) for n in range(1, slot_count() + 1)}
+    for n, dev in devs.items():
+        rec = boards.get(n)
+        if not dev or not dev["serial"] or (rec and (not rec.get("pinned") or is_board(rec, dev)
+                                                     or not followable(rec))):
+            continue
+        ports_with = [q for q, o in boards.items() if q != n and followable(o) and is_board(o, dev)
+                      and not (devs.get(q) and is_board(o, devs[q]))]
+        if len(ports_with) > 1:
+            continue
+        if ports_with:
+            found = boards.pop(ports_with[0])
+        else:
+            found = next((k for k in known if followable(k) and is_board(k, dev)), None)
+            if found is None:
+                continue
+            known.remove(found)
+        remember(rec)
+        boards[n] = found
+
+
 def board_doc(n: int) -> dict:
     """One slot of GET /api/boards: its target, what it was set for, what is in it now."""
     rec, dev = boards.get(n), slot_device(n)
     pinned = rec["pinned"] if rec else None
-    mismatch = False
-    if pinned and dev:
-        mismatch = ((pinned["serial"] or "") != (dev["serial"] or "") if pinned["serial"]
-                    else (pinned["vid"], pinned["pid"]) != (dev["vid"], dev["pid"]))
+    mismatch = bool(pinned and dev and not is_board(rec, dev))
     return {"slot": slot_name(n), "port": n,
             "board": rec["board"] if rec else None, "runner": rec["runner"] if rec else None,
             "probe_id": rec["probe_id"] if rec else None, "console": rec["console"] if rec else "usb",
@@ -385,15 +442,41 @@ def boards_doc() -> dict:
     return {"slots": [board_doc(n) for n in range(1, slot_count() + 1)]}
 
 
+def store(n: int, rec: dict | None, put_away: bool) -> None:
+    """A port's new record (None: none).  put_away: the one it replaces, another board's, is put away for
+    when that board shows up again (a target cleared is not)."""
+    old = boards.get(n)
+    if put_away and not same_board(old, rec):
+        remember(old)
+    forget(rec)
+    if rec is None:
+        boards.pop(n, None)
+    else:
+        boards[n] = rec
+
+
 def set_board(n: int, body: dict) -> str | None:
     """PUT /api/ports/<n>/board: an error, or None once saved.  The record is pinned to the device in the
     slot now (or to the body's `pin`, for a restore); no board clears the target.  `nick` and `icon`: absent
-    kept, "" none; with neither `board` nor `pin` in the body, only they change.  A null anywhere is refused,
-    as the node's JSON parser does."""
+    kept (when the slot's record is that board's), "" none; with neither `board` nor `pin` in the body, only
+    they change.  A null anywhere is refused, as the node's JSON parser does."""
     if None in body.values() or (isinstance(body.get("pin"), dict) and None in body["pin"].values()):
         return "bad JSON"
+    target = bool(body.get("board"))
+    if target and "pin" in body:
+        pin = body["pin"]
+        if not (isinstance(pin, dict) and all(
+                isinstance(pin.get(k), str) and re.fullmatch(r"[0-9a-f]{4}", pin[k]) for k in ("vid", "pid"))
+                and USB_SERIAL_RE.match(pin.get("serial") or "")):
+            return "pin: {\"vid\": \"0483\", \"pid\": \"374b\", \"serial\": \"...\"}"
+        pinned = {"vid": pin["vid"], "pid": pin["pid"], "serial": pin.get("serial") or None}
+    else:
+        dev = slot_device(n)
+        pinned = {"vid": dev["vid"], "pid": dev["pid"], "serial": dev["serial"]} if dev else None
     old = boards.get(n) or {}
-    name = {k: old.get(k) for k in ("nick", "icon")}
+    # The slot's record is that board's (or no board's in particular): its name stays
+    mine = bool(old) and not (followable(old) and pinned and not is_board(old, pinned))
+    name = {k: old.get(k) if mine else None for k in ("nick", "icon")}
     for k in ("nick", "icon"):
         if body.get(k) is not None:
             name[k] = body[k] or None
@@ -403,23 +486,15 @@ def set_board(n: int, body: dict) -> str | None:
     if name["icon"] is not None and name["icon"] not in BOARD_ICONS:
         return "icon: " + ", ".join(BOARD_ICONS)
     named = name["nick"] or name["icon"]
+    empty = {"board": None, "runner": None, "probe_id": None, "console": "usb", "map": True}
     if body.get("board") is None and body.get("pin") is None and ("nick" in body or "icon" in body):
-        if old:
-            old.update(name)
-        else:
-            dev = slot_device(n)
-            boards[n] = {"board": None, "runner": None, "probe_id": None, "console": "usb", "map": True,
-                         "pinned": {"vid": dev["vid"], "pid": dev["pid"], "serial": dev["serial"]} if dev else None,
-                         **name}
-        if not boards[n]["board"] and not named:
-            boards.pop(n)
+        rec = {**old, **name} if mine else {**empty, "pinned": pinned, **name}
+        if not rec["board"] and not named:
+            rec = None
+        store(n, rec, not mine)
         return None
-    if not body.get("board"):
-        if named:
-            boards[n] = {"board": None, "runner": None, "probe_id": None, "console": "usb", "map": True,
-                         "pinned": old.get("pinned"), **name}
-        else:
-            boards.pop(n, None)
+    if not target:
+        store(n, {**empty, "pinned": old.get("pinned") if mine else pinned, **name} if named else None, not mine)
         return None
     board, runner, probe = body["board"], body.get("runner") or None, body.get("probe_id") or None
     console, in_map = body.get("console") or "usb", body.get("map", True)
@@ -435,18 +510,8 @@ def set_board(n: int, body: dict) -> str | None:
         return "console: a DATA x4 port has no AUX UART: its board's USB, or none"
     if not isinstance(in_map, bool):
         return "map: true or false"
-    if "pin" in body:
-        pin = body["pin"]
-        if not (isinstance(pin, dict) and all(
-                isinstance(pin.get(k), str) and re.fullmatch(r"[0-9a-f]{4}", pin[k]) for k in ("vid", "pid"))
-                and USB_SERIAL_RE.match(pin.get("serial") or "")):
-            return "pin: {\"vid\": \"0483\", \"pid\": \"374b\", \"serial\": \"...\"}"
-        pinned = {"vid": pin["vid"], "pid": pin["pid"], "serial": pin.get("serial") or None}
-    else:
-        dev = slot_device(n)
-        pinned = {"vid": dev["vid"], "pid": dev["pid"], "serial": dev["serial"]} if dev else None
-    boards[n] = {"board": board, "runner": runner, "probe_id": probe, "console": console, "map": in_map,
-                 "pinned": pinned, **name}
+    store(n, {"board": board, "runner": runner, "probe_id": probe, "console": console, "map": in_map,
+              "pinned": pinned, **name}, True)
     return None
 
 
@@ -1743,11 +1808,13 @@ class Handler(BaseHTTPRequestHandler):
                       "application/json")
         elif path == "/api/boards":
             if not self.refused("status"):
+                follow()            # the node does it once a device is enumerated: here, on the next look
                 self.json(200, boards_doc())
         elif (m := re.fullmatch(r"/api/ports/(\d+)/board", path)):
             if not 1 <= int(m[1]) <= slot_count():
                 self.json(404, {"error": f"no port {m[1]} on this node (1..{slot_count()})"})
             elif not self.refused("status"):
+                follow()
                 self.json(200, board_doc(int(m[1])))
         elif path == "/dev/usb":
             global usb_one

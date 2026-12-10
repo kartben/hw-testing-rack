@@ -87,7 +87,8 @@ Then give each slot its board target, once, on its node's page (the USB
 devices card: Set board… or Edit under the device, for the target, the
 runner, the probe id and the console; the dialog suggests targets from the
 device's USB id, [firmware/README.md › Board targets](../firmware/README.md#board-targets)).  The node keeps it across
-restarts and firmware updates.  Bays whose board prints its console on a UART
+restarts and firmware updates, and it follows the board to another port of
+the bay.  Bays whose board prints its console on a UART
 rather than on the probe's virtual COM port (Pico 2, UNO R4 Minima, ...) get
 console `aux` and three wires (TX, RX, GND) to the bay's AUX connector.  A
 probe with several serial ports takes `usb:NN`, its interface number: the

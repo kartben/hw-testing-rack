@@ -293,6 +293,23 @@ class AccessSim(unittest.TestCase):
         self.assertEqual(request(CI, "PUT", "/api/ports/1/board", target)[1]["nick"], "FRDM ✓")
         for bad in ({"icon": "apple"}, {"nick": 'a"b'}, {"nick": "x" * 16}):
             self.assertEqual(request(CI, "PUT", "/api/ports/1/board", bad)[0], 400, bad)
+        # A record follows its board: another board gets one of its own, the first one back gets its own back
+        node.shell("sim usb 1", "SIM: usb 1")                                               # a XIAO instead
+        b = get(OTHER, "/api/boards")[1]["slots"][0]
+        self.assertEqual((b["board"], b["mismatch"]), ("frdm_mcxn947/mcxn947/cpu0", True))
+        xiao = {"board": "xiao_esp32c6/esp32c6/hpcore", "runner": "esp32"}
+        code, b = request(CI, "PUT", "/api/ports/1/board", xiao)
+        self.assertEqual((code, b["pinned"]["serial"], b["nick"], b["icon"]), (200, "34:85:18:9A:3C:10", None, None))
+        node.shell("sim usb 0", "SIM: usb 0")                                               # the MCU-Link back
+        b = get(OTHER, "/api/boards")[1]["slots"][0]
+        self.assertEqual((b["board"], b["runner"], b["console"], b["nick"], b["icon"], b["mismatch"]),
+                         ("frdm_mcxn947/mcxn947/cpu0", "linkserver", "aux", "FRDM ✓", "nxp", False))
+        node.shell("sim usb 1", "SIM: usb 1")
+        self.assertEqual(get(OTHER, "/api/ports/1/board")[1]["board"], "xiao_esp32c6/esp32c6/hpcore")
+        node.shell("sim usb -1", "SIM: usb -1")                                             # none: no change
+        self.assertEqual(get(OTHER, "/api/ports/1/board")[1]["board"], "xiao_esp32c6/esp32c6/hpcore")
+        node.shell("sim usb 0", "SIM: usb 0")
+        self.assertEqual(get(OTHER, "/api/ports/1/board")[1]["board"], "frdm_mcxn947/mcxn947/cpu0")
         # The page's suggestions, built from boards.yaml
         conn = http.client.HTTPConnection("127.0.0.1", 80, timeout=5, source_address=(OTHER, 0))
         conn.request("GET", "/board-targets.json")
@@ -364,6 +381,10 @@ class AccessSim(unittest.TestCase):
         b = get(OTHER, "/api/boards")[1]["slots"][0]                                         # the board target too
         self.assertEqual((b["board"], b["console"], b["mismatch"], b["nick"], b["icon"]),
                          ("frdm_mcxn947/mcxn947/cpu0", "aux", False, "FRDM ✓", "nxp"))
+        node.shell("sim usb 1", "SIM: usb 1")                                               # and the XIAO's, put away
+        self.assertEqual(get(OTHER, "/api/ports/1/board")[1]["board"], "xiao_esp32c6/esp32c6/hpcore")
+        node.shell("sim usb 0", "SIM: usb 0")
+        self.assertEqual(get(OTHER, "/api/ports/1/board")[1]["nick"], "FRDM ✓")
 
         # --- Local recovery ---------------------------------------------------------
         node.shell("bay access reset", "open until claimed")
