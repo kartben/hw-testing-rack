@@ -254,10 +254,11 @@ void wires_matrix(bool up);
 void wires_port(int slot, bool on);
 /* analyzer.c: port slot's VREF in mV, -1 for none */
 void wires_vref(int slot, int mv);
-/* Each pin's bus (0-7, -1 none) from now on: the switches changed, or -errno */
+/* Each pin's bus (0-7, -1 none) from now on, kept in settings: the switches changed, or -errno */
 int wires_set(const int8_t wanted[WIRES_PINS]);
 /* What is asked, what the switches are (either may be NULL) */
 void wires_get(int8_t wanted[WIRES_PINS], int8_t closed[WIRES_PINS]);
+/* What bus 0-7 carries, kept in settings; "" clears it */
 void wires_name(int bus, const char *name);
 /* A header pin's label (port 1-4, pin 0-10 as WIRES_LABEL_PINS), kept in settings; "" clears it */
 int wires_label(int port, int pin, const char *name);

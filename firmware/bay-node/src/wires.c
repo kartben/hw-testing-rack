@@ -14,7 +14,10 @@
  *  - the chips forget their switches when DUT_5V goes off: once the board
  *    is set up again the driver's copy is cleared (opening what it holds
  *    closed: the chips already are) and the wanted pins close as their
- *    ports come on.
+ *    ports come on;
+ *  - what is asked, the buses' names and the pins' labels are kept in
+ *    settings (wires/w, wires/n<bus>, wires/l<port>): a restart puts them
+ *    back, and the pins close as above.
  *
  * src/ports.c calls wires_matrix() and wires_port() with its own lock held:
  * this file never calls into it.
@@ -74,18 +77,88 @@ static struct {
 /* A name for each bus, what it carries; the CPU only reads them: PSRAM */
 static BAY_EXT_RAM char names[WIRES_BUSES][WIRES_NAME_LEN];
 
-/* What is plugged on each header pin (wires_label), kept in settings as wires/l<port> */
+/* What is plugged on each header pin (wires_label) */
 static BAY_EXT_RAM char labels[WIRES_PORTS][WIRES_LABEL_PINS][WIRES_LABEL_LEN];
 static const char *const label_pin[WIRES_LABEL_PINS] = {"P1", "P2", "P3", "P4", "P5", "P6",
 							"P7", "P8", "VREF", "BOOT", "RESET"};
 
+/* A name the JSON and the page can carry as it is */
+static bool name_ok(const char *s, size_t max)
+{
+	size_t n = strlen(s);
+
+	if (n >= max) {
+		return false;
+	}
+	for (size_t i = 0; i < n; i++) {
+		if ((uint8_t)s[i] < ' ' || s[i] == '"' || s[i] == '\\' || s[i] == '<' || s[i] == '>') {
+			return false;
+		}
+	}
+	return true;
+}
+
+static int apply(void);
+
 #ifdef CONFIG_SETTINGS
-static int labels_settings_set(const char *key, size_t len, settings_read_cb read_cb, void *cb_arg)
+static int wanted_settings_set(size_t len, settings_read_cb read_cb, void *cb_arg)
+{
+	int8_t buf[WIRES_PINS];
+	ssize_t n;
+
+	if (len != sizeof(buf)) {
+		return 0; /* another layout: forgotten */
+	}
+	n = read_cb(cb_arg, buf, sizeof(buf));
+	if (n != sizeof(buf)) {
+		return n < 0 ? (int)n : 0;
+	}
+	for (int p = 0; p < WIRES_PINS; p++) {
+		if (buf[p] < NONE || buf[p] >= WIRES_BUSES) {
+			return 0;
+		}
+	}
+	k_mutex_lock(&lock, K_FOREVER);
+	memcpy(w.wanted, buf, sizeof(w.wanted));
+	if (w.up) {
+		(void)apply();
+	}
+	k_mutex_unlock(&lock);
+	return 0;
+}
+
+static int name_settings_set(int bus, size_t len, settings_read_cb read_cb, void *cb_arg)
+{
+	char buf[WIRES_NAME_LEN] = "";
+	ssize_t n;
+
+	if (len >= sizeof(buf)) {
+		return 0;
+	}
+	n = read_cb(cb_arg, buf, len);
+	if (n < 0) {
+		return (int)n;
+	}
+	if (name_ok(buf, sizeof(buf))) {
+		k_mutex_lock(&lock, K_FOREVER);
+		memcpy(names[bus], buf, sizeof(buf));
+		k_mutex_unlock(&lock);
+	}
+	return 0;
+}
+
+static int wires_settings_set(const char *key, size_t len, settings_read_cb read_cb, void *cb_arg)
 {
 	char buf[WIRES_LABEL_PINS][WIRES_LABEL_LEN];
 	int port;
 	ssize_t n;
 
+	if (strcmp(key, "w") == 0) {
+		return wanted_settings_set(len, read_cb, cb_arg);
+	}
+	if (key[0] == 'n' && key[1] >= 'A' && key[1] < 'A' + WIRES_BUSES && key[2] == '\0') {
+		return name_settings_set(key[1] - 'A', len, read_cb, cb_arg);
+	}
 	if (key[0] != 'l' || key[1] < '1' || key[1] > '0' + WIRES_PORTS || key[2] != '\0') {
 		return -ENOENT;
 	}
@@ -103,7 +176,7 @@ static int labels_settings_set(const char *key, size_t len, settings_read_cb rea
 	return n < 0 ? (int)n : 0;
 }
 
-SETTINGS_STATIC_HANDLER_DEFINE(wires, "wires", NULL, labels_settings_set, NULL, NULL);
+SETTINGS_STATIC_HANDLER_DEFINE(wires, "wires", NULL, wires_settings_set, NULL, NULL);
 #endif
 
 /*
@@ -243,7 +316,16 @@ int wires_set(const int8_t wanted[WIRES_PINS])
 		}
 	}
 	k_mutex_lock(&lock, K_FOREVER);
-	memcpy(w.wanted, wanted, sizeof(w.wanted));
+	if (memcmp(w.wanted, wanted, sizeof(w.wanted)) != 0) {
+		memcpy(w.wanted, wanted, sizeof(w.wanted));
+#ifdef CONFIG_SETTINGS
+		int r = settings_save_one("wires/w", w.wanted, sizeof(w.wanted));
+
+		if (r != 0) {
+			LOG_WRN("the wiring was not saved (%d)", r);
+		}
+#endif
+	}
 	ret = w.up ? apply() : 0;
 	k_mutex_unlock(&lock);
 
@@ -264,27 +346,25 @@ void wires_get(int8_t wanted[WIRES_PINS], int8_t closed[WIRES_PINS])
 
 void wires_name(int bus, const char *name)
 {
-	if (bus >= 0 && bus < WIRES_BUSES) {
-		k_mutex_lock(&lock, K_FOREVER);
+	if (bus < 0 || bus >= WIRES_BUSES) {
+		return;
+	}
+	k_mutex_lock(&lock, K_FOREVER);
+	if (strncmp(names[bus], name, sizeof(names[bus]) - 1) != 0) {
 		snprintf(names[bus], sizeof(names[bus]), "%s", name);
-		k_mutex_unlock(&lock);
-	}
-}
+#ifdef CONFIG_SETTINGS
+		char key[] = "wires/nA";
+		int r;
 
-/* A name the JSON and the page can carry as it is */
-static bool name_ok(const char *s, size_t max)
-{
-	size_t n = strlen(s);
-
-	if (n >= max) {
-		return false;
-	}
-	for (size_t i = 0; i < n; i++) {
-		if ((uint8_t)s[i] < ' ' || s[i] == '"' || s[i] == '\\' || s[i] == '<' || s[i] == '>') {
-			return false;
+		key[7] = 'A' + bus;
+		/* An empty name deletes the record */
+		r = settings_save_one(key, names[bus], strlen(names[bus]));
+		if (r != 0) {
+			LOG_WRN("bus %c's name was not saved (%d)", 'A' + bus, r);
 		}
+#endif
 	}
-	return true;
+	k_mutex_unlock(&lock);
 }
 
 int wires_label(int port, int pin, const char *name)

@@ -502,7 +502,8 @@ use; the free ones wait on one line.  Changes are staged, then **Apply**
 sends them together: the node opens every switch that moves before it
 closes any.  The card's ⋮ menu copies the `bayctl wire` line, or stages
 every pin off the buses.  Hold a pin (or tap VREF, BOOT, RST) to name what is plugged on it, such as
-`D9` or `SDA`; names are kept on the node, per port.  A bus without a name
+`D9` or `SDA`.  The node keeps the names and the wiring: a restart puts them back.
+A bus without a name
 of its own shows its pins' names, and so does the Logic analyzer.  Tap a
 port's board to give it a name and an icon (`bayctl nick B3.2 "nRF52 DK"
 --icon nordic`): a bus then reads "Uno D2 ↔ nRF52 DK RX".  A port's pins stay open while it is off (striped), or while its

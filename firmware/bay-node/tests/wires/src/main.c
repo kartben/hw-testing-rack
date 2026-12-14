@@ -3,7 +3,7 @@
  * the crosspoints' drivers, on the emulated board: what each pin does to the
  * emulated CH446Q (chip, X, Y), break-before-make, a port's pins open while
  * it is off or its VREF low, the chips set up again after DUT_5V, MARK in the middle of a
- * change, and POST /api/wires's body.
+ * change, POST /api/wires's body, and the wiring kept in settings across a restart.
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -11,6 +11,8 @@
 #include <string.h>
 
 #include <zephyr/kernel.h>
+#include <zephyr/settings/settings.h>
+#include <zephyr/storage/flash_map.h>
 #include <zephyr/ztest.h>
 
 #include "bay.h"
@@ -109,6 +111,14 @@ static int ports_on(void)
 
 static void *suite_setup(void)
 {
+	const struct flash_area *fa;
+
+	/* As the node boots: settings first, then the ports */
+	zassert_ok(flash_area_open(PARTITION_ID(storage_partition), &fa));
+	zassert_ok(flash_area_erase(fa, 0, fa->fa_size));
+	flash_area_close(fa);
+	zassert_ok(settings_subsys_init());
+	zassert_ok(settings_load());
 	zassert_ok(ports_init());
 	k_sleep(K_MSEC(1500));
 	return NULL;
@@ -428,6 +438,80 @@ ZTEST(wires, test_7_labels)
 	zassert_true(wires_json(buf, sizeof(buf), -1) > 0);
 	zassert_not_null(strstr(buf, "\"wires\":[\"UART TX/RX\",\"\""));
 	zassert_is_null(strstr(buf, "SDA"));
+}
+
+/* What settings hold under wires/: the wiring and the buses' names */
+struct stored {
+	int8_t w[WIRES_PINS];
+	bool has_w;
+	char names[WIRES_BUSES][WIRES_NAME_LEN];
+};
+
+static int stored_cb(const char *key, size_t len, settings_read_cb read_cb, void *cb_arg,
+		     void *param)
+{
+	struct stored *s = param;
+
+	if (strcmp(key, "w") == 0 && len == sizeof(s->w)) {
+		s->has_w = read_cb(cb_arg, s->w, sizeof(s->w)) == sizeof(s->w);
+	} else if (key[0] == 'n' && key[1] >= 'A' && key[1] <= 'H' && key[2] == '\0' &&
+		   len < WIRES_NAME_LEN) {
+		(void)read_cb(cb_arg, s->names[key[1] - 'A'], len);
+	}
+	return 0;
+}
+
+static void stored(struct stored *s)
+{
+	memset(s, 0, sizeof(*s));
+	zassert_ok(settings_load_subtree_direct("wires", stored_cb, s));
+}
+
+ZTEST(wires, test_8_saved)
+{
+	static char buf[4096];
+	int8_t w[WIRES_PINS], other[WIRES_PINS], now[WIRES_PINS];
+	struct stored s;
+
+	/* An SPI loopback on port 1: MOSI and MISO on bus A, CS on bus C */
+	none(w);
+	want(w, 1, 1, 'A');
+	want(w, 1, 2, 'A');
+	want(w, 1, 4, 'C');
+	zassert_true(wires_set(w) >= 0);
+	wires_name(0, "SPI loopback");
+	wires_name(2, "SPI CS");
+	stored(&s);
+	zassert_true(s.has_w);
+	zassert_mem_equal(s.w, w, sizeof(w));
+	zassert_str_equal(s.names[0], "SPI loopback");
+	zassert_str_equal(s.names[1], "");
+	zassert_str_equal(s.names[2], "SPI CS");
+
+	/* A restart: settings are read again, and what they hold is wired and named */
+	none(other);
+	want(other, 2, 5, 'H');
+	zassert_ok(settings_save_one("wires/w", other, sizeof(other)));
+	zassert_ok(settings_save_one("wires/nH", "probe", strlen("probe")));
+	zassert_ok(settings_load());
+	wires_get(now, NULL);
+	zassert_mem_equal(now, other, sizeof(other));
+	chips_hold(other);
+	zassert_true(wires_json(buf, sizeof(buf), -1) > 0);
+	zassert_not_null(strstr(buf, "\"names\":[\"SPI loopback\",\"\",\"SPI CS\",\"\",\"\",\"\","
+				     "\"\",\"probe\"]"),
+			 "%s", buf);
+
+	/* Cleared: an empty name leaves no record, no pin wired is saved too */
+	wires_name(0, "");
+	wires_name(2, "");
+	wires_name(7, "");
+	none(w);
+	zassert_true(wires_set(w) >= 0);
+	stored(&s);
+	zassert_mem_equal(s.w, w, sizeof(w));
+	zassert_str_equal(s.names[0], "");
+	zassert_str_equal(s.names[7], "");
 }
 
 ZTEST_SUITE(wires, NULL, suite_setup, before, NULL, NULL);
