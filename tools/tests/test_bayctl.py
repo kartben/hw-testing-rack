@@ -467,8 +467,8 @@ class HubLookup(unittest.TestCase):
         self.assertIn("not read its device's USB strings yet", lab.warnings[0])
 
 
-class ZshCompletion(unittest.TestCase):
-    """`bayctl completion zsh`: the script from the parser; `completion bays`: the names it offers."""
+class ShellCompletion(unittest.TestCase):
+    """`bayctl completion zsh|bash`: the scripts from the parser; `completion bays`: the names they offer."""
 
     def test_script(self):
         out = io.StringIO()
@@ -489,6 +489,40 @@ class ZshCompletion(unittest.TestCase):
         if shutil.which("zsh"):
             r = subprocess.run(["zsh", "-n"], input=s, text=True, capture_output=True)
             self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_bash(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(bayctl.main(["completion", "bash"]), 0)
+        s = out.getvalue()
+        self.assertIn("complete -F _bayctl bayctl", s)
+        self.assertIn("['bayctl power']='b c:on,off,cycle,cancel'", s)      # positionals in order
+        self.assertIn("['bayctl row']='c:A,B,C,D c:on,off,cycle'", s)      # no lowercase twins
+        self.assertIn("['bayctl update']='f:*.bin +b'", s)                  # then any number of bays
+        self.assertIn("['bayctl|--lab']='f:*.yaml'", s)
+        self.assertNotIn("power-port", s)
+        self.assertNotIn("--rack", s)
+        # What it completes, with a bash new enough (macOS's own 3.2 is not) and the rack's names stubbed
+        bash = next((b for b in ("/opt/homebrew/bin/bash", "/usr/local/bin/bash", shutil.which("bash"))
+                     if b and subprocess.run([b, "-c", "((BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1] >= 403))"],
+                                             capture_output=True).returncode == 0), None)
+        if bash is None:
+            self.skipTest("no bash 4.3+")
+        with tempfile.TemporaryDirectory() as d:
+            for name in ("lab.yaml", "fw.bin", "notes.txt"):
+                (Path(d) / name).touch()
+            (Path(d) / "sub").mkdir()
+            cases = {"bayctl po": "ports power", "bayctl power ": "A1 A2 A2.1",
+                     "bayctl power A2.1 c": "cycle cancel", "bayctl hub node A2 re": "reset reboot",
+                     "bayctl --lab ": "sub lab.yaml", "bayctl update fw.bin A": "A1 A2 A2.1",
+                     "bayctl power --ms 300 A": "A1 A2 A2.1", "bayctl wire A2 A=1:P1 ": "",
+                     "bayctl power --w": "--when --wait"}
+            for line, want in cases.items():
+                script = (s + "bayctl() { printf 'A1:the whole bay\\nA2:the whole bay\\nA2.1:x\\n'; }\n"
+                          f"COMP_LINE='{line}'; COMP_POINT=${{#COMP_LINE}}; _bayctl 2>/dev/null; "
+                          "echo ${COMPREPLY[*]}")
+                r = subprocess.run([bash, "-c", script], cwd=d, text=True, capture_output=True)
+                self.assertEqual(sorted(r.stdout.split()), sorted(want.split()), line)
 
     def test_bays(self):
         lab = lab_file({"bays": {"B3.1": {"platform": "xiao_esp32c3"}, "B3.2": {"board": "rpi-pico2"},

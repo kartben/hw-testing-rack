@@ -49,6 +49,7 @@
     python tools/bayctl.py mcp                          an MCP server on stdin/stdout: these commands as an AI
                                                         agent's tools, admin ones left out (tools/bayctl_mcp.py)
     python tools/bayctl.py completion zsh               zsh completion: save it as _bayctl in $fpath, or source it
+    python tools/bayctl.py completion bash              bash completion (4.3+): source it, e.g. from ~/.bashrc
 
 A bay with a DATA ×4 board holds up to four boards, sub-slots B3.1 to B3.4 (docs/multi-dut-node.md):
 name one (`power B3.2 cycle`, `attach B3.2 --follow`, `prepare B3.2`, `lease B3.2`) or the whole bay
@@ -1979,10 +1980,16 @@ def _print_control(bay: Bay, r: dict) -> None:
     (_print_port if bay.slot else _print_status)(r)
 
 
-# ------------------------------------------------------------------------- zsh completion
+# ------------------------------------------------------------------------- shell completion (zsh, bash)
 
-ZSH_BAY_DESTS = {"bay", "bays", "target", "reset"}       # what names a bay or a board: completed from the rack
-ZSH_FILE_GLOBS = {"uf2": "*.uf2", "image": "*.bin", "lab": "*.yaml", "file": "*.yaml"}
+COMPLETE_BAY_DESTS = {"bay", "bays", "target", "reset"}   # what names a bay or a board: completed from the rack
+COMPLETE_FILE_GLOBS = {"uf2": "*.uf2", "image": "*.bin", "lab": "*.yaml", "file": "*.yaml"}
+
+
+def _complete_choices(act: argparse.Action) -> list[str]:
+    """An argument's choices, without the lowercase twin of an uppercase one (rows: A, not a)."""
+    ch = [str(c) for c in act.choices if str(c)]
+    return [c for c in ch if not (c.islower() and c.upper() in ch)]
 
 
 def _zsh_q(text: str) -> str:
@@ -1999,13 +2006,12 @@ def _zsh_help(text: str | None, limit: int = 70) -> str:
 
 def _zsh_action(act: argparse.Action) -> str:
     """What completes an argument's value: bay names, choices, files, or nothing (its name shown)."""
-    if act.dest in ZSH_BAY_DESTS:
+    if act.dest in COMPLETE_BAY_DESTS:
         return "_bayctl_bays"
     if act.choices:
-        ch = [str(c) for c in act.choices if str(c)]
-        return "(" + " ".join(c for c in ch if not (c.islower() and c.upper() in ch)) + ")"
+        return "(" + " ".join(_complete_choices(act)) + ")"
     if act.type is Path:
-        glob = ZSH_FILE_GLOBS.get(act.dest)
+        glob = COMPLETE_FILE_GLOBS.get(act.dest)
         return f'_files -g "{glob}"' if glob else "_files"
     return " "
 
@@ -2093,6 +2099,127 @@ else
 fi
 """
     return head + "\n" + "\n\n".join(out) + "\n" + tail
+
+
+def _bash_kind(act: argparse.Action) -> str:
+    """What completes a value, for the bash script: b (bays), c:<choices,...>, f or f:<glob> (files), - (none)."""
+    if act.dest in COMPLETE_BAY_DESTS:
+        return "b"
+    if act.choices:
+        return "c:" + ",".join(_complete_choices(act))
+    if act.type is Path:
+        glob = COMPLETE_FILE_GLOBS.get(act.dest)
+        return f"f:{glob}" if glob else "f"
+    return "-"
+
+
+def _bash_tables(parser: argparse.ArgumentParser, path: str, t: dict[str, dict[str, str]]) -> None:
+    """Per command path: its subcommands, its options, what each option's value is, its positionals in order
+    (+ for one that repeats)."""
+    cmds, opts, args = [], [], []
+    for act in parser._actions:
+        if isinstance(act, argparse._SubParsersAction):
+            helps = {c.dest: c.help for c in act._choices_actions}
+            for n, p in act.choices.items():
+                if helps.get(n) != argparse.SUPPRESS:
+                    cmds.append(n)
+                    _bash_tables(p, f"{path} {n}", t)
+            continue
+        if act.help == argparse.SUPPRESS:
+            continue
+        if act.option_strings:
+            opts += act.option_strings
+            if act.nargs != 0:
+                for o in act.option_strings:
+                    t["vals"][f"{path}|{o}"] = _bash_kind(act)
+            continue
+        kind = _bash_kind(act)
+        if act.nargs in ("*", "+"):
+            args.append("+" + kind)
+        else:
+            args += [kind] * (act.nargs if isinstance(act.nargs, int) else 1)
+    for name, words in (("cmds", cmds), ("opts", opts), ("args", args)):
+        if words:
+            t[name][path] = " ".join(words)
+
+
+def bash_completion(parser: argparse.ArgumentParser) -> str:
+    """The bash completion script (bash 4.3+): source it, or put it in bash-completion's completions/."""
+    t: dict[str, dict[str, str]] = {"cmds": {}, "opts": {}, "vals": {}, "args": {}}
+    _bash_tables(parser, "bayctl", t)
+    tables = []
+    for name, rows in t.items():
+        tables.append(f"declare -gA _bayctl_{name}=(")
+        tables += [f"  [{_zsh_q(k)}]={_zsh_q(v)}" for k, v in rows.items()]
+        tables.append(")")
+    head = """# bash completion for bayctl (tools/bayctl.py), made by `bayctl completion bash`: make it again when bayctl
+# changes.  Bay and board names come from the rack (`bayctl completion bays`), asked once a minute at most.
+# Needs bash 4.3 or later.
+"""
+    body = r"""
+_bayctl_value() {
+  # $1: b (bays), c:<choices,...>, f or f:<glob> (files), - (nothing to offer)
+  case $1 in
+    b)
+      local now
+      printf -v now '%(%s)T' -1
+      if [[ -z ${_bayctl_bay_cache+x} ]] || (( now - ${_bayctl_bay_time:-0} > 60 )); then
+        _bayctl_bay_cache=$(bayctl completion bays 2>/dev/null | cut -d: -f1)
+        _bayctl_bay_time=$now
+      fi
+      COMPREPLY=($(compgen -W "$_bayctl_bay_cache" -- "$cur")) ;;
+    c:*)
+      local words=${1#c:}
+      COMPREPLY=($(compgen -W "${words//,/ }" -- "$cur")) ;;
+    f)
+      compopt -o filenames
+      COMPREPLY=($(compgen -f -- "$cur")) ;;
+    f:*)
+      compopt -o filenames
+      COMPREPLY=($(compgen -d -- "$cur") $(compgen -f -X "!${1#f:}" -- "$cur")) ;;
+  esac
+}
+
+_bayctl() {
+  # The words up to the cursor, split on blanks only (bash's own split cuts A=1:P1 at = and :)
+  local -a words args
+  local line=${COMP_LINE:0:COMP_POINT} path=bayctl npos=0 i w kind
+  read -ra words <<< "$line"
+  [[ $line == *[[:space:]] ]] && words+=("")
+  local cur=${words[-1]}
+  COMPREPLY=()
+  for (( i = 1; i < ${#words[@]} - 1; i++ )); do
+    w=${words[i]}
+    if [[ $w == -* ]]; then
+      [[ $w != *=* && -n ${_bayctl_vals["$path|$w"]+x} ]] && (( i++ ))
+    elif (( npos == 0 )) && [[ " ${_bayctl_cmds[$path]} " == *" $w "* ]]; then
+      path+=" $w"
+    else
+      (( npos++ ))
+    fi
+  done
+  if (( i == ${#words[@]} )); then
+    # the word under the cursor is the value of the option before it
+    _bayctl_value "${_bayctl_vals["$path|${words[-2]}"]}"
+    return
+  fi
+  if [[ $cur == -* ]]; then
+    COMPREPLY=($(compgen -W "${_bayctl_opts[$path]}" -- "$cur"))
+  elif (( npos == 0 )) && [[ -n ${_bayctl_cmds[$path]} ]]; then
+    COMPREPLY=($(compgen -W "${_bayctl_cmds[$path]}" -- "$cur"))
+  else
+    read -ra args <<< "${_bayctl_args[$path]}"
+    kind=${args[npos]}
+    if [[ -z $kind ]] && (( ${#args[@]} )) && [[ ${args[-1]} == +* ]]; then
+      kind=${args[-1]}
+    fi
+    _bayctl_value "${kind#+}"
+  fi
+}
+
+complete -F _bayctl bayctl
+"""
+    return head + "\n" + "\n".join(tables) + "\n" + body
 
 
 def completion_bays(lab_yaml: Path | None, boards_yaml: Path) -> list[str]:
@@ -2252,8 +2379,9 @@ def main(argv: list[str] | None = None) -> int:
     hn.add_argument("target", help="bay position (A1..D15) or CAN node id (0x01..0x3f)")
     hn.add_argument("action", choices=list(HUB_NODE_ACTIONS))
     hsub.add_parser("claim", help="give the hub the admin key (press its BOOT)")
-    p = sub.add_parser("completion", help="zsh completion: save it as _bayctl in $fpath, or source it")
-    p.add_argument("what", choices=["zsh", "bays"], help="zsh: the script; bays: the names it completes")
+    p = sub.add_parser("completion", help="shell completion: zsh (as _bayctl in $fpath, or sourced), bash (sourced)")
+    p.add_argument("what", choices=["zsh", "bash", "bays"],
+                   help="zsh, bash: the script; bays: the names it completes")
     a = ap.parse_args(argv)
 
     warnings: list[str] = []
@@ -2280,7 +2408,10 @@ def main(argv: list[str] | None = None) -> int:
         if a.cmd == "update" and (a.hub or a.all):
             return update_cli(a, {})
         if a.cmd == "completion":
-            print(zsh_completion(ap) if a.what == "zsh" else "\n".join(completion_bays(a.lab, a.boards)))
+            if a.what == "bays":
+                print("\n".join(completion_bays(a.lab, a.boards)))
+            else:
+                print(zsh_completion(ap) if a.what == "zsh" else bash_completion(ap))
             return 0
         if a.cmd == "mcp":
             import bayctl_mcp
