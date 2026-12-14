@@ -106,7 +106,7 @@ async function load() {
 /* A port's board: its icon and name, else its USB device's name; tap to name it */
 function who(sl) {
   const b = boardOf(sl);
-  const text = b.nick ? `${b.badge}${esc(b.nick)}` : `${b.badge ?? ""}<span class="board">${esc(b.name || "")}</span>`;
+  const text = b.nick ? `${b.badge}<span class="nick">${esc(b.nick)}</span>` : `${b.badge ?? ""}<span class="board">${esc(b.name || "")}</span>`;
   return b.port == null ? `<span class="bnick">${text}</span>`
     : `<button type="button" class="bnick${b.nick ? "" : " unnamed"}" data-nick="${b.port}" title="Name and icon">${text}</button>`;
 }
