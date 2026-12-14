@@ -237,20 +237,28 @@ $ python tools/bayctl.py release A2.1
 
 The coordinator, the exporter and the power server run on the host that
 attaches the boards, and listen on 127.0.0.1 only.  Clients reach them over
-SSH.  On that host:
+SSH.  They all restart by themselves, at boot too.  On that host:
 
-1. **Leases.**  Lease the boards to the host for as long as it exports them
-   (`bayctl lease A2.1 --for 30d`).  Clients reserve a board by acquiring its
-   place.
-2. **bayctl's environment.**  The commands below run bayctl through one
-   command, here the `~/.local/bin/bayctl` wrapper, which reads
-   `~/.config/bayctl/env`.  Its environment needs `BAYCTL_USBIP` when
-   `usbip` runs in a container, `ZEPHYR_BASE`, and the runners' tools on
-   `PATH`.
-3. **Power.**  `bayctl power-server` serves PDUDaemon's HTTP API on
+1. **bayctl's environment.**  The services, and the flashes clients run over
+   SSH, call bayctl through
+   [`tools/labgrid-host/bayctl-labgrid`](../tools/labgrid-host/bayctl-labgrid),
+   installed as `~/.local/bin/bayctl-labgrid`.  It reads
+   `~/.config/bayctl/labgrid.env`, which sets `BAYCTL_USBIP` when `usbip`
+   runs in a container, `ZEPHYR_BASE`, and a `PATH` with `bayctl` and the
+   runners' tools.
+2. **Power.**  `bayctl power-server` serves PDUDaemon's HTTP API on
    127.0.0.1:16421.  Power on runs `bayctl prepare`; a cycle runs
-   `prepare --power-cycle`.  Keep it running, for example as a systemd user
-   service.
+   `prepare --power-cycle`.  It runs as a systemd user service:
+
+   ```console
+   $ cp tools/labgrid-host/bayctl-power-server.service ~/.config/systemd/user/
+   $ systemctl --user enable --now bayctl-power-server
+   $ loginctl enable-linger        # user services start at boot
+   ```
+
+3. **Leases.**  A place keeps other labgrid clients off its board, not other
+   bayctl users.  To keep them off too, lease the board to this host
+   (`bayctl lease A2.1 --for 7d`).
 4. **Coordinator and dashboard.**  These come from
    [labgrid-plugins](https://github.com/tfcollins/labgrid-plugins).  Copy
    [`tools/labgrid-host/dashboard.local.yml`](../tools/labgrid-host/dashboard.local.yml)
@@ -264,7 +272,7 @@ SSH.  On that host:
 
    ```console
    $ docker build -t rack-labgrid-exporter -f tools/labgrid-host/exporter.Dockerfile tools/labgrid-host
-   $ bayctl export labgrid-exporter -o ~/labgrid/exporter.yaml
+   $ bayctl-labgrid export labgrid-exporter -o ~/labgrid/exporter.yaml
    $ docker run -d --name rack-labgrid-exporter --restart unless-stopped --privileged --net=host \
        -v /dev:/dev -v /run/udev:/run/udev:ro -v ~/labgrid/exporter.yaml:/exporter.yaml:ro \
        rack-labgrid-exporter -c 127.0.0.1:20408 -n rack /exporter.yaml
@@ -276,15 +284,16 @@ SSH.  On that host:
    [`contrib/sync-places.py`](https://github.com/labgrid-project/labgrid/blob/master/contrib/sync-places.py):
 
    ```console
-   $ bayctl export labgrid-places -o places.yaml
+   $ bayctl-labgrid export labgrid-places -o places.yaml
    $ LG_COORDINATOR=127.0.0.1:20408 ~/labgrid-venv/bin/python sync-places.py sync places.yaml
    ```
 
 7. **The clients' environment**, which needs the host's SSH name as the
-   clients know it:
+   clients know it, and the wrapper's absolute path:
 
    ```console
-   $ bayctl export labgrid --remote zephyrbox --bayctl ~/.local/bin/bayctl --flash-attempts 3 -o rack-remote.yaml
+   $ bayctl-labgrid export labgrid --remote zephyrbox --bayctl $HOME/.local/bin/bayctl-labgrid \
+       --west ~/zephyrproject/.venv/bin/west --flash-attempts 3 -o rack-remote.yaml
    ```
 
 Regenerate the exporter's configuration, the places and the clients'

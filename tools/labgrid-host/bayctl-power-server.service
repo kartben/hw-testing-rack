@@ -1,0 +1,14 @@
+# bayctl power-server as a systemd user service (docs/ci.md, labgrid).  Install it in
+# ~/.config/systemd/user/, then: systemctl --user enable --now bayctl-power-server;
+# loginctl enable-linger starts it at boot.
+[Unit]
+Description=bayctl power-server: the rack's power for labgrid
+After=network-online.target
+
+[Service]
+ExecStart=%h/.local/bin/bayctl-labgrid power-server
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

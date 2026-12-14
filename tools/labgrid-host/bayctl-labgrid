@@ -1,0 +1,7 @@
+#!/bin/sh
+# bayctl with the environment labgrid's services need on the host that attaches the boards (docs/ci.md,
+# labgrid): power-server, and the flashes clients run over SSH.  Install it as ~/.local/bin/bayctl-labgrid;
+# ~/.config/bayctl/labgrid.env sets BAYCTL_USBIP (usbip in a container), ZEPHYR_BASE, and the PATH with
+# bayctl and the runners' tools.
+[ -r "$HOME/.config/bayctl/labgrid.env" ] && . "$HOME/.config/bayctl/labgrid.env"
+exec bayctl "$@"
