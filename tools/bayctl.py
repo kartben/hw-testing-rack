@@ -13,9 +13,13 @@
     python tools/bayctl.py attach B3 [--show] [--follow]   Linux: usbip attach, list the new /dev/serial/by-id
     python tools/bayctl.py detach B3
     python tools/bayctl.py prepare B3 [--power-cycle] [--lease 30m]   what a test runner needs before flashing
+    python tools/bayctl.py flash B3 BUILD_DIR [--west W] [--copy]   prepare, then west flash with the board's runner and probe
     python tools/bayctl.py pty B3                       stdin/stdout <-> the AUX UART (twister serial_pty)
     python tools/bayctl.py hwmap -o rack-map.yaml       Zephyr twister hardware map + per-bay pre-scripts, from the rack
     python tools/bayctl.py export labgrid|pdudaemon     configuration for labgrid / LAVA's PDUDaemon
+    python tools/bayctl.py export labgrid-exporter|labgrid-places, export labgrid --remote HOST
+                                                        a labgrid coordinator's exporter, places and clients
+    python tools/bayctl.py power-server                 PDUDaemon's HTTP API: power (and attach) boards for labgrid
     python tools/bayctl.py export lab [-o FILE]         the board targets the nodes hold, as lab.yaml entries (backup)
     python tools/bayctl.py import lab FILE [B3 ...]     write such entries back to the nodes (PUT /api/ports/<n>/board)
     python tools/bayctl.py lease B3 [--for 1h] [--note TEXT]    reserve the bay for this host
@@ -982,6 +986,158 @@ def prepare(bay: Bay, power_cycle: bool = False, timeout: float = 30.0) -> str |
     return serial if bay.console.startswith("usb") else None
 
 
+# ------------------------------------------------------------------------- flashing a build (bayctl flash)
+
+def cmake_cache(build: Path) -> dict[str, str]:
+    """A build directory's CMakeCache.txt entries, NAME -> value ({}: none)."""
+    try:
+        text = (build / "CMakeCache.txt").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return {}
+    return {m[1]: m[2] for m in re.finditer(r"^([A-Za-z_][\w.+-]*):[A-Z_]+=(.*)$", text, re.M)}
+
+
+def zephyr_sdk(prefer: str = "") -> Path | None:
+    """This host's Zephyr SDK: ZEPHYR_SDK_INSTALL_DIR, else one CMake's package registry names (the SDK's setup
+    registers it), the one named `prefer` (zephyr-sdk-1.0.1) first."""
+    env = os.environ.get("ZEPHYR_SDK_INSTALL_DIR")
+    if env and Path(env).is_dir():
+        return Path(env)
+    reg = Path.home() / ".cmake" / "packages" / "Zephyr-sdk"
+    found = []
+    for f in sorted(reg.iterdir()) if reg.is_dir() else []:
+        try:
+            sdk = Path(f.read_text(encoding="utf-8").strip()).parent        # it names <sdk>/cmake
+        except OSError:
+            continue
+        if sdk.is_dir():
+            found.append(sdk)
+    found.sort(key=lambda d: d.name != prefer)
+    return found[0] if found else None
+
+
+def host_tool(name: str, sdk: Path | None) -> str | None:
+    """A host tool by its file name (openocd, arm-zephyr-eabi-gdb): the Zephyr SDK's, else the one on PATH."""
+    if sdk:
+        for pattern in (f"hosttools/sysroots/*/usr/bin/{name}", f"gnu/*/bin/{name}", f"*/bin/{name}"):
+            hits = sorted(sdk.glob(pattern))
+            if hits:
+                return str(hits[0])
+    return shutil.which(name)
+
+
+def relocate_build(build: Path, zephyr_base: Path, sdk: Path | None = None) -> list[str]:
+    """Point a build directory copied from another host at this one, for `west flash --no-rebuild`: its own
+    path and its west workspace's (the parent of ZEPHYR_BASE) in CMakeCache.txt, domains.yaml and
+    runners.yaml, then runners.yaml's host tools (openocd, its scripts, gdb) that are not here: the Zephyr SDK's,
+    else from PATH.  Rewrites the copy; returns what it changed."""
+    build = build.resolve()
+    caches = [build, *(f.parent for f in sorted(build.glob("*/CMakeCache.txt")))]
+    cache = next((c for c in map(cmake_cache, caches) if c.get("ZEPHYR_BASE")), {})
+    their_build = cmake_cache(build).get("CMAKE_CACHEFILE_DIR")
+    if not their_build or not cache:
+        raise BayError(f"{build}: no CMakeCache.txt naming ZEPHYR_BASE: not a Zephyr build directory")
+    subs = {their_build: str(build), str(Path(cache["ZEPHYR_BASE"]).parent): str(zephyr_base.resolve().parent)}
+    if sdk and cache.get("ZEPHYR_SDK_INSTALL_DIR"):
+        subs[cache["ZEPHYR_SDK_INSTALL_DIR"]] = str(sdk)
+    subs = {a: b for a, b in subs.items() if a != b and a not in ("", "/")}
+    pattern = re.compile("|".join(re.escape(a) + r"(?![\w.+-])" for a in sorted(subs, key=len, reverse=True)))
+    notes = [f"{a} -> {b}" for a, b in subs.items()]
+    files = [build / "domains.yaml", *(c / "CMakeCache.txt" for c in caches), *build.glob("**/zephyr/runners.yaml")]
+    for f in dict.fromkeys(files):
+        if subs and f.is_file():
+            text = f.read_text(encoding="utf-8", errors="replace")
+            f.write_text(pattern.sub(lambda m: subs[m[0]], text), encoding="utf-8")
+    for f in build.glob("**/zephyr/runners.yaml"):
+        doc = yaml.safe_load(f.read_text(encoding="utf-8")) or {}
+        cfg, changed = doc.get("config") or {}, False
+        for key in ("openocd", "gdb"):
+            tool = cfg.get(key)
+            if tool and Path(tool).exists():
+                continue
+            if not tool and not (key == "openocd" and "openocd" in (doc.get("runners") or [])):
+                continue                # none needed (a build host without OpenOCD names none: find one here)
+            name = Path(tool).name if tool else key
+            here = host_tool(name, sdk)
+            if here:
+                cfg[key], changed = here, True
+                notes.append(f"{key}: {here}")
+            else:
+                notes.append(f"{key}: no {name} here")
+        doc["config"] = cfg
+        search = list(cfg.get("openocd_search") or [])
+        kept = [d for d in search if Path(d).is_dir()]
+        if cfg.get("openocd"):          # its own scripts, which an SDK's OpenOCD is not built to find
+            ours = Path(cfg["openocd"]).parent.parent / "share" / "openocd" / "scripts"
+            if ours.is_dir() and str(ours) not in kept:
+                kept.append(str(ours))
+        if kept != search:
+            cfg["openocd_search"], changed = kept, True
+            notes.append(f"openocd_search: {', '.join(kept) or 'none'}")
+        if changed:
+            f.write_text(yaml.safe_dump(doc, sort_keys=False), encoding="utf-8")
+    return notes
+
+
+def flash_command(bay: Bay, build: Path, west: str = "west") -> list[str]:
+    """`west flash` for a build directory, through the board's runner and probe (export labgrid's, twister's)."""
+    if bay.role:
+        raise BayError(f"{bay.id}: the bay's {bay.role}: nothing to flash")
+    if not bay.runner:
+        raise BayError(f"{bay.id}: no runner: set the board's target (bayctl target {bay.id} ...)")
+    if not (build / "CMakeCache.txt").is_file():
+        raise BayError(f"{build}: not a build directory (no CMakeCache.txt)")
+    return [*shlex.split(west), "flash", "--no-rebuild", "-d", str(build),
+            *west_flash_args(bay.runner, flash_id(bay), bay.product)]
+
+
+def power_request(path: str) -> list[str] | None:
+    """PDUDaemon's HTTP request (/power/control/on|off|reboot?hostname=PDU&port=N) as bayctl arguments: on and
+    reboot attach the board to this host.  None: not one."""
+    from urllib.parse import parse_qs, urlsplit
+    url = urlsplit(path)
+    m = re.fullmatch(r"/power/control/(on|off|reboot)", url.path)
+    q = parse_qs(url.query)
+    port = (q.get("port") or [""])[0]
+    if not m or not port.isdigit() or (q.get("hostname") or [PDU_NAME])[0] != PDU_NAME:
+        return None
+    action = {"on": "on", "off": "off", "reboot": "cycle"}[m[1]]
+    return ["power-port", port, action] + (["--attach"] if action != "off" else [])
+
+
+def power_server(listen: str, bayctl: list[str]) -> None:
+    """Serve PDUDaemon's HTTP API, for labgrid's PDUDaemonDriver and LAVA's pduclient: each request runs
+    `bayctl power-port` (`bayctl` is the command for it), one at a time per port; 500 and its output when it fails."""
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    host, _, port = listen.rpartition(":")
+    locks: dict[str, threading.Lock] = {}
+    guard = threading.Lock()
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            args = power_request(self.path)
+            if args is None:
+                return self.reply(400, f"GET /power/control/on|off|reboot?hostname={PDU_NAME}&port=N\n")
+            with guard:
+                lock = locks.setdefault(args[1], threading.Lock())
+            with lock:
+                r = subprocess.run([*bayctl, *args], capture_output=True, text=True)
+            self.reply(200 if r.returncode == 0 else 500, r.stdout + r.stderr)
+
+        def reply(self, code: int, text: str) -> None:
+            body = text.encode()
+            self.send_response(code)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+    server = ThreadingHTTPServer((host or "127.0.0.1", int(port)), Handler)
+    print(f"bayctl power-server: http://{listen}/power/control/on|off|reboot?hostname={PDU_NAME}&port=N",
+          flush=True)
+    server.serve_forever()
+
+
 # ------------------------------------------------------------------------- consoles
 
 def pty_bridge(bay: Bay) -> None:
@@ -1828,6 +1984,14 @@ def pdu_bays(bays: dict[str, Bay]) -> list[Bay]:
     return [b for b in bays.values() if not b.vacant]
 
 
+def pdu_bay(bays: dict[str, Bay], port: int) -> Bay:
+    """The board at a PDU port (1-based, pdu_bays' order)."""
+    order = pdu_bays(bays)
+    if not 1 <= port <= len(order):
+        raise BayError(f"port {port}: the rack has {len(order)} boards under test")
+    return order[port - 1]
+
+
 def west_flash_args(runner: str | None, board_id: str | None, product: str | None = None) -> list[str]:
     """The `west flash` arguments that pick a board's runner and probe, as twister builds them from a hardware
     map entry (twisterlib handlers.py), but `adapter serial` for any OpenOCD probe (OpenOCD 0.12's one command
@@ -1883,37 +2047,95 @@ def labgrid_console(bay: Bay) -> dict:
     return {"RawSerialPort": {"port": bay.serial, "speed": bay.baud}} if bay.serial else {}
 
 
-def export_labgrid(bays: dict[str, Bay], python: str, bayctl: str, lab: Path | None = None,
-                   west: str = "west", attempts: int = 1) -> tuple[dict, list[str]]:
-    """A labgrid environment for the host that attaches the boards (the CI host, as hwmap's map is): one target
-    per board, its power (on: `bayctl prepare`, powered and attached here), its console and its flashing
-    (bayctl_labgrid.py's WestFlashDriver, `attempts` tries).  Returns (environment, warnings)."""
-    run = f"{shlex.quote(python)} {shlex.quote(bayctl)}" + (f" --lab {shlex.quote(str(lab))}" if lab else "")
+PDU_NAME = "hw-testing-rack"                 # export pdudaemon's PDU, and power-server's
+
+
+def place_name(bay: Bay) -> str:
+    """A board's labgrid place (and the exporter's resource group): a1-6 for A1.6."""
+    return bay.id.lower().replace(".", "-")
+
+
+def export_labgrid(bays: dict[str, Bay], run: str, west: str | None = None, attempts: int = 1,
+                   remote: str | None = None) -> tuple[dict, list[str]]:
+    """A labgrid environment: one target per board, bay-a1-6 for A1.6.  `run` is the command that runs bayctl
+    on the host that attaches the boards.  Local (the environment is for that host): power through
+    ExternalPowerDriver (on: `bayctl prepare`, powered and attached here), its console, and flashing with
+    bayctl_labgrid.py's WestFlashDriver (`bayctl flash`, `attempts` tries).  `remote` (the SSH name of that
+    host): the board's place on the coordinator (RemotePlace), its power through `bayctl power-server`
+    (PDUDaemonDriver), the console its exporter shares, and WestFlashDriver copying the build there.
+    Returns (environment, warnings)."""
     targets, warnings = {}, []
     for bay in pdu_bays(bays):
-        if bay.role:                    # the analyzer: its power only
-            drivers: dict = {"ExternalPowerDriver": {"cmd_on": f"{run} power {bay.id} on",
-                                                     "cmd_off": f"{run} power {bay.id} off",
-                                                     "cmd_cycle": f"{run} power {bay.id} cycle"}}
-            targets[f"bay-{bay.id.lower().replace('.', '-')}"] = {"resources": {}, "drivers": drivers}
+        name = f"bay-{place_name(bay)}"
+        if remote:
+            resources: dict = {"RemotePlace": {"name": place_name(bay)}}
+            drivers: dict = {"PDUDaemonDriver": {}}
+            if bay.role:
+                targets[name] = {"resources": resources, "drivers": drivers}
+                continue
+            console = labgrid_console(bay)
+        elif bay.role:                  # the analyzer: its power only
+            drivers = {"ExternalPowerDriver": {"cmd_on": f"{run} power {bay.id} on",
+                                               "cmd_off": f"{run} power {bay.id} off",
+                                               "cmd_cycle": f"{run} power {bay.id} cycle"}}
+            targets[name] = {"resources": {}, "drivers": drivers}
             continue
-        drivers = {"ExternalPowerDriver": {"cmd_on": f"{run} prepare {bay.id}",
-                                           "cmd_off": f"{run} power {bay.id} off",
-                                           "cmd_cycle": f"{run} prepare {bay.id} --power-cycle"}}
-        res = labgrid_console(bay)
-        if res:
+        else:
+            drivers = {"ExternalPowerDriver": {"cmd_on": f"{run} prepare {bay.id}",
+                                               "cmd_off": f"{run} power {bay.id} off",
+                                               "cmd_cycle": f"{run} prepare {bay.id} --power-cycle"}}
+            resources = console = labgrid_console(bay)
+        if console:
             drivers["SerialDriver"] = {}
         else:
             warnings.append(f"bay {bay.id}: {_no_console(bay, 'run the export again')}")
-        drivers["WestFlashDriver"] = {"prepare": f"{run} prepare {bay.id}", "west": west,
-                                      "args": west_flash_args(bay.runner, flash_id(bay), bay.product)}
+        flash = f"{run} flash {bay.id}" + (f" --west {shlex.quote(west)}" if west else "")
+        drivers["WestFlashDriver"] = {"command": flash}
+        if remote:
+            drivers["WestFlashDriver"]["host"] = remote
         if attempts > 1:
             drivers["WestFlashDriver"]["attempts"] = attempts
-        targets[f"bay-{bay.id.lower().replace('.', '-')}"] = {"resources": res, "drivers": drivers}
+        targets[name] = {"resources": resources, "drivers": drivers}
     if not targets:
         raise BayError("no board in the rack: no node answered, and config/lab.yaml names none")
-    imports = [str(Path(bayctl).resolve().parent / "bayctl_labgrid.py")]
+    # remote: the clients import it from their own checkout (PYTHONPATH=tools; the example tests do it)
+    imports = ["bayctl_labgrid"] if remote else [str(Path(__file__).resolve().parent / "bayctl_labgrid.py")]
     return {"imports": imports, "targets": targets}, warnings
+
+
+def export_labgrid_exporter(bays: dict[str, Bay], power: str = "127.0.0.1:16421") -> tuple[dict, list[str]]:
+    """labgrid-exporter's configuration for the host that attaches the boards: a resource group per board, named
+    as its place, with its console (a USB one is shared over ser2net) and its power, a PDUDaemonPort on
+    `bayctl power-server` at `power` (as that host reaches it), numbered as power-port's.  Returns (it, warnings)."""
+    groups, warnings = {}, []
+    for i, bay in enumerate(pdu_bays(bays), 1):
+        group = {"PDUDaemonPort": {"host": power, "pdu": PDU_NAME, "index": i}}
+        if not bay.role:
+            console = labgrid_console(bay)
+            if console:
+                group.update(console)
+            else:
+                warnings.append(f"bay {bay.id}: {_no_console(bay, 'run the export again')}")
+        groups[place_name(bay)] = group
+    if not groups:
+        raise BayError("no board in the rack: no node answered, and config/lab.yaml names none")
+    return groups, warnings
+
+
+def export_labgrid_places(bays: dict[str, Bay]) -> dict:
+    """The coordinator's places, one per board, in the form labgrid's contrib/sync-places.py reads: each
+    matches its exporter group, with its bay and its Zephyr target (or role) as tags."""
+    places = {}
+    for bay in pdu_bays(bays):
+        tags = {"bay": bay.id}
+        if bay.role:
+            tags["role"] = bay.role
+        elif bay.platform:
+            tags["board"] = bay.platform
+        places[place_name(bay)] = {"matches": [f"*/{place_name(bay)}/*"], "tags": tags}
+    if not places:
+        raise BayError("no board in the rack: no node answered, and config/lab.yaml names none")
+    return {"places": places}
 
 
 def export_pdudaemon(bays: dict[str, Bay], python: str, bayctl: str) -> dict:
@@ -1921,9 +2143,9 @@ def export_pdudaemon(bays: dict[str, Bay], python: str, bayctl: str) -> dict:
     run = f"{python} {bayctl}"
     return {
         "daemon": {"hostname": "0.0.0.0", "port": 16421, "listener": "http", "logging_level": "INFO"},
-        "pdus": {"hw-testing-rack": {"driver": "localcmdline",
-                                     "cmd_on": f"{run} power-port %d on",
-                                     "cmd_off": f"{run} power-port %d off"}},
+        "pdus": {PDU_NAME: {"driver": "localcmdline",
+                            "cmd_on": f"{run} power-port %d on",
+                            "cmd_off": f"{run} power-port %d off"}},
         "_ports": {i + 1: bay.id for i, bay in enumerate(pdu_bays(bays))},
     }
 
@@ -2345,6 +2567,7 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("power-port", help=argparse.SUPPRESS)       # PDUDaemon: port number instead of bay id
     p.add_argument("port", type=int)
     p.add_argument("action", choices=["on", "off", "cycle"])
+    p.add_argument("--attach", action="store_true", help="on, cycle: as prepare, the board attached to this host")
     p = sub.add_parser("reset", help="pulse the DUT's RESET line (AUX)")
     p.add_argument("bay")
     p.add_argument("--ms", type=int, default=100)
@@ -2366,6 +2589,19 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--power-cycle", action="store_true")
     p.add_argument("--timeout", type=float, default=30.0)
     p.add_argument("--lease", metavar="DURATION", help="reserve (or renew) the bay for this host first: 30m, 2h")
+    p = sub.add_parser("flash", help="flash a Zephyr build directory through the board's runner and probe")
+    p.add_argument("bay")
+    p.add_argument("build_dir", type=Path)
+    p.add_argument("--west", default="west", help="the west command (default: from PATH)")
+    p.add_argument("--zephyr-base", type=Path, default=None,
+                   help="this host's Zephyr (default: ZEPHYR_BASE); west finds its workspace from it")
+    p.add_argument("--copy", action="store_true",
+                   help="the build directory is a copy from another host: point it at this host's workspace and "
+                        "tools first (rewrites it)")
+    p.add_argument("--no-prepare", action="store_true", help="the board is already on and attached here")
+    p = sub.add_parser("power-server", help="PDUDaemon's HTTP API for labgrid and LAVA: on and reboot attach "
+                                            "the board to this host")
+    p.add_argument("--listen", default="127.0.0.1:16421", metavar="HOST:PORT")
     sub.add_parser("pty", help="stdin/stdout to the AUX UART (twister serial_pty)").add_argument("bay")
     p = sub.add_parser("hwmap", help="twister hardware map and per-bay pre-scripts, from the rack")
     p.add_argument("-o", "--out", type=Path, default=Path("rack-map.yaml"))
@@ -2375,9 +2611,17 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--lease", metavar="DURATION",
                    help="each test reserves its bay for this long (pre-script) and releases it (post-script)")
     p = sub.add_parser("export", help="labgrid or PDUDaemon configuration, or the nodes' targets (lab)")
-    p.add_argument("what", choices=["labgrid", "pdudaemon", "lab"])
+    p.add_argument("what", choices=["labgrid", "labgrid-exporter", "labgrid-places", "pdudaemon", "lab"])
     p.add_argument("--python", default=sys.executable or "python3", help="the Python that runs bayctl")
-    p.add_argument("--west", default="west", help="labgrid: the west command that flashes (default: from PATH)")
+    p.add_argument("--bayctl", metavar="COMMAND",
+                   help="labgrid: the command that runs bayctl on the host that attaches the boards (default: "
+                        "--python and this file)")
+    p.add_argument("--west", default=None, help="labgrid: the west command that flashes there (default: from PATH)")
+    p.add_argument("--remote", metavar="HOST",
+                   help="labgrid: an environment for the coordinator's clients; HOST is the SSH name of the host "
+                        "that attaches the boards, where builds are copied to be flashed")
+    p.add_argument("--power", default="127.0.0.1:16421", metavar="HOST:PORT",
+                   help="labgrid-exporter: where the exporter's host reaches `bayctl power-server`")
     p.add_argument("--flash-attempts", type=int, default=1, metavar="N",
                    help="labgrid: tries per flash (an ended USB/IP session fails one)")
     p.add_argument("-o", "--out", type=Path, default=None, help="write it there (default: stdout)")
@@ -2504,6 +2748,10 @@ def main(argv: list[str] | None = None) -> int:
         if a.cmd == "mcp":
             import bayctl_mcp
             return bayctl_mcp.serve(a.lab, a.boards, a.rack)
+        if a.cmd == "power-server":
+            power_server(a.listen, [sys.executable or "python3", str(Path(__file__).resolve()), "--lab", str(a.lab),
+                                    "--boards", str(a.boards), "--rack", str(a.rack)])
+            return 0
         bays = load_bays(a.lab, a.boards, names=_names(a), warnings=warnings)
         _say(warnings)
         bayctl = str(Path(__file__).resolve())
@@ -2550,14 +2798,12 @@ def main(argv: list[str] | None = None) -> int:
         elif a.cmd == "ports":
             for port in node_ports(node_bay(bays, a.bay)):
                 _print_port(port)
+        elif a.cmd == "power-port" and a.attach and a.action != "off":
+            bay = pdu_bay(bays, a.port)
+            prepare(bay, a.action == "cycle")
+            print(f"{bay.id}: {'power-cycled' if a.action == 'cycle' else 'on'}, attached to this host")
         elif a.cmd in ("power", "power-port"):
-            if a.cmd == "power-port":
-                order = pdu_bays(bays)
-                if not 1 <= a.port <= len(order):
-                    raise BayError(f"port {a.port}: the rack has {len(order)} boards under test")
-                targets = [order[a.port - 1]]
-            else:
-                targets = dut_targets(bays, a.bay, analyzers=True)
+            targets = [pdu_bay(bays, a.port)] if a.cmd == "power-port" else dut_targets(bays, a.bay, analyzers=True)
             body = {"action": a.action}
             if a.action == "cycle":
                 body["ms"] = getattr(a, "ms", 1000)
@@ -2615,6 +2861,22 @@ def main(argv: list[str] | None = None) -> int:
             if a.lease:
                 lease(bay, duration(a.lease), "bayctl prepare")
             prepare(bay, a.power_cycle, a.timeout)
+        elif a.cmd == "flash":
+            bay = get_bay(bays, a.bay)
+            build = a.build_dir.resolve()
+            cmd = flash_command(bay, build, a.west)
+            zephyr = a.zephyr_base or (Path(os.environ["ZEPHYR_BASE"]) if os.environ.get("ZEPHYR_BASE") else None)
+            env = dict(os.environ, **({"ZEPHYR_BASE": str(zephyr)} if zephyr else {}))
+            if a.copy:
+                if not zephyr:
+                    raise BayError("--copy: no Zephyr here to point the build at: set ZEPHYR_BASE or --zephyr-base")
+                sdk = zephyr_sdk(Path(cmake_cache(build).get("ZEPHYR_SDK_INSTALL_DIR", "")).name)
+                for note in relocate_build(build, zephyr, sdk):
+                    print(f"{build.name}: {note}")
+            if not a.no_prepare:
+                prepare(bay)
+            print("+ " + shlex.join(cmd), flush=True)
+            return subprocess.run(cmd, env=env).returncode
         elif a.cmd == "pty":
             bay = get_bay(bays, a.bay)
             if bay.slot:
@@ -2642,9 +2904,19 @@ def main(argv: list[str] | None = None) -> int:
                 ports = doc.pop("_ports")
                 print("# PDUDaemon ports: " + ", ".join(f"{p}={b}" for p, b in ports.items()), file=sys.stderr)
                 text = json.dumps(doc, indent=2) + "\n"
+            elif a.what == "labgrid-places":
+                doc = export_labgrid_places(bays)
+                text = ("# bayctl export labgrid-places, for labgrid's contrib/sync-places.py: regenerate rather "
+                        "than edit.\n" + yaml.safe_dump(doc, sort_keys=False))
+            elif a.what == "labgrid-exporter":
+                doc, warnings = export_labgrid_exporter(bays, a.power)
+                _say(warnings)
+                text = ("## bayctl export labgrid-exporter, for labgrid-exporter on this host: regenerate rather "
+                        "than edit (## : a comment in this Jinja2 template).\n" + yaml.safe_dump(doc, sort_keys=False))
             else:
-                doc, warnings = export_labgrid(bays, a.python, bayctl, a.lab.resolve() if a.lab.exists() else None,
-                                               a.west, a.flash_attempts)
+                run = a.bayctl or (f"{shlex.quote(a.python)} {shlex.quote(bayctl)}"
+                                   + (f" --lab {shlex.quote(str(a.lab.resolve()))}" if a.lab.exists() else ""))
+                doc, warnings = export_labgrid(bays, run, a.west, a.flash_attempts, a.remote)
                 _say(warnings)
                 text = ("# Generated by tools/bayctl.py export labgrid: regenerate rather than edit.\n"
                         + yaml.safe_dump(doc, sort_keys=False))
@@ -2685,7 +2957,7 @@ def main(argv: list[str] | None = None) -> int:
 
 def _names(a: argparse.Namespace) -> list[str] | None:
     """The bays a command names (their nodes are the ones to ask); None: the whole rack."""
-    if a.cmd in ("list", "hwmap", "export", "power-port"):
+    if a.cmd in ("list", "hwmap", "export", "power-port", "power-server"):
         return None
     if a.cmd == "access":
         return [a.bay] if a.access_cmd in ("show", "kick") else (a.bays or None)

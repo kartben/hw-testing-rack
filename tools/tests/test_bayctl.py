@@ -27,7 +27,9 @@ import tempfile
 import threading
 import time
 import unittest
+import urllib.error
 import urllib.request
+from dataclasses import replace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest import mock
@@ -203,8 +205,108 @@ class ByIdName(unittest.TestCase):
         self.assertIsNone(bayctl.family_of("qemu_x86", None, families))
 
 
+def flash_args(bay: bayctl.Bay) -> list[str]:
+    """`bayctl flash`'s west arguments for a board, after `west flash --no-rebuild -d BUILD`."""
+    with tempfile.TemporaryDirectory() as tmp:
+        (Path(tmp) / "CMakeCache.txt").write_text("")
+        return bayctl.flash_command(bay, Path(tmp))[5:]
+
+
 class Labgrid(unittest.TestCase):
-    """What the labgrid environment says per board: the west flash arguments, the USB console's udev match."""
+    """What the labgrid environment says per board: the west flash arguments, the USB console's udev match,
+    a build copied from another host, PDUDaemon's requests."""
+
+    def test_flash_command(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            build = Path(tmp)
+            board = bayctl.Bay(id="A1.6", board="", slot=6, platform="az3166_iotdevkit", runner="openocd",
+                               probe_id="066FFF48")
+            with self.assertRaisesRegex(bayctl.BayError, "not a build directory"):
+                bayctl.flash_command(board, build)
+            (build / "CMakeCache.txt").write_text("")
+            self.assertEqual(bayctl.flash_command(board, build, "/ws/.venv/bin/west"),
+                             ["/ws/.venv/bin/west", "flash", "--no-rebuild", "-d", str(build), "--runner", "openocd",
+                              "--", "--cmd-pre-init", "adapter serial 066FFF48"])
+            with self.assertRaisesRegex(bayctl.BayError, "no runner"):
+                bayctl.flash_command(replace(board, runner=None), build)
+            with self.assertRaisesRegex(bayctl.BayError, "nothing to flash"):
+                bayctl.flash_command(replace(board, role="analyzer"), build)
+
+    def test_relocate_build(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp).resolve()
+            ws, sdk = tmp / "ws", tmp / "sdk"
+            (ws / "zephyr/boards/st/az3166").mkdir(parents=True)
+            usr = sdk / "hosttools/sysroots/x86_64-pokysdk-linux/usr"
+            (usr / "share/openocd/scripts").mkdir(parents=True)
+            (usr / "bin").mkdir()
+            (usr / "bin/openocd").write_text("")
+            gdb = sdk / "gnu/arm-zephyr-eabi/bin/arm-zephyr-eabi-gdb"
+            gdb.parent.mkdir(parents=True)
+            gdb.write_text("")
+            build = tmp / "copy/build"                                  # as the client built it, on a Mac
+            (build / "zephyr").mkdir(parents=True)
+            (build / "CMakeCache.txt").write_text(
+                "CMAKE_CACHEFILE_DIR:INTERNAL=/Users/me/zp/build-a16\nZEPHYR_BASE:PATH=/Users/me/zp/zephyr\n"
+                "ZEPHYR_SDK_INSTALL_DIR:PATH=/Users/me/zephyr-sdk-1.0.1\nOTHER:PATH=/Users/me/zp2/x\n")
+            (build / "zephyr/runners.yaml").write_text(yaml.safe_dump({"runners": ["openocd"], "config": {
+                "board_dir": "/Users/me/zp/zephyr/boards/st/az3166", "elf_file": "zephyr.elf",
+                "openocd": "/nonexistent/homebrew/bin/openocd",
+                "openocd_search": ["/nonexistent/homebrew/share/openocd/scripts"],
+                "gdb": "/Users/me/zephyr-sdk-1.0.1/gnu/arm-zephyr-eabi/bin/arm-zephyr-eabi-gdb"}}))
+            (build / "mcuboot/zephyr").mkdir(parents=True)              # a domain built without OpenOCD there
+            (build / "mcuboot/zephyr/runners.yaml").write_text(yaml.safe_dump({"runners": ["openocd", "jlink"],
+                                                                              "config": {"elf_file": "zephyr.elf"}}))
+            notes = bayctl.relocate_build(build, ws / "zephyr", sdk)
+            mcuboot = yaml.safe_load((build / "mcuboot/zephyr/runners.yaml").read_text())["config"]
+            self.assertEqual((mcuboot["openocd"], mcuboot["openocd_search"], "gdb" in mcuboot),
+                             (str(usr / "bin/openocd"), [str(usr / "share/openocd/scripts")], False))
+            cfg = yaml.safe_load((build / "zephyr/runners.yaml").read_text())["config"]
+            self.assertEqual(cfg["board_dir"], str(ws / "zephyr/boards/st/az3166"))   # this host's workspace
+            self.assertEqual(cfg["elf_file"], "zephyr.elf")
+            self.assertEqual(cfg["openocd"], str(usr / "bin/openocd"))  # Homebrew's is not here: the SDK's
+            self.assertEqual(cfg["openocd_search"], [str(usr / "share/openocd/scripts")])
+            self.assertEqual(cfg["gdb"], str(gdb))                      # the SDK's, where this host has it
+            cache = bayctl.cmake_cache(build)
+            self.assertEqual(cache["CMAKE_CACHEFILE_DIR"], str(build))
+            self.assertEqual(cache["ZEPHYR_BASE"], str(ws / "zephyr"))
+            self.assertEqual(cache["OTHER"], "/Users/me/zp2/x")         # not that workspace: left
+            self.assertIn(f"/Users/me/zp -> {ws}", notes)
+            with self.assertRaisesRegex(bayctl.BayError, "not a Zephyr build directory"):
+                bayctl.relocate_build(tmp, ws / "zephyr", sdk)
+
+    def test_power_request(self):
+        r = bayctl.power_request
+        self.assertEqual(r("/power/control/on?hostname=hw-testing-rack&port=3"), ["power-port", "3", "on", "--attach"])
+        self.assertEqual(r("/power/control/reboot?hostname=hw-testing-rack&port=3&delay=5"),
+                         ["power-port", "3", "cycle", "--attach"])
+        self.assertEqual(r("/power/control/off?hostname=hw-testing-rack&port=12"), ["power-port", "12", "off"])
+        self.assertIsNone(r("/power/control/on?hostname=another-pdu&port=3"))
+        self.assertIsNone(r("/power/control/on?hostname=hw-testing-rack&port=x"))
+        self.assertIsNone(r("/power/control/toggle?port=1"))
+
+    def test_power_server(self):
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            port = s.getsockname()[1]
+        fake = [sys.executable, "-c", "import sys; print(' '.join(sys.argv[1:])); sys.exit('5' in sys.argv)"]
+        threading.Thread(target=bayctl.power_server, args=(f"127.0.0.1:{port}", fake), daemon=True).start()
+        url = f"http://127.0.0.1:{port}/power/control"
+        for _ in range(50):
+            try:
+                with urllib.request.urlopen(f"{url}/reboot?hostname=hw-testing-rack&port=2") as r:
+                    self.assertEqual(r.read().decode().strip(), "power-port 2 cycle --attach")
+                break
+            except urllib.error.URLError:
+                time.sleep(0.05)
+        else:
+            self.fail("power-server did not start")
+        with self.assertRaises(urllib.error.HTTPError) as e:           # the command failed: labgrid raises
+            urllib.request.urlopen(f"{url}/on?hostname=hw-testing-rack&port=5")
+        self.assertEqual(e.exception.code, 500)
+        with self.assertRaises(urllib.error.HTTPError) as e:
+            urllib.request.urlopen(f"{url}/on?port=a")
+        self.assertEqual(e.exception.code, 400)
 
     def test_west_flash_args(self):
         args = bayctl.west_flash_args
@@ -325,8 +427,8 @@ class Config(unittest.TestCase):
             self.assertTrue(pre.startswith("#!/bin/sh"))
 
     def test_exports(self):
-        lg, warnings = bayctl.export_labgrid(self.bays, "python3", "/opt/rack/tools/bayctl.py")
-        self.assertEqual(lg["imports"], [str(Path("/opt/rack/tools/bayctl_labgrid.py").resolve())])
+        lg, warnings = bayctl.export_labgrid(self.bays, "python3 /opt/rack/tools/bayctl.py")
+        self.assertEqual(lg["imports"], [str(Path(bayctl.__file__).resolve().parent / "bayctl_labgrid.py")])
         t = lg["targets"]["bay-b2"]
         self.assertEqual(t["resources"]["NetworkSerialPort"],
                          {"host": "bay-b2.local", "port": 4001, "speed": 115200, "protocol": "rfc2217"})
@@ -334,11 +436,11 @@ class Config(unittest.TestCase):
         self.assertEqual(power, {"cmd_on": "python3 /opt/rack/tools/bayctl.py prepare B2",
                                  "cmd_off": "python3 /opt/rack/tools/bayctl.py power B2 off",
                                  "cmd_cycle": "python3 /opt/rack/tools/bayctl.py prepare B2 --power-cycle"})
-        self.assertEqual(t["drivers"]["WestFlashDriver"], {"prepare": "python3 /opt/rack/tools/bayctl.py prepare B2",
-                                                          "west": "west", "args": ["--runner", "dfu-util"]})
+        self.assertEqual(t["drivers"]["WestFlashDriver"], {"command": "python3 /opt/rack/tools/bayctl.py flash B2"})
+        self.assertEqual(flash_args(self.bays["B2"]), ["--runner", "dfu-util"])
         a1 = lg["targets"]["bay-a1"]                                   # a serial path set by hand: as it is
         self.assertEqual(a1["resources"], {"RawSerialPort": {"port": self.bays["A1"].serial, "speed": 115200}})
-        self.assertEqual(a1["drivers"]["WestFlashDriver"]["args"],
+        self.assertEqual(flash_args(self.bays["A1"]),
                          ["--runner", "stm32cubeprogrammer", "--dev-id", "003A00283133510837363734"])
         self.assertEqual(lg["targets"]["bay-b3-2"]["resources"]["RawSerialPort"]["port"],
                          self.bays["B3.2"].serial)                     # a sub-slot: its own USB, no AUX UART
@@ -349,10 +451,34 @@ class Config(unittest.TestCase):
         self.assertNotIn("SerialDriver", lg["targets"]["bay-a4"]["drivers"])
         self.assertIn("bay A4: no console path", " | ".join(warnings))
         with self.assertRaisesRegex(bayctl.BayError, "no board in the rack"):
-            bayctl.export_labgrid({}, "python3", "bayctl.py")
-        quoted, _ = bayctl.export_labgrid(self.bays, "/my py/python", "bayctl.py", Path("/a b/lab.yaml"))
-        self.assertEqual(quoted["targets"]["bay-a1"]["drivers"]["ExternalPowerDriver"]["cmd_off"],
-                         "'/my py/python' bayctl.py --lab '/a b/lab.yaml' power A1 off")
+            bayctl.export_labgrid({}, "bayctl")
+        tries, _ = bayctl.export_labgrid(self.bays, "bayctl", "/my ws/west", 3)
+        self.assertEqual(tries["targets"]["bay-a1"]["drivers"]["WestFlashDriver"],
+                         {"command": "bayctl flash A1 --west '/my ws/west'", "attempts": 3})
+        # a coordinator's clients: the board's place, power through power-server, builds copied to the host
+        remote, _ = bayctl.export_labgrid(self.bays, "/usr/bin/python3 /srv/rack/tools/bayctl.py", remote="zephyrbox")
+        self.assertEqual(remote["imports"], ["bayctl_labgrid"])
+        b2 = remote["targets"]["bay-b2"]
+        self.assertEqual(b2["resources"], {"RemotePlace": {"name": "b2"}})
+        self.assertEqual(list(b2["drivers"]), ["PDUDaemonDriver", "SerialDriver", "WestFlashDriver"])
+        self.assertEqual(b2["drivers"]["WestFlashDriver"],
+                         {"command": "/usr/bin/python3 /srv/rack/tools/bayctl.py flash B2", "host": "zephyrbox"})
+        self.assertEqual(remote["targets"]["bay-b3-3"], {"resources": {"RemotePlace": {"name": "b3-3"}},
+                                                         "drivers": {"PDUDaemonDriver": {}}})
+        self.assertNotIn("SerialDriver", remote["targets"]["bay-a4"]["drivers"])
+        groups, warnings = bayctl.export_labgrid_exporter(self.bays)   # the exporter: a group per place
+        order = bayctl.pdu_bays(self.bays)
+        self.assertEqual(list(groups), [bayctl.place_name(b) for b in order])
+        self.assertEqual(groups["a1"], {"PDUDaemonPort": {"host": "127.0.0.1:16421", "pdu": "hw-testing-rack",
+                                                          "index": 1},
+                                        "RawSerialPort": {"port": self.bays["A1"].serial, "speed": 115200}})
+        self.assertEqual(groups["b2"]["NetworkSerialPort"]["host"], "bay-b2.local")
+        self.assertEqual(groups["b3-3"], {"PDUDaemonPort": {"host": "127.0.0.1:16421", "pdu": "hw-testing-rack",
+                                                            "index": [b.id for b in order].index("B3.3") + 1}})
+        self.assertIn("bay A4: no console path", " | ".join(warnings))
+        places = bayctl.export_labgrid_places(self.bays)["places"]
+        self.assertEqual(places["b3-3"], {"matches": ["*/b3-3/*"], "tags": {"bay": "B3.3", "role": "analyzer"}})
+        self.assertEqual(places["a1"]["tags"], {"bay": "A1", "board": "nucleo_g474re"})
         pdu = bayctl.export_pdudaemon(self.bays, "python3", "bayctl.py")
         cmd = pdu["pdus"]["hw-testing-rack"]["cmd_on"]
         self.assertEqual(cmd % 3, "python3 bayctl.py power-port 3 on")   # PDUDaemon formats with %
@@ -449,15 +575,14 @@ class LabOnly(unittest.TestCase):
             self.assertNotIn("bay:B3.4", by)                            # ci: false
             self.assertFalse(by["bay:A1"]["connected"])                 # console none
             self.assertIn("bay A1: console none", " | ".join(warnings))
-        lg, warnings = bayctl.export_labgrid(b, "python3", "bayctl.py")
+        lg, warnings = bayctl.export_labgrid(b, "python3 bayctl.py")
         t = lg["targets"]["bay-b3-2"]                                   # its own USB, no AUX UART
         self.assertEqual(t["resources"], {"RawSerialPort": {"port": "/dev/serial/by-id/usb-ZEPHYR_USB-DEV_9F2D-if00",
                                                             "speed": 115200}})
         self.assertIn("SerialDriver", t["drivers"])
         self.assertEqual(t["drivers"]["ExternalPowerDriver"]["cmd_cycle"], "python3 bayctl.py prepare B3.2 --power-cycle")
-        self.assertEqual(t["drivers"]["WestFlashDriver"]["args"], ["--runner", "uf2"])     # uf2: no probe id
-        self.assertEqual(lg["targets"]["bay-b3-1"]["drivers"]["WestFlashDriver"]["args"],
-                         ["--runner", "esp32", "--", "--esp-device", "/dev/ttyACM7"])
+        self.assertEqual(flash_args(b["B3.2"]), ["--runner", "uf2"])     # uf2: no probe id
+        self.assertEqual(flash_args(b["B3.1"]), ["--runner", "esp32", "--", "--esp-device", "/dev/ttyACM7"])
         self.assertEqual(lg["targets"]["bay-a1"]["resources"], {})      # console none
         self.assertIn("bay A1: console none", " | ".join(warnings))
         pdu = bayctl.export_pdudaemon(b, "python3", "bayctl.py")
@@ -587,7 +712,7 @@ class ShellCompletion(unittest.TestCase):
             for name in ("lab.yaml", "fw.bin", "notes.txt"):
                 (Path(d) / name).touch()
             (Path(d) / "sub").mkdir()
-            cases = {"bayctl po": "ports power", "bayctl power ": "A1 A2 A2.1",
+            cases = {"bayctl po": "ports power power-server", "bayctl power ": "A1 A2 A2.1",
                      "bayctl power A2.1 c": "cycle cancel", "bayctl hub node A2 re": "reset reboot",
                      "bayctl --lab ": "sub lab.yaml", "bayctl update fw.bin A": "A1 A2 A2.1",
                      "bayctl power --ms 300 A": "A1 A2 A2.1", "bayctl wire A2 A=1:P1 ": "",
@@ -1259,16 +1384,17 @@ class LiveRack(unittest.TestCase):
         self.assertIn("no entry for C1", r.stderr)
 
     def test_labgrid(self):
-        lg, warnings = bayctl.export_labgrid(self.load(), "python3", "bayctl.py")
+        bays = self.load()
+        lg, warnings = bayctl.export_labgrid(bays, "python3 bayctl.py")
         b31 = lg["targets"]["bay-b3-1"]                                 # the MCU-Link's VCOM, by its serial number
         self.assertEqual(b31["resources"], {"USBSerialPort": {"match": {"ID_SERIAL_SHORT": "3ZQ1J4ZBMTNKS",
                                                                         "ID_USB_INTERFACE_NUM": "01"},
                                                               "speed": 115200}})
-        self.assertEqual(b31["drivers"]["WestFlashDriver"]["args"], ["--runner", "linkserver", "--probe=3ZQ1J4ZBMTNKS"])
+        self.assertEqual(flash_args(bays["B3.1"]), ["--runner", "linkserver", "--probe=3ZQ1J4ZBMTNKS"])
         b32 = lg["targets"]["bay-b3-2"]                                 # an FT232 on usb:00, an ST-LINK's probe id
         self.assertEqual(b32["resources"]["USBSerialPort"]["match"],
                          {"ID_SERIAL_SHORT": "A50285BI", "ID_USB_INTERFACE_NUM": "00"})
-        self.assertEqual(b32["drivers"]["WestFlashDriver"]["args"],
+        self.assertEqual(flash_args(bays["B3.2"]),
                          ["--runner", "stm32cubeprogrammer", "--dev-id", "066DFF495150898367102236"])
         self.assertEqual(lg["targets"]["bay-b3-3"]["resources"], {})   # in BOOTSEL: no serial port
         self.assertIn("bay B3.3: 2e8a:0003 RP2 Boot has no serial port", " | ".join(warnings))
@@ -1278,7 +1404,7 @@ class LiveRack(unittest.TestCase):
         b = self.load()
         try:
             bayctl.control(b["B3.1"], "power", {"action": "off"})       # off: the board its target was saved for
-            lg, _ = bayctl.export_labgrid(self.load(), "python3", "bayctl.py")
+            lg, _ = bayctl.export_labgrid(self.load(), "python3 bayctl.py")
             self.assertEqual(lg["targets"]["bay-b3-1"]["resources"]["USBSerialPort"]["match"],
                              {"ID_SERIAL_SHORT": "3ZQ1J4ZBMTNKS"})
         finally:
@@ -1289,11 +1415,25 @@ class LiveRack(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         env = yaml.safe_load(r.stdout)
         self.assertEqual(list(env["targets"]), ["bay-b3-1", "bay-b3-2", "bay-b3-3", "bay-b3-4"])
-        flash = env["targets"]["bay-b3-1"]["drivers"]["WestFlashDriver"]
-        self.assertEqual((flash["attempts"], flash["west"]), (3, "/ws/.venv/bin/west"))
-        self.assertEqual(env["targets"]["bay-b3-1"]["drivers"]["ExternalPowerDriver"]["cmd_on"],
-                         f"{sys.executable} {BAYCTL} --lab {lab.resolve()} prepare B3.1")   # the Python that made it
+        run = f"{sys.executable} {BAYCTL.resolve()} --lab {lab.resolve()}"     # the Python that made it
+        self.assertEqual(env["targets"]["bay-b3-1"]["drivers"]["WestFlashDriver"],
+                         {"command": f"{run} flash B3.1 --west /ws/.venv/bin/west", "attempts": 3})
+        self.assertEqual(env["targets"]["bay-b3-1"]["drivers"]["ExternalPowerDriver"]["cmd_on"], f"{run} prepare B3.1")
         self.assertIn("warning: bay B3.3", r.stderr)
+        r = self.cli(lab, "export", "labgrid", "--remote", "zephyrbox", "--bayctl", "/home/ci/.local/bin/bayctl")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        flash = yaml.safe_load(r.stdout)["targets"]["bay-b3-1"]["drivers"]["WestFlashDriver"]
+        self.assertEqual(flash, {"command": "/home/ci/.local/bin/bayctl flash B3.1", "host": "zephyrbox"})
+        r = self.cli(lab, "export", "labgrid-exporter", "--power", "localhost:16500")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual([x for x in r.stdout.splitlines() if x.startswith("#") and not x.startswith("##")], [])
+        groups = yaml.safe_load(r.stdout)
+        self.assertEqual(groups["b3-1"]["USBSerialPort"]["match"]["ID_SERIAL_SHORT"], "3ZQ1J4ZBMTNKS")
+        self.assertEqual(groups["b3-4"]["PDUDaemonPort"], {"host": "localhost:16500", "pdu": "hw-testing-rack",
+                                                           "index": 4})
+        r = self.cli(lab, "export", "labgrid-places")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(list(yaml.safe_load(r.stdout)["places"]), ["b3-1", "b3-2", "b3-3", "b3-4"])
         with mock.patch.dict(os.environ, {"BAYCTL_HUB": "none"}):       # no node answers, no lab entry
             r = self.cli(lab_file({}), "export", "labgrid")
         self.assertNotEqual(r.returncode, 0)

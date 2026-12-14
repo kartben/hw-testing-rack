@@ -2,12 +2,17 @@
 
     pytest --lg-env rack-env.yaml tools/labgrid_tests --bay A2.1 --build-dir build/hello --expect "hello 42"
 
-rack-env.yaml: `bayctl export labgrid`'s environment.  --expect: a line only the new image prints (a
-CONFIG_BOOT_BANNER_STRING of its own): the old image can print again before the flash replaces it, and a
-probe keeps what it printed while the port was closed.
+rack-env.yaml: `bayctl export labgrid`'s environment (with --remote: the place acquired first).  --expect: a
+line only the new image prints (a CONFIG_BOOT_BANNER_STRING of its own): the old image can print again before
+the flash replaces it, and a probe keeps what it printed while the port was closed.
 """
 
+import sys
+from pathlib import Path
+
 import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))     # tools/: a remote environment's imports
 
 
 def pytest_addoption(parser):
@@ -18,8 +23,13 @@ def pytest_addoption(parser):
 
 
 @pytest.fixture(scope="session")
-def bay(env, pytestconfig):
-    """The labgrid target of --bay."""
+def bay(pytestconfig):
+    """The labgrid target of --bay; the other boards of the environment are left alone (labgrid's `env`
+    fixture would set up every target: with --remote, every place acquired)."""
+    from labgrid.pytestplugin.hooks import LABGRID_ENV_KEY
+    env = pytestconfig.stash[LABGRID_ENV_KEY]
+    if not env:
+        raise pytest.UsageError("--lg-env: the environment `bayctl export labgrid` writes")
     name = pytestconfig.getoption("--bay")
     if not name:
         raise pytest.UsageError("--bay: the board to test (A2.1)")

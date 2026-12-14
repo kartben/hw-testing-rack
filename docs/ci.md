@@ -13,9 +13,9 @@ Every bay node exposes its DUT over the lab network (see
 
 [`tools/bayctl.py`](../tools/bayctl.py) wraps all of it for a CI host, and
 writes the configuration of three test frameworks: a **Zephyr twister**
-hardware map, a **labgrid** environment and a **PDUDaemon** (LAVA)
-configuration.  It needs Python 3.10+ and PyYAML; `attach`/`detach` need the
-Linux `usbip` tool.
+hardware map, **labgrid** environments (on the CI host, or a coordinator
+with a dashboard) and a **PDUDaemon** (LAVA) configuration.  It needs
+Python 3.10+ and PyYAML; `attach`/`detach` need the Linux `usbip` tool.
 
 ## Where the data comes from
 
@@ -179,18 +179,33 @@ Install labgrid in a venv of its own: it replaces pyserial with its fork.
 
 ```console
 $ python3 -m venv ~/labgrid-venv && ~/labgrid-venv/bin/pip install labgrid pytest
+```
+
+labgrid drives the boards in two ways:
+
+* **On the host that attaches them** (the CI host): tests run there, as
+  twister does.
+* **Through a coordinator**: each board is a place that people and jobs
+  acquire, power, watch and flash from their own machine, with a web
+  dashboard.
+
+Both flash with `bayctl flash <bay> <build dir>`: the board powered and
+attached to the host (`bayctl prepare`), then `west flash --no-rebuild` with
+the board's runner and probe, as twister passes them.
+
+### On the host
+
+```console
 $ python tools/bayctl.py export labgrid -o rack-env.yaml --west ~/zephyrproject/.venv/bin/west
 ```
 
-The environment is for the host that runs the tests and attaches the boards
-over USB/IP, as twister's hardware map is.  It has one target per board
-(`bay-a2-1` for A2.1):
+The environment has one target per board (`bay-a2-1` for A2.1):
 
 | | |
 |---|---|
 | Power | `ExternalPowerDriver`.  On runs `bayctl prepare <bay>`: the board powered and attached here.  Cycle runs `prepare --power-cycle`, off `bayctl power <bay> off`. |
 | Console | The AUX UART: a `NetworkSerialPort` (RFC 2217, port 4001).  A USB console: a `USBSerialPort` found by the probe's serial number and interface; labgrid waits for it to be attached.  A `serial:` path from `config/lab.yaml`, or a device without a serial number: a `RawSerialPort`. |
-| Flash | `WestFlashDriver` ([`tools/bayctl_labgrid.py`](../tools/bayctl_labgrid.py), in the environment's `imports:`): `bayctl prepare`, then `west flash --no-rebuild -d <build dir>` with the board's runner and probe, as twister passes them. |
+| Flash | `WestFlashDriver` ([`tools/bayctl_labgrid.py`](../tools/bayctl_labgrid.py), in the environment's `imports:`): `bayctl flash`. |
 
 [`tools/labgrid_tests/`](../tools/labgrid_tests/) powers a board on, opens
 its console, flashes a build and waits for a line that only the new image
@@ -217,6 +232,86 @@ $ python tools/bayctl.py release A2.1
   Build it with `-DCONFIG_STM32_ENABLE_DEBUG_SLEEP_STOP=y`, as test images
   are.
 * Regenerate the environment when boards move.
+
+### Through a coordinator
+
+The coordinator, the exporter and the power server run on the host that
+attaches the boards, and listen on 127.0.0.1 only.  Clients reach them over
+SSH.  On that host:
+
+1. **Leases.**  Lease the boards to the host for as long as it exports them
+   (`bayctl lease A2.1 --for 30d`).  Clients reserve a board by acquiring its
+   place.
+2. **bayctl's environment.**  The commands below run bayctl through one
+   command, here the `~/.local/bin/bayctl` wrapper, which reads
+   `~/.config/bayctl/env`.  Its environment needs `BAYCTL_USBIP` when
+   `usbip` runs in a container, `ZEPHYR_BASE`, and the runners' tools on
+   `PATH`.
+3. **Power.**  `bayctl power-server` serves PDUDaemon's HTTP API on
+   127.0.0.1:16421.  Power on runs `bayctl prepare`; a cycle runs
+   `prepare --power-cycle`.  Keep it running, for example as a systemd user
+   service.
+4. **Coordinator and dashboard.**  These come from
+   [labgrid-plugins](https://github.com/tfcollins/labgrid-plugins).  Copy
+   [`tools/labgrid-host/dashboard.local.yml`](../tools/labgrid-host/dashboard.local.yml)
+   and [`nginx.local.conf`](../tools/labgrid-host/nginx.local.conf) into its
+   `coordinator/` folder, then run there
+   `docker compose -f docker-compose.yml -f dashboard.local.yml up -d --build`.
+   On its first start, its API creates an admin account `analog`, password
+   `analog`: change the password when you first sign in.
+5. **Exporter.**  It shares each board's console (USB consoles through
+   ser2net) and power with the coordinator:
+
+   ```console
+   $ docker build -t rack-labgrid-exporter -f tools/labgrid-host/exporter.Dockerfile tools/labgrid-host
+   $ bayctl export labgrid-exporter -o ~/labgrid/exporter.yaml
+   $ docker run -d --name rack-labgrid-exporter --restart unless-stopped --privileged --net=host \
+       -v /dev:/dev -v /run/udev:/run/udev:ro -v ~/labgrid/exporter.yaml:/exporter.yaml:ro \
+       rack-labgrid-exporter -c 127.0.0.1:20408 -n rack /exporter.yaml
+   ```
+
+6. **Places**, one per board, named as its target (`a2-1`) and tagged with
+   its bay and Zephyr target.  They are written by
+   `bayctl export labgrid-places`, for labgrid's
+   [`contrib/sync-places.py`](https://github.com/labgrid-project/labgrid/blob/master/contrib/sync-places.py):
+
+   ```console
+   $ bayctl export labgrid-places -o places.yaml
+   $ LG_COORDINATOR=127.0.0.1:20408 ~/labgrid-venv/bin/python sync-places.py sync places.yaml
+   ```
+
+7. **The clients' environment**, which needs the host's SSH name as the
+   clients know it:
+
+   ```console
+   $ bayctl export labgrid --remote zephyrbox --bayctl ~/.local/bin/bayctl --flash-attempts 3 -o rack-remote.yaml
+   ```
+
+Regenerate the exporter's configuration, the places and the clients'
+environment when boards move.
+
+A client needs labgrid and a checkout of this repository: the environment
+imports `bayctl_labgrid` from `tools/`.
+
+```console
+$ export LG_COORDINATOR=127.0.0.1:20408 LG_PROXY=zephyrbox
+$ labgrid-client places
+$ labgrid-client -p a2-1 acquire
+$ labgrid-client -p a2-1 power cycle
+$ labgrid-client -p a2-1 console
+$ pytest --lg-env rack-remote.yaml tools/labgrid_tests --bay A2.1 --build-dir build/hello --expect "hello 42"
+$ labgrid-client -p a2-1 release
+```
+
+* Flashing copies the build to the host over SSH: the CMake caches,
+  `runners.yaml`, `.config` and the images.  Run there,
+  `bayctl flash --copy` points the copy at the host's own workspace and
+  Zephyr SDK, OpenOCD included.  The host's Zephyr tree must hold the board.
+* The dashboard is at http://localhost:3000 once
+  `ssh -N -L 3000:127.0.0.1:3000 zephyrbox` runs.  It shows the places, who
+  holds them, the resources and how they connect.
+* The consoles' ser2net ports listen on every address of the host, as the
+  nodes' AUX consoles do.
 
 ## LAVA (PDUDaemon)
 
