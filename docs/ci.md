@@ -269,6 +269,14 @@ $ python tools/bayctl.py power B3.4 cancel                # withdraw a queued po
 `--wait` gives up after its timeout: it cancels the request, so the port
 does not come on later behind the script's back, and exits 1.
 
+**zsh completion** of the commands, their options, and the bays and boards
+the rack holds, for a `bayctl` command on the PATH: save the script as
+`_bayctl` in a folder of `$fpath`, and again when bayctl changes.
+
+```console
+$ bayctl completion zsh > ~/.zfunc/_bayctl
+```
+
 ## AI agents (MCP)
 
 `bayctl mcp` gives an AI agent the same rack, as Model Context Protocol

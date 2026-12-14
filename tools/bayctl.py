@@ -48,6 +48,7 @@
     python tools/bayctl.py hub [status|events|enumerate|pd|node|claim]   inspect or control the power hub
     python tools/bayctl.py mcp                          an MCP server on stdin/stdout: these commands as an AI
                                                         agent's tools, admin ones left out (tools/bayctl_mcp.py)
+    python tools/bayctl.py completion zsh               zsh completion: save it as _bayctl in $fpath, or source it
 
 A bay with a DATA ×4 board holds up to four boards, sub-slots B3.1 to B3.4 (docs/multi-dut-node.md):
 name one (`power B3.2 cycle`, `attach B3.2 --follow`, `prepare B3.2`, `lease B3.2`) or the whole bay
@@ -1978,6 +1979,134 @@ def _print_control(bay: Bay, r: dict) -> None:
     (_print_port if bay.slot else _print_status)(r)
 
 
+# ------------------------------------------------------------------------- zsh completion
+
+ZSH_BAY_DESTS = {"bay", "bays", "target", "reset"}       # what names a bay or a board: completed from the rack
+ZSH_FILE_GLOBS = {"uf2": "*.uf2", "image": "*.bin", "lab": "*.yaml", "file": "*.yaml"}
+
+
+def _zsh_q(text: str) -> str:
+    return "'" + text.replace("'", "'\\''") + "'"
+
+
+def _zsh_help(text: str | None, limit: int = 70) -> str:
+    """An argparse help on one short line, for the completion menu."""
+    if not text or text == argparse.SUPPRESS:
+        return ""
+    text = " ".join(text.split())
+    return text if len(text) <= limit else text[:limit].rsplit(" ", 1)[0].rstrip(",;:") + "…"
+
+
+def _zsh_action(act: argparse.Action) -> str:
+    """What completes an argument's value: bay names, choices, files, or nothing (its name shown)."""
+    if act.dest in ZSH_BAY_DESTS:
+        return "_bayctl_bays"
+    if act.choices:
+        ch = [str(c) for c in act.choices if str(c)]
+        return "(" + " ".join(c for c in ch if not (c.islower() and c.upper() in ch)) + ")"
+    if act.type is Path:
+        glob = ZSH_FILE_GLOBS.get(act.dest)
+        return f'_files -g "{glob}"' if glob else "_files"
+    return " "
+
+
+def _zsh_specs(parser: argparse.ArgumentParser) -> tuple[list[str], argparse._SubParsersAction | None]:
+    """The parser's _arguments specs, and its subcommands if it has some."""
+    specs: list[str] = []
+    subs = None
+    for act in parser._actions:
+        if isinstance(act, argparse._SubParsersAction):
+            subs = act
+            continue
+        if act.help == argparse.SUPPRESS:
+            continue
+        name = (act.metavar or act.dest).lower().replace(":", "\\:")
+        if not act.option_strings:
+            n = {"*": "*", "+": "*", "?": ":"}.get(act.nargs, "")
+            specs.append(f"{n}:{name}:{_zsh_action(act)}")
+            continue
+        desc = _zsh_help(act.help or "").replace("\\", "\\\\").replace("[", "\\[").replace("]", "\\]")
+        if isinstance(act, argparse._HelpAction):
+            specs += [f"(- *){o}[show the help]" for o in act.option_strings]
+            continue
+        value = "" if act.nargs == 0 else f":{name}:{_zsh_action(act)}"
+        if isinstance(act, argparse._AppendAction):
+            specs += [f"*{o}" + (f"[{desc}]" if desc else "") + value for o in act.option_strings]
+        else:
+            excl = "(" + " ".join(act.option_strings) + ")"
+            specs += [f"{excl}{o}" + (f"[{desc}]" if desc else "") + value for o in act.option_strings]
+    return specs, subs
+
+
+def _zsh_function(parser: argparse.ArgumentParser, path: list[str], out: list[str]) -> None:
+    """_bayctl__<path>: the parser's options and arguments, then its subcommands' own functions."""
+    fn = "_bayctl" + "".join("__" + p.replace("-", "_") for p in path)
+    specs, subs = _zsh_specs(parser)
+    lines = [f"{fn}() {{"]
+    if subs is None:
+        lines.append("  _arguments -S \\")
+        lines += [f"    {_zsh_q(s)} \\" for s in specs]
+        lines[-1] = lines[-1].removesuffix(" \\")
+        out.append("\n".join(lines + ["}"]))
+        return
+    helps = {c.dest: c.help for c in subs._choices_actions}
+    cmds = [(n, p) for n, p in subs.choices.items() if helps.get(n) != argparse.SUPPRESS]
+    lines += ["  local curcontext=$curcontext state line", "  typeset -A opt_args", "  local -a cmds=("]
+    lines += [f"    {_zsh_q(n + ':' + _zsh_help(helps.get(n)))}" for n, _ in cmds]
+    lines += ["  )", "  _arguments -C -S \\"]
+    lines += [f"    {_zsh_q(s)} \\" for s in specs]
+    lines += ["    '1: :->cmd' \\", "    '*:: :->args'", "  case $state in",
+              f"    (cmd) _describe -t commands {_zsh_q(' '.join(['bayctl', *path, 'command']))} cmds ;;",
+              "    (args)",
+              f"      curcontext=${{curcontext%:*:*}}:{'-'.join(['bayctl', *path])}-$words[1]:",
+              "      case $words[1] in"]
+    lines += [f"        ({n}) {fn}__{n.replace('-', '_')} ;;" for n, _ in cmds]
+    lines += ["      esac ;;", "  esac", "}"]
+    out.append("\n".join(lines))
+    for n, p in cmds:
+        _zsh_function(p, [*path, n], out)
+
+
+def zsh_completion(parser: argparse.ArgumentParser) -> str:
+    """The zsh completion script: sourced (it calls compdef) or as _bayctl in $fpath."""
+    out: list[str] = []
+    _zsh_function(parser, [], out)
+    head = """#compdef bayctl
+# zsh completion for bayctl (tools/bayctl.py), made by `bayctl completion zsh`: make it again when bayctl
+# changes.  Bay and board names come from the rack (`bayctl completion bays`), asked once a minute at most.
+
+_bayctl_bays() {
+  zmodload -F zsh/datetime p:EPOCHSECONDS 2>/dev/null
+  if (( ! ${#_bayctl_bay_cache} || EPOCHSECONDS - ${_bayctl_bay_time:-0} > 60 )); then
+    typeset -ga _bayctl_bay_cache
+    _bayctl_bay_cache=(${(f)"$(bayctl completion bays 2>/dev/null)"})
+    typeset -g _bayctl_bay_time=$EPOCHSECONDS
+  fi
+  _describe -t bays 'bay or board' _bayctl_bay_cache
+}
+"""
+    tail = """
+if [[ $funcstack[1] == _bayctl ]]; then
+  _bayctl "$@"
+else
+  compdef _bayctl bayctl
+fi
+"""
+    return head + "\n" + "\n\n".join(out) + "\n" + tail
+
+
+def completion_bays(lab_yaml: Path | None, boards_yaml: Path) -> list[str]:
+    """`name:what is in it` for each bay and board the rack knows, as _describe reads them."""
+    out: list[str] = []
+    for b in load_bays(lab_yaml, boards_yaml, warnings=[]).values():
+        if b.node and f"{b.node}:the whole bay" not in out:
+            out.append(f"{b.node}:the whole bay")
+        nick = (b.reported or {}).get("nick")
+        what = "empty port" if b.vacant else (b.role or b.platform or "no target")
+        out.append(f"{b.id}:{what}" + (f" ({nick})" if nick else ""))
+    return out
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="bayctl", description=__doc__.split("\n")[0],
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -1986,11 +2115,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--rack", type=Path, default=RACK_YAML, help=argparse.SUPPRESS)   # its `analyzer:` only
     ap.add_argument("--boards", type=Path, default=BOARDS_YAML, help=argparse.SUPPRESS)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    p = sub.add_parser("list")
+    p = sub.add_parser("list", help="boards under test, their Zephyr target, runner, host")
     p.add_argument("--probe", action="store_true", help="also query every node")
-    sub.add_parser("status").add_argument("bay")
-    sub.add_parser("ports").add_argument("bay")
-    p = sub.add_parser("power")
+    sub.add_parser("status", help="the node's /api/status").add_argument("bay")
+    sub.add_parser("ports", help="the node's ports: board, power, USB device, busid, client").add_argument("bay")
+    p = sub.add_parser("power", help="switch or cycle a board's power, or a whole bay's")
     p.add_argument("bay")
     p.add_argument("action", choices=["on", "off", "cycle", "cancel"],
                    help="cancel: withdraw a sub-slot's queued power on (--when available)")
@@ -2004,36 +2133,36 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("power-port", help=argparse.SUPPRESS)       # PDUDaemon: port number instead of bay id
     p.add_argument("port", type=int)
     p.add_argument("action", choices=["on", "off", "cycle"])
-    p = sub.add_parser("reset")
+    p = sub.add_parser("reset", help="pulse the DUT's RESET line (AUX)")
     p.add_argument("bay")
     p.add_argument("--ms", type=int, default=100)
-    p = sub.add_parser("boot")
+    p = sub.add_parser("boot", help="the DUT into its ROM bootloader")
     p.add_argument("bay")
     p.add_argument("--power-cycle", action="store_true",
                    help="a sub-slot: BOOT held across a power cycle of its port instead of a RESET pulse (a "
                         "board whose RESET is not wired: the analyzer's BOOTSEL)")
-    p = sub.add_parser("mode")
+    p = sub.add_parser("mode", help="the DUT's USB: over USB/IP, or classic (to a PC)")
     p.add_argument("bay")
     p.add_argument("mode", choices=["usbip", "classic"])
-    p = sub.add_parser("attach")
+    p = sub.add_parser("attach", help="Linux: usbip attach, list the new /dev/serial/by-id")
     p.add_argument("bay")
     p.add_argument("--show", action="store_true", help="print the serial devices that appeared")
     p.add_argument("--follow", action="store_true", help="stay, and attach again after each reset (Ctrl-C to stop)")
-    sub.add_parser("detach").add_argument("bay")
-    p = sub.add_parser("prepare")
+    sub.add_parser("detach", help="Linux: usbip detach").add_argument("bay")
+    p = sub.add_parser("prepare", help="what a test runner needs before flashing")
     p.add_argument("bay")
     p.add_argument("--power-cycle", action="store_true")
     p.add_argument("--timeout", type=float, default=30.0)
     p.add_argument("--lease", metavar="DURATION", help="reserve (or renew) the bay for this host first: 30m, 2h")
-    sub.add_parser("pty").add_argument("bay")
-    p = sub.add_parser("hwmap")
+    sub.add_parser("pty", help="stdin/stdout to the AUX UART (twister serial_pty)").add_argument("bay")
+    p = sub.add_parser("hwmap", help="twister hardware map and per-bay pre-scripts, from the rack")
     p.add_argument("-o", "--out", type=Path, default=Path("rack-map.yaml"))
     p.add_argument("--scripts", type=Path, default=None, help="pre-script folder (default: next to the map)")
     p.add_argument("--python", default=sys.executable or "python3")
     p.add_argument("--power-cycle", action="store_true", help="power-cycle the DUT before every test")
     p.add_argument("--lease", metavar="DURATION",
                    help="each test reserves its bay for this long (pre-script) and releases it (post-script)")
-    p = sub.add_parser("export")
+    p = sub.add_parser("export", help="labgrid or PDUDaemon configuration, or the nodes' targets (lab)")
     p.add_argument("what", choices=["labgrid", "pdudaemon", "lab"])
     p.add_argument("--python", default="python3")
     p.add_argument("-o", "--out", type=Path, default=None, help="write it there (default: stdout)")
@@ -2041,22 +2170,23 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("what", choices=["lab"])
     p.add_argument("file", type=Path)
     p.add_argument("bays", nargs="*", help="only these slots or bays (default: every entry with a platform)")
-    p = sub.add_parser("lease")
+    p = sub.add_parser("lease", help="reserve the bay for this host")
     p.add_argument("bay")
     p.add_argument("--for", dest="ttl", default="1h", help="how long: 15m, 2h, 86400 (default 1h)")
     p.add_argument("--note", default="", help="shown on the node's page")
-    p = sub.add_parser("release")
+    p = sub.add_parser("release", help="end the reservation")
     p.add_argument("bay")
     p.add_argument("--force", action="store_true", help="someone else's reservation (admin, BAYCTL_KEY)")
-    p = sub.add_parser("access")
+    p = sub.add_parser("access", help="rights, reservations and connections on the nodes")
     acc = p.add_subparsers(dest="access_cmd", required=True)
-    acc.add_parser("show").add_argument("bay")
-    acc.add_parser("push").add_argument("bays", nargs="*", help="default: every bay")
-    acc.add_parser("claim").add_argument("bays", nargs="+")
-    q = acc.add_parser("kick")
+    acc.add_parser("show", help="rights, reservation, connections").add_argument("bay")
+    acc.add_parser("push", help="the `access:` rules of config/lab.yaml to the nodes").add_argument(
+        "bays", nargs="*", help="default: every bay")
+    acc.add_parser("claim", help="give the nodes the admin key (press BOOT on each)").add_argument("bays", nargs="+")
+    q = acc.add_parser("kick", help="close a connection, refuse its address for a minute")
     q.add_argument("bay")
     q.add_argument("id", help="connection id, from `access show`: usbip:51234, rfc2217, web0, ...")
-    acc.add_parser("keygen")
+    acc.add_parser("keygen", help="a new random admin key")
     p = sub.add_parser("update", help="firmware over the network (MCUboot images)")
     p.add_argument("image", type=Path, help="zephyr.signed.bin from `west build --sysbuild`")
     p.add_argument("bays", nargs="*")
@@ -2070,7 +2200,7 @@ def main(argv: list[str] | None = None) -> int:
     q.add_argument("bay")
     q.add_argument("uf2", type=Path)
     q.add_argument("--name", help="what the node shows (12 characters; default: the file's name)")
-    cps.add_parser("status").add_argument("bay")
+    cps.add_parser("status", help="the co-processor's stored image").add_argument("bay")
     cps.add_parser("restart", help="restart the co-processor on its stored image (admin)").add_argument("bay")
     p = sub.add_parser("capture", help="the DATA ×4's logic analyzer: one capture, saved and decoded, no browser")
     p.add_argument("bay")
@@ -2113,15 +2243,17 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--ms", type=int, default=1000)
     p = sub.add_parser("hub", help="inspect or control the power hub")
     hsub = p.add_subparsers(dest="hub_cmd")
-    hsub.add_parser("status")
-    hsub.add_parser("events")
-    hsub.add_parser("enumerate")
-    hp = hsub.add_parser("pd")
+    hsub.add_parser("status", help="rows, nodes and the PD contract (the default)")
+    hsub.add_parser("events", help="the hub's event log")
+    hsub.add_parser("enumerate", help="enumerate the rack bus again (admin)")
+    hp = hsub.add_parser("pd", help="the USB PD contract to ask for (admin)")
     hp.add_argument("pref", choices=["epr", "20v"])
-    hn = hsub.add_parser("node")
+    hn = hsub.add_parser("node", help="act on a node over the rack bus (admin)")
     hn.add_argument("target", help="bay position (A1..D15) or CAN node id (0x01..0x3f)")
     hn.add_argument("action", choices=list(HUB_NODE_ACTIONS))
-    hsub.add_parser("claim")
+    hsub.add_parser("claim", help="give the hub the admin key (press its BOOT)")
+    p = sub.add_parser("completion", help="zsh completion: save it as _bayctl in $fpath, or source it")
+    p.add_argument("what", choices=["zsh", "bays"], help="zsh: the script; bays: the names it completes")
     a = ap.parse_args(argv)
 
     warnings: list[str] = []
@@ -2147,6 +2279,9 @@ def main(argv: list[str] | None = None) -> int:
             return 1 if failed else 0
         if a.cmd == "update" and (a.hub or a.all):
             return update_cli(a, {})
+        if a.cmd == "completion":
+            print(zsh_completion(ap) if a.what == "zsh" else "\n".join(completion_bays(a.lab, a.boards)))
+            return 0
         if a.cmd == "mcp":
             import bayctl_mcp
             return bayctl_mcp.serve(a.lab, a.boards, a.rack)

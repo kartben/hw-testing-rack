@@ -11,8 +11,10 @@ from __future__ import annotations
 
 import argparse
 import base64
+import contextlib
 import hashlib
 import importlib.util
+import io
 import itertools
 import json
 import os
@@ -463,6 +465,37 @@ class HubLookup(unittest.TestCase):
                 mock.patch.object(bayctl.time, "sleep"):
             self.assertEqual(bayctl._read_slots(node, lab), early)
         self.assertIn("not read its device's USB strings yet", lab.warnings[0])
+
+
+class ZshCompletion(unittest.TestCase):
+    """`bayctl completion zsh`: the script from the parser; `completion bays`: the names it offers."""
+
+    def test_script(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(bayctl.main(["completion", "zsh"]), 0)
+        s = out.getvalue()
+        self.assertTrue(s.startswith("#compdef bayctl\n"))
+        for fn in ("_bayctl()", "_bayctl__list()", "_bayctl__coproc__load()", "_bayctl__hub__node()"):
+            self.assertIn(fn, s)
+        self.assertIn("'coproc:the DATA ×4 co-processor'\\''s image", s)      # each command with its help
+        self.assertNotIn("power-port", s)                                       # hidden ones stay hidden
+        self.assertNotIn("--rack", s)
+        self.assertIn("':bay:_bayctl_bays'", s)                                 # bays from the rack
+        self.assertIn("':uf2:_files -g \"*.uf2\"'", s)
+        self.assertIn("':row:(A B C D)'", s)
+        self.assertIn("'*--decode[", s)                                         # repeatable
+        self.assertIn("'(--map --no-map)--no-map[", s)
+        if shutil.which("zsh"):
+            r = subprocess.run(["zsh", "-n"], input=s, text=True, capture_output=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_bays(self):
+        lab = lab_file({"bays": {"B3.1": {"platform": "xiao_esp32c3"}, "B3.2": {"board": "rpi-pico2"},
+                                 "B3.4": {}, "A1": {"platform": "nucleo_g474re"}}})
+        self.assertEqual(bayctl.completion_bays(lab, bayctl.BOARDS_YAML),
+                         ["A1:nucleo_g474re", "B3:the whole bay", "B3.1:xiao_esp32c3",
+                          "B3.2:rpi_pico2/rp2350a/m33_0", "B3.4:no target"])
 
 
 class AccessConfig(unittest.TestCase):
