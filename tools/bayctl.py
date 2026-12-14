@@ -214,18 +214,30 @@ def usb_serial_id(device: dict) -> str:
         return _udev_chars(_udev_whitespace(raw, size))
     vendor = field_(device.get("manufacturer"), _hex4(device.get("vid")), 63)
     model = field_(device.get("product"), _hex4(device.get("pid")), 63)
-    raw = str(device.get("serial") or "").encode("utf-8", "surrogateescape")
-    serial = b"" if any(c < 0x20 or c > 0x7F or c == 0x2C for c in raw) else _udev_chars(_udev_whitespace(raw, 511))
+    serial = usb_serial_short(device.get("serial")).encode("utf-8")
     return (vendor + b"_" + model + (b"_" + serial if serial else b""))[:255].decode("utf-8", "replace")
+
+
+def usb_serial_short(serial: str | None) -> str:
+    """udev's ID_SERIAL_SHORT: the iSerialNumber string cleaned as udev cleans it; "" for none, or for one
+    holding a control character, a comma or a non-ASCII one (udev drops it)."""
+    raw = str(serial or "").encode("utf-8", "surrogateescape")
+    if any(c < 0x20 or c > 0x7F or c == 0x2C for c in raw):
+        return ""
+    return _udev_chars(_udev_whitespace(raw, 511)).decode("ascii", "replace")
 
 
 def by_id_name(device: dict, tty: dict) -> str:
     """The /dev/serial/by-id name 60-serial.rules gives a tty: usb-<ID_SERIAL>-if<NN>, plus -port<P> for a
     usb-serial bridge's (FTDI, CP210x, CH34x, PL2303)."""
-    nn = tty.get("if", 0)
-    nn = f"{int(nn, 16) if isinstance(nn, str) else int(nn):02x}"
     port = tty.get("port")
-    return f"usb-{usb_serial_id(device)}-if{nn}" + ("" if port is None else f"-port{int(port)}")
+    return f"usb-{usb_serial_id(device)}-if{tty_interface(tty)}" + ("" if port is None else f"-port{int(port)}")
+
+
+def tty_interface(tty: dict) -> str:
+    """The USB interface a tty is on, as udev writes it (ID_USB_INTERFACE_NUM): two hex digits."""
+    nn = tty.get("if", 0)
+    return f"{int(nn, 16) if isinstance(nn, str) else int(nn):02x}"
 
 
 def console_tty(console: str, device: dict | None) -> dict | None:
@@ -1713,7 +1725,7 @@ def flash_id(bay: Bay) -> str | None:
     return (bay.device or {}).get("serial") or (bay.pinned or {}).get("serial") or None
 
 
-def _no_console(bay: Bay) -> str:
+def _no_console(bay: Bay, again: str = "run hwmap again") -> str:
     """Why a USB console has no path, and what to do."""
     fix = f"or set bays.{bay.id}.serial in config/lab.yaml"
     if bay.console == "none":
@@ -1723,9 +1735,9 @@ def _no_console(bay: Bay) -> str:
                 f"config/lab.yaml, or console: aux")
     dev = bay.device
     if not dev:
-        return f"no USB device in the slot now (powered off?): no console path; power it on and run hwmap again, {fix}"
+        return f"no USB device in the slot now (powered off?): no console path; power it on and {again}, {fix}"
     if dev.get("strings") is False:
-        return f"the node has not read the strings of {_device_text(dev)} yet: no console path; run hwmap again, {fix}"
+        return f"the node has not read the strings of {_device_text(dev)} yet: no console path; {again}, {fix}"
     ifs = ", ".join(f"if{t.get('if')}" for t in dev.get("ttys") or [])
     if bay.console == "usb":
         return (f"{_device_text(dev)} has no serial port: pick its console on the node's page (usb:NN, aux, none), "
@@ -1816,19 +1828,92 @@ def pdu_bays(bays: dict[str, Bay]) -> list[Bay]:
     return [b for b in bays.values() if not b.vacant]
 
 
-def export_labgrid(bays: dict[str, Bay], python: str, bayctl: str) -> dict:
-    targets = {}
+def west_flash_args(runner: str | None, board_id: str | None, product: str | None = None) -> list[str]:
+    """The `west flash` arguments that pick a board's runner and probe, as twister builds them from a hardware
+    map entry (twisterlib handlers.py), but `adapter serial` for any OpenOCD probe (OpenOCD 0.12's one command
+    for every adapter): twister passes OpenOCD a serial number only for the probes it names by `product`."""
+    if not runner:
+        return []
+    args, extra = ["--runner", runner], []
+    if board_id:
+        if "nrf" in runner or runner in ("pyocd", "spsdk"):
+            extra = ["--dev-id", board_id]
+        elif runner == "esp32":
+            extra = ["--esp-device", board_id]
+        elif runner == "openocd":
+            extra = ["--cmd-pre-init", f"adapter serial {board_id}"]
+        elif runner in ("jlink", "mplab_ipe") or (runner == "stm32cubeprogrammer" and product != "BOOT-SERIAL"):
+            args += ["--dev-id", board_id]
+        elif runner == "linkserver":
+            args.append(f"--probe={board_id}")
+    return args + (["--", *extra] if extra else [])
+
+
+def usb_console_match(bay: Bay) -> dict | None:
+    """The udev properties of a board's USB console tty once attached (labgrid's USBSerialPort `match`): the
+    USB serial number of the device in the slot, else of the one its target was saved for, and its interface
+    when known (usb:NN, or the device's first tty).  None: no serial number to match."""
+    serial = usb_serial_short((bay.device or {}).get("serial") or (bay.pinned or {}).get("serial"))
+    if not serial:
+        return None
+    match = {"ID_SERIAL_SHORT": serial}
+    if bay.device:
+        tty = console_tty(bay.console, bay.device)
+        if tty is None:
+            return None                 # no serial port (on that interface)
+        match["ID_USB_INTERFACE_NUM"] = tty_interface(tty)
+    elif bay.console.startswith("usb:"):
+        match["ID_USB_INTERFACE_NUM"] = bay.console[4:]
+    return match
+
+
+def labgrid_console(bay: Bay) -> dict:
+    """A board's console as a labgrid resource ({}: none): the AUX UART over RFC 2217; a USB console as a
+    USBSerialPort found by its USB serial number (labgrid waits for it to be attached), else by its path as a
+    RawSerialPort (a `serial:` set in config/lab.yaml, or the by-id name of a device without a serial number)."""
+    if bay.console == "none":
+        return {}
+    if bay.console == "aux":
+        return {"NetworkSerialPort": {"host": bay.host, "port": bay.rfc2217_port, "speed": bay.baud,
+                                      "protocol": "rfc2217"}}
+    by_hand = bool(bay.serial) and bay.serial != console_path(bay.console, bay.device)
+    match = None if by_hand else usb_console_match(bay)
+    if match:
+        return {"USBSerialPort": {"match": match, "speed": bay.baud}}
+    return {"RawSerialPort": {"port": bay.serial, "speed": bay.baud}} if bay.serial else {}
+
+
+def export_labgrid(bays: dict[str, Bay], python: str, bayctl: str, lab: Path | None = None,
+                   west: str = "west", attempts: int = 1) -> tuple[dict, list[str]]:
+    """A labgrid environment for the host that attaches the boards (the CI host, as hwmap's map is): one target
+    per board, its power (on: `bayctl prepare`, powered and attached here), its console and its flashing
+    (bayctl_labgrid.py's WestFlashDriver, `attempts` tries).  Returns (environment, warnings)."""
+    run = f"{shlex.quote(python)} {shlex.quote(bayctl)}" + (f" --lab {shlex.quote(str(lab))}" if lab else "")
+    targets, warnings = {}, []
     for bay in pdu_bays(bays):
-        run = f"{python} {bayctl}"
-        drivers = {"ExternalPowerDriver": {"cmd_on": f"{run} power {bay.id} on", "cmd_off": f"{run} power {bay.id} off",
-                                           "cmd_cycle": f"{run} power {bay.id} cycle"}}
-        res = {}
-        if not bay.slot:                # a sub-slot has no AUX UART: its console is its own USB, once attached
-            res = {"NetworkSerialPort": {"host": bay.host, "port": bay.rfc2217_port, "speed": bay.baud,
-                                         "protocol": "rfc2217"}}
+        if bay.role:                    # the analyzer: its power only
+            drivers: dict = {"ExternalPowerDriver": {"cmd_on": f"{run} power {bay.id} on",
+                                                     "cmd_off": f"{run} power {bay.id} off",
+                                                     "cmd_cycle": f"{run} power {bay.id} cycle"}}
+            targets[f"bay-{bay.id.lower().replace('.', '-')}"] = {"resources": {}, "drivers": drivers}
+            continue
+        drivers = {"ExternalPowerDriver": {"cmd_on": f"{run} prepare {bay.id}",
+                                           "cmd_off": f"{run} power {bay.id} off",
+                                           "cmd_cycle": f"{run} prepare {bay.id} --power-cycle"}}
+        res = labgrid_console(bay)
+        if res:
             drivers["SerialDriver"] = {}
+        else:
+            warnings.append(f"bay {bay.id}: {_no_console(bay, 'run the export again')}")
+        drivers["WestFlashDriver"] = {"prepare": f"{run} prepare {bay.id}", "west": west,
+                                      "args": west_flash_args(bay.runner, flash_id(bay), bay.product)}
+        if attempts > 1:
+            drivers["WestFlashDriver"]["attempts"] = attempts
         targets[f"bay-{bay.id.lower().replace('.', '-')}"] = {"resources": res, "drivers": drivers}
-    return {"targets": targets}
+    if not targets:
+        raise BayError("no board in the rack: no node answered, and config/lab.yaml names none")
+    imports = [str(Path(bayctl).resolve().parent / "bayctl_labgrid.py")]
+    return {"imports": imports, "targets": targets}, warnings
 
 
 def export_pdudaemon(bays: dict[str, Bay], python: str, bayctl: str) -> dict:
@@ -2291,7 +2376,10 @@ def main(argv: list[str] | None = None) -> int:
                    help="each test reserves its bay for this long (pre-script) and releases it (post-script)")
     p = sub.add_parser("export", help="labgrid or PDUDaemon configuration, or the nodes' targets (lab)")
     p.add_argument("what", choices=["labgrid", "pdudaemon", "lab"])
-    p.add_argument("--python", default="python3")
+    p.add_argument("--python", default=sys.executable or "python3", help="the Python that runs bayctl")
+    p.add_argument("--west", default="west", help="labgrid: the west command that flashes (default: from PATH)")
+    p.add_argument("--flash-attempts", type=int, default=1, metavar="N",
+                   help="labgrid: tries per flash (an ended USB/IP session fails one)")
     p.add_argument("-o", "--out", type=Path, default=None, help="write it there (default: stdout)")
     p = sub.add_parser("import", help="board targets from a lab-style file (export lab's) to the nodes")
     p.add_argument("what", choices=["lab"])
@@ -2555,7 +2643,11 @@ def main(argv: list[str] | None = None) -> int:
                 print("# PDUDaemon ports: " + ", ".join(f"{p}={b}" for p, b in ports.items()), file=sys.stderr)
                 text = json.dumps(doc, indent=2) + "\n"
             else:
-                text = yaml.safe_dump(export_labgrid(bays, a.python, bayctl), sort_keys=False)
+                doc, warnings = export_labgrid(bays, a.python, bayctl, a.lab.resolve() if a.lab.exists() else None,
+                                               a.west, a.flash_attempts)
+                _say(warnings)
+                text = ("# Generated by tools/bayctl.py export labgrid: regenerate rather than edit.\n"
+                        + yaml.safe_dump(doc, sort_keys=False))
             if a.out:
                 a.out.write_text(text, encoding="utf-8", newline="\n")
                 print(f"wrote {a.out}" + (f" ({len(doc['bays'])} slots)" if a.what == "lab" else ""))

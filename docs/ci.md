@@ -175,15 +175,48 @@ Each entry of the map is one board (a bay's, or a DATA ×4 port's):
 
 ## labgrid
 
+Install labgrid in a venv of its own: it replaces pyserial with its fork.
+
 ```console
-$ python tools/bayctl.py export labgrid > rack-env.yaml
+$ python3 -m venv ~/labgrid-venv && ~/labgrid-venv/bin/pip install labgrid pytest
+$ python tools/bayctl.py export labgrid -o rack-env.yaml --west ~/zephyrproject/.venv/bin/west
 ```
 
-gives one target per bay with the AUX UART as an RFC 2217 `NetworkSerialPort`
-(port 4001: labgrid sets the baud rate) and the node's power switch as an
-`ExternalPowerDriver` (`bayctl power <bay> on|off|cycle`).
-USB stays with USB/IP: `bayctl attach <bay>` on the machine that runs the
-flashing tool.
+The environment is for the host that runs the tests and attaches the boards
+over USB/IP, as twister's hardware map is.  It has one target per board
+(`bay-a2-1` for A2.1):
+
+| | |
+|---|---|
+| Power | `ExternalPowerDriver`.  On runs `bayctl prepare <bay>`: the board powered and attached here.  Cycle runs `prepare --power-cycle`, off `bayctl power <bay> off`. |
+| Console | The AUX UART: a `NetworkSerialPort` (RFC 2217, port 4001).  A USB console: a `USBSerialPort` found by the probe's serial number and interface; labgrid waits for it to be attached.  A `serial:` path from `config/lab.yaml`, or a device without a serial number: a `RawSerialPort`. |
+| Flash | `WestFlashDriver` ([`tools/bayctl_labgrid.py`](../tools/bayctl_labgrid.py), in the environment's `imports:`): `bayctl prepare`, then `west flash --no-rebuild -d <build dir>` with the board's runner and probe, as twister passes them. |
+
+[`tools/labgrid_tests/`](../tools/labgrid_tests/) powers a board on, opens
+its console, flashes a build and waits for a line that only the new image
+prints: the old image can print again before the flash replaces it, and a
+probe keeps what it printed while the port was closed.  A boot banner of its
+own does it:
+
+```console
+$ west build -b frdm_mcxn947/mcxn947/cpu0 zephyr/samples/hello_world -d build/hello -- '-DCONFIG_BOOT_BANNER_STRING="hello 42"'
+$ python tools/bayctl.py lease A2.1 --for 30m
+$ ~/labgrid-venv/bin/pytest --lg-env rack-env.yaml tools/labgrid_tests --bay A2.1 --build-dir build/hello --expect "hello 42"
+$ python tools/bayctl.py release A2.1
+```
+
+* `west` finds its workspace from the current directory or `ZEPHYR_BASE`.
+  The runners' tools (`openocd`, `LinkServer`, ...) must be on `PATH`, as for
+  twister.
+* A power cycle ends the board's USB/IP session, and with it its USB
+  console's tty: cycle the power before opening the console.
+* `export labgrid --flash-attempts 3` tries a flash again when its USB/IP
+  session ends.
+* With OpenOCD on STM32, an image that sleeps at once (hello_world) can fail
+  `west flash` after it is written: OpenOCD cannot read a sleeping target.
+  Build it with `-DCONFIG_STM32_ENABLE_DEBUG_SLEEP_STOP=y`, as test images
+  are.
+* Regenerate the environment when boards move.
 
 ## LAVA (PDUDaemon)
 
@@ -238,8 +271,8 @@ $ python tools/bayctl.py release B3 --force   # someone else's, with BAYCTL_KEY
 
 `bayctl hwmap --lease 30m` makes each test reserve its bay in the
 pre-script (`prepare --lease`, renewed by every test) and release it in a
-twister `post_script`.  For labgrid, take the reservation in the job
-before acquiring the places.
+twister `post_script`.  For labgrid, lease the bays in the job before the
+tests and release them after.
 
 `bayctl access kick B3 usbip:51234` closes a connection (ids from
 `access show`) and refuses its address that service for a minute.
