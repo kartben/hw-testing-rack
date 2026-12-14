@@ -25,7 +25,8 @@
 #     the serial number is the part before -ifNN: 002B00283232511239353236
 
 domain: local          # node hosts the hub does not give: bay-<id>.<domain> (mDNS); or `host:` per bay
-# hub: rack.local      # the power hub, which lists the nodes; default rack.<domain>.  BAYCTL_HUB=host[:port]
+# hub: rack-lab1.local # the power hub, which lists the nodes; default rack.<domain>, but a hub given an id
+                       # (its shell's `hub id`) is rack-<id>.<domain>.  BAYCTL_HUB=host[:port]
                        # overrides it, BAYCTL_HUB=none (or hub: false) works without it: this file alone
 # http_port: 80        # node web/API port (CONFIG_BAY_HTTP_PORT)
 # aux_port: 4000       # node raw AUX UART port (CONFIG_BAY_AUX_TCP_PORT)

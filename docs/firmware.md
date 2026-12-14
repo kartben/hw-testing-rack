@@ -256,7 +256,7 @@ python tools/bayctl.py update build-hub/power-hub/zephyr/zephyr.signed.bin --hub
 the first one whose new firmware does not stay: a firmware that fails on
 one node does not go to the next.  Reserved bays are skipped (`--force`
 updates them anyway).  The hub is `rack.local` unless `BAYCTL_HUB` or `config/lab.yaml`
-says `hub:`.
+says `hub:` (a hub given an id is `rack-<id>.local`).
 
 **Cost.**  MCUboot: 48 KB of its 64 KB partition.  The images: 1.07 MB (bay,
 camera included), 0.79 MB (hub), in 3.62 MB slots (the bay node: Zephyr's 8 MB layout

@@ -61,7 +61,8 @@ it by (name it: `attach B3.3`; `boot B3.3 --power-cycle` puts it in BOOTSEL thro
 
 Where the data comes from:
   * the rack: the power hub lists its nodes by position and address (GET /api/status; the hub is
-    BAYCTL_HUB=host[:port], else lab.yaml `hub:`, else rack.<domain>; BAYCTL_HUB=none: no hub), and each
+    BAYCTL_HUB=host[:port], else lab.yaml `hub:`, else rack.<domain>; a hub with an id is rack-<id>.<domain>,
+    named in lab.yaml; BAYCTL_HUB=none: no hub), and each
     node its slots (GET /api/boards): the board target set on the node's page (Zephyr target, runner,
     probe id, console, in the map or not) and the USB device in the slot now, whose descriptor strings
     give the console's /dev/serial/by-id name as udev makes it.  Bay names are positions: "B3.2" is node
@@ -119,6 +120,19 @@ BY_ID = "/dev/serial/by-id"         # the CI host's (Linux) console links, whate
 HUB_TIMEOUT = 3.0                   # the hub lookup gives up fast: offline, bayctl goes on with config/lab.yaml
 NODE_TIMEOUT = 5.0                  # a node's /api/boards
 STRINGS_WAIT_S = 1.0                # a device's strings are read within a second of its enumeration
+
+_getaddrinfo = socket.getaddrinfo
+
+
+def _getaddrinfo_v4_local(host, port, family=0, type=0, proto=0, flags=0):
+    """An mDNS name (.local) over IPv4 only: the rack's boards have no IPv6 address, and macOS waits five
+    seconds for the AAAA answer they never send, at every lookup."""
+    if family == socket.AF_UNSPEC and isinstance(host, str) and host.rstrip(".").lower().endswith(".local"):
+        family = socket.AF_INET
+    return _getaddrinfo(host, port, family, type, proto, flags)
+
+
+socket.getaddrinfo = _getaddrinfo_v4_local
 
 
 class BayError(Exception):
@@ -370,8 +384,9 @@ class Lab:
             if hub_address(self.path) is not None:
                 hub = hub_device(self.path)
                 if not _resolves(hub.host, HUB_TIMEOUT):
-                    self.warn(f"hub {hub.host}: no such host (BAYCTL_HUB=host[:port] names it, BAYCTL_HUB=none "
-                              f"skips it): config/lab.yaml's bays only")
+                    self.warn(f"hub {hub.host}: no such host (a hub with an id is rack-<id>.local: `hub:` in "
+                              f"config/lab.yaml or BAYCTL_HUB=host[:port] names it, BAYCTL_HUB=none skips it): "
+                              f"config/lab.yaml's bays only")
                 else:
                     try:
                         self._hub = {n.id.upper(): n.host for n in rack_nodes(hub, timeout=HUB_TIMEOUT)}

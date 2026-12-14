@@ -420,6 +420,16 @@ class HubLookup(unittest.TestCase):
         with self.assertRaisesRegex(bayctl.BayError, "no hub"):
             bayctl.hub_device(plain)
 
+    def test_local_names_over_ipv4(self):
+        """A .local name is looked up over IPv4 only (no 5 s wait for an AAAA answer); other names as asked."""
+        with mock.patch.object(bayctl, "_getaddrinfo", return_value=[]) as gai:
+            socket.getaddrinfo("rack-lab1.local", 80)
+            socket.getaddrinfo("bay-a2.LOCAL.", 80, 0, socket.SOCK_STREAM)
+            socket.getaddrinfo("rack.lan", 80)
+            socket.getaddrinfo("bay-a1.local", 80, socket.AF_INET6)
+        self.assertEqual([c.args[2] for c in gai.call_args_list],
+                         [socket.AF_INET, socket.AF_INET, socket.AF_UNSPEC, socket.AF_INET6])
+
     def test_offline(self):
         """No hub at that address: a warning within seconds, and the lab file's entries."""
         dead = f"127.0.0.1:{free_port()}"

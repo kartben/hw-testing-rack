@@ -24,7 +24,8 @@ The rack itself says what it holds; bayctl reads it at each run:
 1. **The power hub** lists the nodes on its rack bus by position and address
    (`GET /api/status`).  bayctl finds the hub at `BAYCTL_HUB` (`host` or
    `host:port`), else `hub:` in `config/lab.yaml`, else `rack.<domain>`
-   (`rack.local`).  `BAYCTL_HUB=none` skips it.  The lookup gives up within a
+   (`rack.local`).  A hub given an id is `rack-<id>.local`: name it in
+   `config/lab.yaml`.  `BAYCTL_HUB=none` skips it.  The lookup gives up within a
    few seconds: with no hub, bayctl warns and goes on with the lab file alone.
 2. **Each node** gives its slots (`GET /api/boards`): a one-board bay has one,
    named like the bay (`A1`), a DATA ×4 bay one per port (`B3.1` to `B3.4`, the
