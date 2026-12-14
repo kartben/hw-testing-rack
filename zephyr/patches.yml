@@ -215,7 +215,7 @@ patches:
   # every lookup of a bay-*.local or rack-*.local name.  It is answered with
   # an NSEC record now, RFC 6762 6.1, so the querier stops waiting at once
   - path: zephyr/mdns-nsec.patch
-    sha256sum: 2c8bb1fb8bcb22d1ca5187b42e9d507d352f5e39fc4b070768f148732c131159
+    sha256sum: ead1f0cd4324c2af4035801583c0b99ab80b52805715cf12e93d388d20f27850
     module: zephyr
     author: Benjamin Cabé
     email: benjamin@zephyrproject.org
@@ -224,6 +224,6 @@ patches:
     comments: |
       Two commits: the NSEC answer and its tests (tests/net/lib/mdns_responder,
       native_sim).  Zephyr's main of 2026-12-14 did not answer with NSEC
-      either; the same commits on main are the branch mdns-nsec, not yet
-      sent upstream.  This pin has no PTR answer, so its tests are the NSEC
-      ones only.
+      either; the same commits are the user's draft PR 129473 (2026-12-14):
+      drop this file when it lands.  This pin has no PTR answer, so its
+      tests are the NSEC ones only.
