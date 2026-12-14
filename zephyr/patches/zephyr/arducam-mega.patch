@@ -1,0 +1,363 @@
+From 139bba4e6df5c36501220827489ac688099bdf4c Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
+Date: Mon, 19 Oct 2026 03:30:51 +0200
+Subject: [PATCH 1/5] drivers: video: arducam_mega: stop the stream in
+ video_stream_stop()
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+arducam_mega_stream_start(), the driver's set_stream(), returned at
+once whenever the stream was on, whatever was asked: once started,
+video_stream_stop() left the 30 ms timer running, and the timer went
+on submitting the capture work.
+
+Return early only when the stream already is in the state asked for,
+and stop it through arducam_mega_stream_stop(), which now also waits
+for a capture under way, as video_stream_stop() asks of drivers.
+
+Assisted-by: Claude:opus-5.5
+Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
+---
+ drivers/video/video_arducam_mega.c | 35 ++++++++++++++++--------------
+ 1 file changed, 19 insertions(+), 16 deletions(-)
+
+diff --git a/drivers/video/video_arducam_mega.c b/drivers/video/video_arducam_mega.c
+index 0a686523573..4290aa4ebf0 100644
+--- a/drivers/video/video_arducam_mega.c
++++ b/drivers/video/video_arducam_mega.c
+@@ -867,34 +867,37 @@ static void arducam_mega_stream_schedule(struct k_timer *timer)
+ 	k_work_submit_to_queue(&ac_work_q, &drv_data->buf_work);
+ }
+ 
+-static int arducam_mega_stream_start(const struct device *dev, bool enable,
+-				     enum video_buf_type type)
++static int arducam_mega_stream_stop(const struct device *dev)
+ {
+ 	struct arducam_mega_data *drv_data = dev->data;
++	struct k_work_sync sync;
+ 
+-	if (drv_data->stream_on) {
+-		return 0;
+-	}
++	drv_data->stream_on = 0;
+ 
+-	if (enable) {
+-		drv_data->stream_on = 1;
+-		drv_data->fifo_length = 0;
+-		k_timer_start(&drv_data->stream_schedule_timer, K_MSEC(30), K_MSEC(30));
+-	} else {
+-		drv_data->stream_on = 0;
+-		k_timer_stop(&drv_data->stream_schedule_timer);
+-	}
++	k_timer_stop(&drv_data->stream_schedule_timer);
++
++	/* No capture from here on: one under way finishes first */
++	k_work_cancel_sync(&drv_data->buf_work, &sync);
+ 
+ 	return 0;
+ }
+ 
+-static int arducam_mega_stream_stop(const struct device *dev)
++static int arducam_mega_stream_start(const struct device *dev, bool enable,
++				     enum video_buf_type type)
+ {
+ 	struct arducam_mega_data *drv_data = dev->data;
+ 
+-	drv_data->stream_on = 0;
++	if (enable == (drv_data->stream_on != 0)) {
++		return 0;
++	}
+ 
+-	k_timer_stop(&drv_data->stream_schedule_timer);
++	if (!enable) {
++		return arducam_mega_stream_stop(dev);
++	}
++
++	drv_data->stream_on = 1;
++	drv_data->fifo_length = 0;
++	k_timer_start(&drv_data->stream_schedule_timer, K_MSEC(30), K_MSEC(30));
+ 
+ 	return 0;
+ }
+-- 
+2.56.1
+
+
+From bf7782e57e796ea8dea99ce7a13ae655f7588237 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
+Date: Mon, 19 Oct 2026 03:30:51 +0200
+Subject: [PATCH 2/5] drivers: video: arducam_mega: do not spin without a
+ buffer
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+When no buffer was queued, the capture work item submitted itself again
+at once, in a loop that kept its work queue busy until the application
+queued one.
+
+Return instead, and submit the work item when a buffer is queued while
+the stream is on, so that a capture still starts, or a frame read in
+pieces goes on, without waiting for the stream timer.
+
+Assisted-by: Claude:opus-5.5
+Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
+---
+ drivers/video/video_arducam_mega.c | 7 ++++++-
+ 1 file changed, 6 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/video/video_arducam_mega.c b/drivers/video/video_arducam_mega.c
+index 4290aa4ebf0..c281c84bb53 100644
+--- a/drivers/video/video_arducam_mega.c
++++ b/drivers/video/video_arducam_mega.c
+@@ -1023,7 +1023,7 @@ static void arducam_mega_buffer_work(struct k_work *work)
+ 
+ 	vbuf = k_fifo_get(&drv_data->fifo_in, K_NO_WAIT);
+ 	if (vbuf == NULL) {
+-		k_work_submit_to_queue(&ac_work_q, &drv_data->buf_work);
++		/* arducam_mega_enqueue() or the stream timer submits the work again */
+ 		return;
+ 	}
+ 
+@@ -1052,6 +1052,11 @@ static int arducam_mega_enqueue(const struct device *dev, struct video_buffer *v
+ 
+ 	k_fifo_put(&data->fifo_in, vbuf);
+ 
++	/* A frame being read goes on at once rather than at the next timer tick */
++	if (data->stream_on) {
++		k_work_submit_to_queue(&ac_work_q, &data->buf_work);
++	}
++
+ 	LOG_DBG("enqueue buffer %p", vbuf->buffer);
+ 
+ 	return 0;
+-- 
+2.56.1
+
+
+From 4b392131f33110e496b3f041e342c96c22276fbc Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
+Date: Mon, 19 Oct 2026 03:30:52 +0200
+Subject: [PATCH 3/5] drivers: video: arducam_mega: keep the frame timestamp
+ per device
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+The capture work item kept the frame's timestamp, and the length that
+arducam_mega_capture() returns, in static variables shared by every
+Arducam Mega.  Keep the timestamp in the device's data; the length is
+an output of the capture only.
+
+Assisted-by: Claude:opus-5.5
+Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
+---
+ drivers/video/video_arducam_mega.c | 9 +++++----
+ 1 file changed, 5 insertions(+), 4 deletions(-)
+
+diff --git a/drivers/video/video_arducam_mega.c b/drivers/video/video_arducam_mega.c
+index c281c84bb53..5c27d06b9b7 100644
+--- a/drivers/video/video_arducam_mega.c
++++ b/drivers/video/video_arducam_mega.c
+@@ -245,6 +245,7 @@ struct arducam_mega_data {
+ 	struct k_poll_signal *signal;
+ 	uint8_t fifo_first_read;
+ 	uint32_t fifo_length;
++	uint32_t frame_timestamp;
+ 	uint8_t stream_on;
+ 	uint32_t features;
+ 	uint32_t camera_id;
+@@ -1017,8 +1018,8 @@ static void arducam_mega_buffer_work(struct k_work *work)
+ 	struct k_work *dwork = work;
+ 	struct arducam_mega_data *drv_data =
+ 		CONTAINER_OF(dwork, struct arducam_mega_data, buf_work);
+-	static uint32_t f_timestamp, f_length;
+ 	struct video_buffer *vbuf;
++	uint32_t length;
+ 	int ret = 0;
+ 
+ 	vbuf = k_fifo_get(&drv_data->fifo_in, K_NO_WAIT);
+@@ -1028,8 +1029,8 @@ static void arducam_mega_buffer_work(struct k_work *work)
+ 	}
+ 
+ 	if (drv_data->fifo_length == 0) {
+-		arducam_mega_capture(drv_data->dev, &f_length);
+-		f_timestamp = k_uptime_get_32();
++		arducam_mega_capture(drv_data->dev, &length);
++		drv_data->frame_timestamp = k_uptime_get_32();
+ 	}
+ 
+ 	ret = arducam_mega_fifo_read(drv_data->dev, vbuf);
+@@ -1042,7 +1043,7 @@ static void arducam_mega_buffer_work(struct k_work *work)
+ 		k_work_submit_to_queue(&ac_work_q, &drv_data->buf_work);
+ 	}
+ 
+-	vbuf->timestamp = f_timestamp;
++	vbuf->timestamp = drv_data->frame_timestamp;
+ 	k_fifo_put(&drv_data->fifo_out, vbuf);
+ }
+ 
+-- 
+2.56.1
+
+
+From 473b0d27f9d300bd7b0bc523656b48f12244f5b0 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
+Date: Mon, 19 Oct 2026 03:30:53 +0200
+Subject: [PATCH 4/5] drivers: video: arducam_mega: recover from capture and
+ read errors
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+The capture work item ignored the result of arducam_mega_capture(), and
+on a FIFO read error it returned with the buffer it had taken, which the
+application never saw again.  arducam_mega_capture() also went on when
+the camera never reported the capture as done.
+
+Report a capture that does not complete as a timeout, and on a capture
+or read error drop the frame and put the buffer back in the input queue,
+for the next capture.
+
+Assisted-by: Claude:opus-5.5
+Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
+---
+ drivers/video/video_arducam_mega.c | 21 ++++++++++++++++++---
+ 1 file changed, 18 insertions(+), 3 deletions(-)
+
+diff --git a/drivers/video/video_arducam_mega.c b/drivers/video/video_arducam_mega.c
+index 5c27d06b9b7..82679913e84 100644
+--- a/drivers/video/video_arducam_mega.c
++++ b/drivers/video/video_arducam_mega.c
+@@ -952,7 +952,7 @@ static int arducam_mega_capture(const struct device *dev, uint32_t *length)
+ 	for (int tries = ARDUCAM_MEGA_CAPTURE_TRIES; tries > 0; tries--) {
+ 		ret = arducam_mega_read_reg(&cfg->bus, ARDUCHIP_TRIG, &reg_data);
+ 		if (ret < 0) {
+-			LOG_ERR("Capture timeout!");
++			LOG_ERR("Failed to read the capture state (%d)", ret);
+ 			return ret;
+ 		}
+ 
+@@ -963,6 +963,11 @@ static int arducam_mega_capture(const struct device *dev, uint32_t *length)
+ 		k_msleep(2);
+ 	}
+ 
++	if (!(reg_data & CAP_DONE_MASK)) {
++		LOG_ERR("Capture timeout");
++		return -ETIMEDOUT;
++	}
++
+ 	ret = arducam_mega_read_reg(&cfg->bus, FIFO_SIZE1, &reg_data);
+ 	if (ret < 0) {
+ 		LOG_ERR("Failed to reset the fifo1 size (%d)", ret);
+@@ -1029,14 +1034,18 @@ static void arducam_mega_buffer_work(struct k_work *work)
+ 	}
+ 
+ 	if (drv_data->fifo_length == 0) {
+-		arducam_mega_capture(drv_data->dev, &length);
++		ret = arducam_mega_capture(drv_data->dev, &length);
++		if (ret < 0) {
++			LOG_ERR("failed to capture a frame (%d)", ret);
++			goto retry;
++		}
+ 		drv_data->frame_timestamp = k_uptime_get_32();
+ 	}
+ 
+ 	ret = arducam_mega_fifo_read(drv_data->dev, vbuf);
+ 	if (ret < 0) {
+ 		LOG_ERR("failed to read a buffer (%d)", ret);
+-		return;
++		goto retry;
+ 	}
+ 
+ 	if (drv_data->fifo_length != 0) {
+@@ -1045,6 +1054,12 @@ static void arducam_mega_buffer_work(struct k_work *work)
+ 
+ 	vbuf->timestamp = drv_data->frame_timestamp;
+ 	k_fifo_put(&drv_data->fifo_out, vbuf);
++	return;
++
++retry:
++	/* The frame is lost: the buffer goes back for the next capture */
++	drv_data->fifo_length = 0;
++	k_fifo_put(&drv_data->fifo_in, vbuf);
+ }
+ 
+ static int arducam_mega_enqueue(const struct device *dev, struct video_buffer *vbuf)
+-- 
+2.56.1
+
+
+From 2b9dd6afda21b5b947c6393d1b3bddd234e0ad1b Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
+Date: Wed, 9 Dec 2026 15:40:34 +0100
+Subject: [PATCH 5/5] drivers: video: arducam: fix the resolution register
+ values
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+arducam_mega_set_fmt() wrote the index of the size in fmts[] as the
+resolution register value. fmts[] lists the sizes by size, while the
+register values follow another order: 96x96 selected 160x120, 320x240
+selected 640x480 and 640x480 selected 1280x720.
+
+Map each size to its register value. The last size is the full
+resolution of the sensor: QXGA for the 3MP cameras, WQXGA2 for the 5MP
+ones.
+
+Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
+Assisted-by: Claude:opus-5.5
+---
+ drivers/video/video_arducam_mega.c | 27 ++++++++++++++++++++++++++-
+ 1 file changed, 26 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/video/video_arducam_mega.c b/drivers/video/video_arducam_mega.c
+index 82679913e84..34006d886ab 100644
+--- a/drivers/video/video_arducam_mega.c
++++ b/drivers/video/video_arducam_mega.c
+@@ -815,6 +815,30 @@ static int arducam_mega_check_connection(const struct device *dev)
+ 	return ret;
+ }
+ 
++/* fmts[] lists the sizes of each format by size, not by register value */
++static enum mega_resolution arducam_mega_resolution(const struct device *dev, size_t index)
++{
++	static const enum mega_resolution res[] = {
++		MEGA_RESOLUTION_96X96,   MEGA_RESOLUTION_128X128, MEGA_RESOLUTION_QVGA,
++		MEGA_RESOLUTION_320X320, MEGA_RESOLUTION_VGA,     MEGA_RESOLUTION_HD,
++		MEGA_RESOLUTION_UXGA,    MEGA_RESOLUTION_FHD,
++	};
++	const struct arducam_mega_data *drv_data = dev->data;
++
++	if (index < ARRAY_SIZE(res)) {
++		return res[index];
++	}
++
++	/* The last size is the full resolution of the sensor */
++	switch (drv_data->camera_id) {
++	case ARDUCAM_SENSOR_3MP_1:
++	case ARDUCAM_SENSOR_3MP_2:
++		return MEGA_RESOLUTION_QXGA;
++	default:
++		return MEGA_RESOLUTION_WQXGA2;
++	}
++}
++
+ static int arducam_mega_set_fmt(const struct device *dev, struct video_format *fmt)
+ {
+ 	struct arducam_mega_data *drv_data = dev->data;
+@@ -844,7 +868,8 @@ static int arducam_mega_set_fmt(const struct device *dev, struct video_format *f
+ 		return ret;
+ 	}
+ 
+-	ret = arducam_mega_set_resolution(dev, i % SUPPORT_RESOLUTION_NUM);
++	ret = arducam_mega_set_resolution(dev,
++					  arducam_mega_resolution(dev, i % SUPPORT_RESOLUTION_NUM));
+ 	if (ret < 0) {
+ 		return ret;
+ 	}
+-- 
+2.56.1
+

@@ -227,3 +227,19 @@ patches:
       either; the same commits are the user's draft PR 129473 (2026-12-14):
       drop this file when it lands.  This pin has no PTR answer, so its
       tests are the NSEC ones only.
+
+  # Arducam Mega (the bay camera): the stream stops when asked, the capture
+  # work no longer spins without a buffer, each device keeps its own frame
+  # timestamp, a failed capture or read gives the buffer back, and each
+  # format size is set with its own register value (the index was used)
+  - path: zephyr/arducam-mega.patch
+    sha256sum: 38ef7ac24e1b17678c25bde6ed0789f4d67510e47b277068b64b4436ea5e4878
+    module: zephyr
+    author: Benjamin Cabé
+    email: benjamin@zephyrproject.org
+    date: 2026-12-14
+    upstreamable: true
+    comments: |
+      Five commits: the four of the user's PR 122654, then the one of the
+      draft PR 128840: drop this file when they land.  Tried on the bay
+      camera (A2), 2026-12-14: pictures after the update.
