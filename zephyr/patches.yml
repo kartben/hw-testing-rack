@@ -209,3 +209,21 @@ patches:
       One commit, tried on the bench (bay node v1.0, 2026-12-03): bright
       white at 400 ns, the requested colours at 300 ns.  The same commit is
       the user's draft PR 128194 (2026-12-03): drop this file when it lands.
+
+  # mDNS: a question about the board's name for a type it has no record of,
+  # AAAA above all (no IPv6), went unanswered, and macOS waited 5 s for it on
+  # every lookup of a bay-*.local or rack-*.local name.  It is answered with
+  # an NSEC record now, RFC 6762 6.1, so the querier stops waiting at once
+  - path: zephyr/mdns-nsec.patch
+    sha256sum: 2c8bb1fb8bcb22d1ca5187b42e9d507d352f5e39fc4b070768f148732c131159
+    module: zephyr
+    author: Benjamin Cabé
+    email: benjamin@zephyrproject.org
+    date: 2026-12-14
+    upstreamable: true
+    comments: |
+      Two commits: the NSEC answer and its tests (tests/net/lib/mdns_responder,
+      native_sim).  Zephyr's main of 2026-12-14 did not answer with NSEC
+      either; the same commits on main are the branch mdns-nsec, not yet
+      sent upstream.  This pin has no PTR answer, so its tests are the NSEC
+      ones only.

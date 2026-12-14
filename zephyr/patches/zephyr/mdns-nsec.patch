@@ -1,0 +1,454 @@
+From 6ad385b9e955d5820d045e4726ea20528954e325 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
+Date: Mon, 14 Dec 2026 14:13:36 +0100
+Subject: [PATCH 1/2] net: mdns_responder: Answer a missing record type with
+ NSEC
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+A question about the host name for a type it has no record of, such as
+AAAA on a host without IPv6, went unanswered. RFC 6762 6.1 requires the
+responder to assert that the record does not exist with an NSEC record.
+Without one, a querier waits for its timeout: the macOS resolver takes
+about five seconds to look up such a host, waiting for the AAAA answer.
+
+Answer such a question with an NSEC record. Its next domain name is the
+host name, and its type bit map, in the restricted form of RFC 6762 6.1,
+has A and AAAA for the address families the interface has addresses of.
+It takes the TTL of an address record. Towards a legacy unicast querier
+the next domain name is not compressed, as a conventional resolver does
+not decompress NSEC rdata. A question for ANY is still not answered.
+
+Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
+Assisted-by: Claude:opus-5.5
+---
+ subsys/net/lib/dns/dns_pack.c       |   2 +
+ subsys/net/lib/dns/dns_pack.h       |   1 +
+ subsys/net/lib/dns/mdns_responder.c | 119 ++++++++++++++++++++++++----
+ 3 files changed, 105 insertions(+), 17 deletions(-)
+
+diff --git a/subsys/net/lib/dns/dns_pack.c b/subsys/net/lib/dns/dns_pack.c
+index e436a23d5f6..7543b60b544 100644
+--- a/subsys/net/lib/dns/dns_pack.c
++++ b/subsys/net/lib/dns/dns_pack.c
+@@ -599,6 +599,8 @@ const char *dns_qtype_to_str(enum dns_rr_type qtype)
+ 		return "AAAA";
+ 	case DNS_RR_TYPE_SRV:
+ 		return "SRV";
++	case DNS_RR_TYPE_NSEC:
++		return "NSEC";
+ 	case DNS_RR_TYPE_ANY:
+ 		return "ANY";
+ 	default:
+diff --git a/subsys/net/lib/dns/dns_pack.h b/subsys/net/lib/dns/dns_pack.h
+index 75e304523e3..d10b027d1cb 100644
+--- a/subsys/net/lib/dns/dns_pack.h
++++ b/subsys/net/lib/dns/dns_pack.h
+@@ -93,6 +93,7 @@ enum dns_rr_type {
+ 	DNS_RR_TYPE_TXT = 16,			/* TXT   */
+ 	DNS_RR_TYPE_AAAA = 28,			/* IPv6  */
+ 	DNS_RR_TYPE_SRV = 33,			/* SRV   */
++	DNS_RR_TYPE_NSEC = 47,			/* NSEC  */
+ 	DNS_RR_TYPE_HTTPS = 65,			/* HTTPS */
+ 	DNS_RR_TYPE_ANY = 0xff,			/* ANY (all records)   */
+ 	DNS_RR_TYPE_PRIVATE_START = 65280,	/* Private use start */
+diff --git a/subsys/net/lib/dns/mdns_responder.c b/subsys/net/lib/dns/mdns_responder.c
+index 3ef4c6f77fd..7093d0fee56 100644
+--- a/subsys/net/lib/dns/mdns_responder.c
++++ b/subsys/net/lib/dns/mdns_responder.c
+@@ -512,12 +512,12 @@ struct answer_ctx {
+ 	enum dns_rr_type qtype;
+ 	int answer_count;
+ 	uint16_t name_offset;
++	uint16_t name_len;
+ 	bool legacy;
+ };
+ 
+-static void add_a_aaaa_answer(struct answer_ctx *ctx, uint32_t ttl,
+-			      uint16_t addr_len, const uint8_t *addr,
+-			      bool include_name_ptr)
++static bool add_answer_common(struct answer_ctx *ctx, enum dns_rr_type type, uint32_t ttl,
++			      size_t addr_len, bool include_name_ptr)
+ {
+ 	uint16_t name_len = 0;
+ 
+@@ -528,7 +528,7 @@ static void add_a_aaaa_answer(struct answer_ctx *ctx, uint32_t ttl,
+ 	if (net_buf_tailroom(ctx->query) < (DNS_QTYPE_LEN + DNS_QCLASS_LEN +
+ 					    DNS_TTL_LEN + DNS_RDLENGTH_LEN +
+ 					    addr_len + name_len)) {
+-		return;
++		return false;
+ 	}
+ 
+ 	if (include_name_ptr) {
+@@ -536,7 +536,7 @@ static void add_a_aaaa_answer(struct answer_ctx *ctx, uint32_t ttl,
+ 		net_buf_add_u8(ctx->query, ctx->name_offset & 0xff);
+ 	}
+ 
+-	net_buf_add_be16(ctx->query, ctx->qtype);
++	net_buf_add_be16(ctx->query, type);
+ 
+ 	/* The cache flush bit tells a multicast DNS cache to drop what it
+ 	 * held for this name. It must not be set in an answer to a legacy
+@@ -549,9 +549,20 @@ static void add_a_aaaa_answer(struct answer_ctx *ctx, uint32_t ttl,
+ 				     : (DNS_CLASS_IN | DNS_CLASS_FLUSH));
+ 	net_buf_add_be32(ctx->query, ttl);
+ 	net_buf_add_be16(ctx->query, addr_len);
+-	net_buf_add_mem(ctx->query, addr, addr_len);
+ 
+ 	ctx->answer_count++;
++	return true;
++}
++
++static void add_a_aaaa_answer(struct answer_ctx *ctx, uint32_t ttl,
++			      uint16_t addr_len, const uint8_t *addr,
++			      bool include_name_ptr)
++{
++	if (!add_answer_common(ctx, ctx->qtype, ttl, addr_len, include_name_ptr)) {
++		return;
++	}
++
++	net_buf_add_mem(ctx->query, addr, addr_len);
+ }
+ 
+ static void answer_addr_cb(struct net_if *iface, struct net_if_addr *ifaddr,
+@@ -590,6 +601,77 @@ static void answer_addr_cb(struct net_if *iface, struct net_if_addr *ifaddr,
+ 			  addr_len, addr, include_name_ptr);
+ }
+ 
++static void count_addr_cb(struct net_if *iface, struct net_if_addr *ifaddr,
++			  void *user_data)
++{
++	ARG_UNUSED(iface);
++
++	if (ifaddr->addr_state == NET_ADDR_PREFERRED ||
++	    ifaddr->addr_state == NET_ADDR_DEPRECATED) {
++		(*(int *)user_data)++;
++	}
++}
++
++static void nsec_bitmap_set(uint8_t *bitmap, size_t *len, enum dns_rr_type type)
++{
++	bitmap[type / 8] |= BIT(7 - (type % 8));
++	*len = MAX(*len, (size_t)(type / 8) + 1);
++}
++
++/* RFC 6762 6.1: a question about the host name for a type it has no record
++ * of is answered with an NSEC record listing the types it does have, so the
++ * querier knows at once, instead of waiting for an answer that never comes.
++ * The record's next domain name is its own name, compressed except towards a
++ * legacy unicast querier, a conventional resolver that does not decompress
++ * NSEC rdata. Its type bit map has the restricted form, window block 0 only.
++ */
++static void add_nsec_answer(struct answer_ctx *ctx, struct net_if *iface)
++{
++	uint8_t bitmap[(DNS_RR_TYPE_AAAA / 8) + 1] = { 0 };
++	size_t bitmap_len = 0;
++	uint16_t next_len = ctx->legacy ? ctx->name_len : DNS_POINTER_SIZE;
++	int count = 0;
++
++	if (IS_ENABLED(CONFIG_NET_IPV4)) {
++		net_if_ipv4_addr_foreach(iface, count_addr_cb, &count);
++		if (count > 0) {
++			nsec_bitmap_set(bitmap, &bitmap_len, DNS_RR_TYPE_A);
++		}
++	}
++
++	if (IS_ENABLED(CONFIG_NET_IPV6)) {
++		count = 0;
++		net_if_ipv6_addr_foreach(iface, count_addr_cb, &count);
++		if (count > 0) {
++			nsec_bitmap_set(bitmap, &bitmap_len, DNS_RR_TYPE_AAAA);
++		}
++	}
++
++	/* No address on this interface: the name has no records here at all */
++	if (bitmap_len == 0) {
++		return;
++	}
++
++	/* As for an address, the first answer follows the name, which is
++	 * already there, and an answer to a legacy query points back to it.
++	 */
++	if (!add_answer_common(ctx, DNS_RR_TYPE_NSEC, ctx->legacy ? MDNS_LEGACY_TTL : MDNS_TTL,
++			       next_len + 2 + bitmap_len, ctx->legacy)) {
++		return;
++	}
++
++	if (ctx->legacy) {
++		net_buf_add_mem(ctx->query, ctx->query->data + ctx->name_offset, ctx->name_len);
++	} else {
++		net_buf_add_u8(ctx->query, NS_CMPRSFLGS | ((ctx->name_offset >> 8) & 0x3f));
++		net_buf_add_u8(ctx->query, ctx->name_offset & 0xff);
++	}
++
++	net_buf_add_u8(ctx->query, 0); /* Window block 0 */
++	net_buf_add_u8(ctx->query, bitmap_len);
++	net_buf_add_mem(ctx->query, bitmap, bitmap_len);
++}
++
+ static int create_answer(struct net_buf *query, enum dns_rr_type qtype,
+ 			 struct net_if *iface, bool legacy, uint16_t dns_id)
+ {
+@@ -606,6 +688,8 @@ static int create_answer(struct net_buf *query, enum dns_rr_type qtype,
+ 		return ret;
+ 	}
+ 
++	ctx.name_len = query->len - DNS_MSG_HEADER_SIZE;
++
+ 	if (legacy) {
+ 		/* Repeat the question, RFC 6762 6.7. The name is already
+ 		 * there, written by init_name_labels() at the offset the
+@@ -617,16 +701,22 @@ static int create_answer(struct net_buf *query, enum dns_rr_type qtype,
+ 		net_buf_add_be16(query, DNS_CLASS_IN);
+ 	}
+ 
+-	if ((qtype == DNS_RR_TYPE_A) && IS_ENABLED(CONFIG_NET_IPV4)) {
+-		net_if_ipv4_addr_foreach(iface, answer_addr_cb, &ctx);
+-	} else if ((qtype == DNS_RR_TYPE_AAAA) && IS_ENABLED(CONFIG_NET_IPV6)) {
+-		net_if_ipv6_addr_foreach(iface, answer_addr_cb, &ctx);
+-	} else {
++	if (qtype == DNS_RR_TYPE_ANY) {
+ 		return -EINVAL;
++	} else {
++		if ((qtype == DNS_RR_TYPE_A) && IS_ENABLED(CONFIG_NET_IPV4)) {
++			net_if_ipv4_addr_foreach(iface, answer_addr_cb, &ctx);
++		} else if ((qtype == DNS_RR_TYPE_AAAA) && IS_ENABLED(CONFIG_NET_IPV6)) {
++			net_if_ipv6_addr_foreach(iface, answer_addr_cb, &ctx);
++		}
++
++		if (ctx.answer_count == 0) {
++			add_nsec_answer(&ctx, iface);
++		}
+ 	}
+ 
+ 	if (ctx.answer_count == 0) {
+-		/* No addresses added */
++		/* Nothing to say about this name on this interface */
+ 		return -ENOMEM;
+ 	}
+ 
+@@ -673,11 +763,6 @@ static int send_response(int sock,
+ 		iface = net_if_ipv4_select_src_iface(&net_sin(src_addr)->sin_addr);
+ 	}
+ 
+-	if ((qtype == DNS_RR_TYPE_A && !IS_ENABLED(CONFIG_NET_IPV4)) ||
+-	    (qtype == DNS_RR_TYPE_AAAA && !IS_ENABLED(CONFIG_NET_IPV6))) {
+-		return -EINVAL;
+-	}
+-
+ 	ret = create_answer(query, qtype, iface, is_legacy_query(src_addr), dns_id);
+ 	if (ret != 0) {
+ 		return -ENOMEM;
+-- 
+2.56.1
+
+
+From e76e09bf2b3b8bfd45fbb00f20b97918f61195a7 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
+Date: Mon, 14 Dec 2026 14:13:37 +0100
+Subject: [PATCH 2/2] tests: net: mdns_responder: Cover the NSEC answers
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+An A question on an interface with IPv6 addresses only, a TXT question
+and a legacy unicast A question each get an NSEC record that lists the
+types the host name has.
+
+Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
+Assisted-by: Claude:opus-5.5
+---
+ tests/net/lib/mdns_responder/src/main.c | 163 ++++++++++++++++++++++++
+ 1 file changed, 163 insertions(+)
+
+diff --git a/tests/net/lib/mdns_responder/src/main.c b/tests/net/lib/mdns_responder/src/main.c
+index 8f8081a1aa1..f0152c9725c 100644
+--- a/tests/net/lib/mdns_responder/src/main.c
++++ b/tests/net/lib/mdns_responder/src/main.c
+@@ -124,6 +124,7 @@ static size_t responses_count;
+ static int igmp_report_count;
+ static struct service_info services[EXT_RECORDS_NUM];
+ static struct dns_sd_rec records[EXT_RECORDS_NUM];
++static const struct net_in_addr extra_addr4 = { { { 169, 254, 12, 3 } } };
+ 
+ /*
+  * Multi-homed mDNS test topology
+@@ -423,6 +424,8 @@ static void cleanup(void *d)
+ 		}
+ 	}
+ 
++	(void)net_if_ipv4_addr_rm(iface1, &extra_addr4);
++
+ 	/* Clear semaphore counter */
+ 	while (k_sem_take(&wait_data, K_NO_WAIT) == 0) {
+ 		/* NOP */
+@@ -1647,4 +1650,164 @@ ZTEST(test_mdns_responder, test_multihomed_aaaa_on_recv_iface)
+ 	mh_reset_capture();
+ }
+ 
++static void add_extra_addr4(void)
++{
++	zassert_not_null(net_if_ipv4_addr_add(iface1, &extra_addr4, NET_ADDR_MANUAL, 0),
++			 "Failed to add IPv4 addr");
++}
++
++static void send_name_query(const uint8_t *name, size_t name_len, uint16_t qtype)
++{
++	static uint8_t query[DNS_MSG_HEADER_SIZE + 128 + 4];
++	size_t len = 0;
++
++	zassert_true(name_len <= 128, "Name too long");
++
++	memset(query, 0, DNS_MSG_HEADER_SIZE);
++	query[5] = 1; /* QDCOUNT */
++	len += DNS_MSG_HEADER_SIZE;
++
++	memcpy(&query[len], name, name_len);
++	len += name_len;
++
++	sys_put_be16(qtype, &query[len]);
++	len += sizeof(uint16_t);
++	sys_put_be16(DNS_CLASS_IN, &query[len]);
++	len += sizeof(uint16_t);
++
++	send_msg(query, len);
++}
++
++static const uint8_t zephyr_local_name[] = {
++	6, 'z', 'e', 'p', 'h', 'y', 'r', 5, 'l', 'o', 'c', 'a', 'l', 0,
++};
++
++/* Type bit maps, window block 0: AAAA (28), and A (1) with AAAA */
++static const uint8_t nsec_aaaa[] = { 0x00, 0x00, 0x00, 0x08 };
++static const uint8_t nsec_a_aaaa[] = { 0x40, 0x00, 0x00, 0x08 };
++
++/* RFC 6762 6.1: the host name, asked for a type it has no record of, answers
++ * with an NSEC record that lists the types it has. The next domain name is the
++ * record's own name, here a pointer to the name right after the header.
++ */
++static void check_nsec_resp(struct net_pkt *pkt, const uint8_t *bitmap, size_t bitmap_len)
++{
++	struct dns_header resp_header;
++	struct dns_rr resp_record;
++	uint8_t name[sizeof(zephyr_local_name)];
++	uint8_t rdata[DNS_POINTER_SIZE + 2 + sizeof(nsec_aaaa)];
++
++	net_pkt_cursor_init(pkt);
++	net_pkt_set_overwrite(pkt, true);
++	zassert_ok(net_pkt_skip(pkt, NET_IPV6UDPH_LEN), "net_pkt skip failed");
++
++	zassert_ok(net_pkt_read(pkt, &resp_header, sizeof(resp_header)), "net_pkt read failed");
++	zassert_equal(net_ntohs(resp_header.ancount), 1, "Invalid answer count");
++
++	zassert_ok(net_pkt_read(pkt, name, sizeof(name)), "net_pkt read failed");
++	zexpect_mem_equal(name, zephyr_local_name, sizeof(name), "Wrong answer name");
++
++	zassert_ok(net_pkt_read(pkt, &resp_record, sizeof(resp_record)), "net_pkt read failed");
++	zexpect_equal(net_ntohs(resp_record.type), DNS_RR_TYPE_NSEC, "Invalid record type");
++	zexpect_equal(net_ntohs(resp_record.class_), DNS_CLASS_IN | DNS_CLASS_FLUSH,
++		      "Invalid record class");
++	zexpect_equal(net_ntohl(resp_record.ttl), CONFIG_MDNS_RESPONDER_TTL,
++		      "The NSEC record does not have the TTL of an address record");
++	zassert_equal(net_ntohs(resp_record.rdlength), DNS_POINTER_SIZE + 2 + bitmap_len,
++		      "Invalid rdlength");
++
++	zassert_ok(net_pkt_read(pkt, rdata, DNS_POINTER_SIZE + 2 + bitmap_len),
++		   "net_pkt read failed");
++	zexpect_equal(rdata[0], NS_CMPRSFLGS, "Next domain name is not a pointer");
++	zexpect_equal(rdata[1], DNS_MSG_HEADER_SIZE, "Next domain name is not the record's own");
++	zexpect_equal(rdata[2], 0, "Not window block 0");
++	zexpect_equal(rdata[3], bitmap_len, "Invalid type bit map length");
++	zexpect_mem_equal(&rdata[4], bitmap, bitmap_len, "Invalid type bit map");
++}
++
++ZTEST(test_mdns_responder, test_nsec_no_ipv4_address)
++{
++	/* The interface has IPv6 addresses only */
++	send_name_query(zephyr_local_name, sizeof(zephyr_local_name), DNS_RR_TYPE_A);
++
++	zassert_ok(k_sem_take(&wait_data, RESPONSE_TIMEOUT), "Did not receive a response");
++	check_nsec_resp(response_pkts[0], nsec_aaaa, sizeof(nsec_aaaa));
++}
++
++ZTEST(test_mdns_responder, test_nsec_txt_query)
++{
++	add_extra_addr4();
++
++	send_name_query(zephyr_local_name, sizeof(zephyr_local_name), DNS_RR_TYPE_TXT);
++
++	zassert_ok(k_sem_take(&wait_data, RESPONSE_TIMEOUT), "Did not receive a response");
++	check_nsec_resp(response_pkts[0], nsec_a_aaaa, sizeof(nsec_a_aaaa));
++}
++
++/* A conventional resolver does not decompress NSEC rdata, so the answer to a
++ * legacy unicast query spells the next domain name out, RFC 6762 6.7 rules
++ * otherwise as for an address: question repeated, no cache flush, short TTL.
++ */
++ZTEST(test_mdns_responder, test_nsec_legacy_unicast_query)
++{
++	static uint8_t query[] = {
++		/* Header, with an identifier the answer has to repeat */
++		0x43, 0x21, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
++		/* zephyr.local */
++		0x06, 0x7a, 0x65, 0x70, 0x68, 0x79, 0x72, 0x05, 0x6c, 0x6f, 0x63, 0x61, 0x6c, 0x00,
++		/* A record */
++		0x00, 0x01, 0x00, 0x01
++	};
++	uint8_t rdata[sizeof(zephyr_local_name) + 2 + sizeof(nsec_aaaa)];
++	uint8_t qtail[DNS_QTYPE_LEN + DNS_QCLASS_LEN];
++	struct dns_header resp_header;
++	struct dns_rr resp_record;
++	uint8_t name[sizeof(zephyr_local_name)];
++	uint8_t ptr[DNS_POINTER_SIZE];
++	struct net_pkt *pkt;
++
++	send_msg_from_port(query, sizeof(query), 45678);
++
++	zassert_ok(k_sem_take(&wait_data, RESPONSE_TIMEOUT), "Did not receive a response");
++
++	pkt = response_pkts[0];
++	net_pkt_cursor_init(pkt);
++	net_pkt_set_overwrite(pkt, true);
++	zassert_ok(net_pkt_skip(pkt, NET_IPV6UDPH_LEN), "net_pkt skip failed");
++
++	zassert_ok(net_pkt_read(pkt, &resp_header, sizeof(resp_header)), "net_pkt read failed");
++	zexpect_equal(net_ntohs(resp_header.id), 0x4321, "Answer does not repeat the identifier");
++	zassert_equal(net_ntohs(resp_header.qdcount), 1, "Answer does not repeat the question");
++	zassert_equal(net_ntohs(resp_header.ancount), 1, "Invalid answer count");
++
++	/* The repeated question */
++	zassert_ok(net_pkt_read(pkt, name, sizeof(name)), "net_pkt read failed");
++	zexpect_mem_equal(name, zephyr_local_name, sizeof(name), "Wrong question name");
++	zassert_ok(net_pkt_read(pkt, qtail, sizeof(qtail)), "net_pkt read failed");
++	zexpect_mem_equal(qtail, &query[sizeof(query) - sizeof(qtail)], sizeof(qtail),
++			  "Wrong question type or class");
++
++	/* The answer names the question */
++	zassert_ok(net_pkt_read(pkt, ptr, sizeof(ptr)), "net_pkt read failed");
++	zexpect_equal(ptr[0], NS_CMPRSFLGS, "Answer name is not a pointer");
++	zexpect_equal(ptr[1], DNS_MSG_HEADER_SIZE, "Answer name is not the question's");
++
++	zassert_ok(net_pkt_read(pkt, &resp_record, sizeof(resp_record)), "net_pkt read failed");
++	zexpect_equal(net_ntohs(resp_record.type), DNS_RR_TYPE_NSEC, "Invalid record type");
++	zexpect_equal(net_ntohs(resp_record.class_), DNS_CLASS_IN,
++		      "The cache flush bit does not belong in a legacy answer");
++	zexpect_true(net_ntohl(resp_record.ttl) <= 10, "TTL %u is too long for a legacy answer",
++		     net_ntohl(resp_record.ttl));
++	zassert_equal(net_ntohs(resp_record.rdlength), sizeof(rdata), "Invalid rdlength");
++
++	zassert_ok(net_pkt_read(pkt, rdata, sizeof(rdata)), "net_pkt read failed");
++	zexpect_mem_equal(rdata, zephyr_local_name, sizeof(zephyr_local_name),
++			  "Next domain name is not the record's own name, uncompressed");
++	zexpect_equal(rdata[sizeof(zephyr_local_name)], 0, "Not window block 0");
++	zexpect_equal(rdata[sizeof(zephyr_local_name) + 1], sizeof(nsec_aaaa),
++		      "Invalid type bit map length");
++	zexpect_mem_equal(&rdata[sizeof(zephyr_local_name) + 2], nsec_aaaa, sizeof(nsec_aaaa),
++			  "Invalid type bit map");
++}
++
+ ZTEST_SUITE(test_mdns_responder, NULL, test_setup, before, cleanup, NULL);
+-- 
+2.56.1
+
