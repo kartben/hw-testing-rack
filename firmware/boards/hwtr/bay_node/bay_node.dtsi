@@ -159,9 +159,14 @@ zephyr_uhc0: &usb_otg {
 };
 
 /*
- * J6: the bay camera, an Arducam Mega on a ~50 cm lead: SPI mode 0 at 8 MHz.
- * GDMA moves the frame into a bounce buffer, the driver copies it to the
- * frame buffer in PSRAM.  Optional: without a camera its driver fails to start
+ * J6: the bay camera, an Arducam Mega on a ~50 cm lead: SPI mode 0 at 20 MHz,
+ * above the 8 MHz Arducam gives.  At 1600x1200 it streams 4.3-4.4 frames a
+ * second at quality default instead of 2.6, 5.7-5.9 at low instead of 4.4,
+ * and every JPEG decodes (A2, 2026-12-15).  26.7 MHz lost a frame.  The rest
+ * of a frame is the sensor's: 70-135 ms from the trigger to the frame in the
+ * camera's FIFO.  GDMA moves
+ * the frame into a bounce buffer, the driver copies it to the frame buffer in
+ * PSRAM.  Optional: without a camera its driver fails to start
  * and the node runs on, the API says "no camera".
  */
 &spi2 {
@@ -183,7 +188,7 @@ zephyr_uhc0: &usb_otg {
 	camera: camera@0 {
 		compatible = "arducam,mega";
 		reg = <0>;
-		spi-max-frequency = <8000000>;
+		spi-max-frequency = <20000000>;
 		zephyr,deferred-init;
 	};
 };
