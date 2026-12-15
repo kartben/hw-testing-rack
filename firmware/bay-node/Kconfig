@@ -456,10 +456,14 @@ config ESP32_WIFI_DYNAMIC_TX_BUFFER_NUM
 	default 64 if SOC_FAMILY_ESPRESSIF_SPIRAM
 
 # More system heap now that the internal RAM has room: under that load it
-# peaked at 33600 of its 33684 bytes.
+# peaked at 33600 of its 33684 bytes, then at 35.9 KB of 50 KB with 16 KB
+# more.  8 KB more (42 KB) leaves room for the 32 KB instruction cache
+# (prj.conf).  The Wi-Fi library takes its receive buffers from it while it
+# has room: a camera stream took it to 40.6 of its 41.8 KB.  "heaps" in the
+# shell shows the most used.
 config HEAP_MEM_POOL_ADD_SIZE_BAY_NODE
 	int
-	default 16384 if SOC_FAMILY_ESPRESSIF_SPIRAM
+	default 8192 if SOC_FAMILY_ESPRESSIF_SPIRAM
 	default 0
 
 config USBIP_DEVICES_COUNT
@@ -546,5 +550,17 @@ config USBIP_THREAD_STACK_SIZE
 # sessions alone).
 config NET_TCP_WORKQ_STACK_SIZE
 	default 1536
+
+# The camera SPI (boards with one): one interrupt per chunk, GDMA through
+# 4 KB bounce buffers.  Espressif's LCD_CAM Kconfig asks 64 DMA descriptors a
+# channel (6 KB more in all); the camera SPI takes one per 4 KB chunk.
+config SPI_ESP32_INTERRUPT
+	default y
+
+config SPI_ESP32_DMA_BUF_SIZE
+	default 4092
+
+config DMA_ESP32_MAX_DESCRIPTOR_NUM
+	default 16
 
 source "Kconfig.zephyr"
