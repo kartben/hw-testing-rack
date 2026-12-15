@@ -159,9 +159,9 @@ zephyr_uhc0: &usb_otg {
 };
 
 /*
- * J6: the bay camera, an Arducam Mega on a ~50 cm lead: SPI mode 0 at 4 MHz
- * (2 MHz if the lead misbehaves).  No DMA: the CPU copies into the frame
- * buffer in PSRAM.  Optional: without a camera its driver fails to start
+ * J6: the bay camera, an Arducam Mega on a ~50 cm lead: SPI mode 0 at 8 MHz.
+ * GDMA moves the frame into a bounce buffer, the driver copies it to the
+ * frame buffer in PSRAM.  Optional: without a camera its driver fails to start
  * and the node runs on, the API says "no camera".
  */
 &spi2 {
@@ -171,6 +171,9 @@ zephyr_uhc0: &usb_otg {
 	pinctrl-0 = <&bay_spim2_default>;
 	pinctrl-names = "default";
 	cs-gpios = <&gpio0 4 GPIO_ACTIVE_LOW>;
+	dma-enabled;
+	dmas = <&dma 0>, <&dma 1>;
+	dma-names = "rx", "tx";
 
 	/*
 	 * Started by the application (camera.c), not at boot: it reads the
@@ -183,4 +186,8 @@ zephyr_uhc0: &usb_otg {
 		spi-max-frequency = <8000000>;
 		zephyr,deferred-init;
 	};
+};
+
+&dma {
+	status = "okay";
 };

@@ -1,0 +1,80 @@
+From 77e7bdf1eec09726bab75a5d24cba028bfd18f48 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
+Date: Tue, 15 Dec 2026 08:37:59 +0100
+Subject: [PATCH] soc: espressif: esp32s3: clear the interrupt matrix at boot
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+A software reset does not reset the interrupt matrix, so sources the
+previous image routed still point at their old CPU interrupt. When the
+allocator hands that line to another driver, a pending source from the
+old image fires through the wrong handler, which cannot clear it, and
+the CPU never leaves the interrupt.
+
+Seen after an OTA reboot: RMT stayed on the line given to SPI2, and the
+boot hung in esp_intr_alloc().
+
+Route every source away on the PRO CPU before Zephyr starts, on both
+the direct and the MCUboot entry paths, as the APP CPU and the other
+SoCs already do.
+
+Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
+Assisted-by: Claude:opus-5.5
+---
+ soc/espressif/esp32s3/soc.c | 19 +++++++++++++++++++
+ 1 file changed, 19 insertions(+)
+
+diff --git a/soc/espressif/esp32s3/soc.c b/soc/espressif/esp32s3/soc.c
+index cd32fbf8de5..c25f6f427ac 100644
+--- a/soc/espressif/esp32s3/soc.c
++++ b/soc/espressif/esp32s3/soc.c
+@@ -14,12 +14,27 @@
+ #include <esp_timer.h>
+ #include <efuse_virtual.h>
+ #include <psram.h>
++#include <soc/interrupts.h>
++#include <esp_cpu.h>
+ #include <zephyr/drivers/interrupt_controller/intc_esp32.h>
+ #include <zephyr/sys/printk.h>
+ 
+ extern FUNC_NORETURN void z_prep_c(void);
+ extern void esp_reset_reason_init(void);
+ 
++/*
++ * A software reset keeps the interrupt matrix: route every source away, so
++ * that none still points at a CPU interrupt the allocator hands out again.
++ */
++static void IRAM_ATTR core_intr_matrix_clear(void)
++{
++	uint32_t core_id = esp_cpu_get_core_id();
++
++	for (int i = 0; i < ETS_MAX_INTR_SOURCE; i++) {
++		intr_matrix_set(core_id, i, ETS_INVALID_INUM);
++	}
++}
++
+ static void IRAM_ATTR esp_errata(void)
+ {
+ 	/* Handle the clock gating fix */
+@@ -39,6 +54,8 @@ static void IRAM_ATTR esp_errata(void)
+ 
+ void IRAM_ATTR __esp_platform_app_start(void)
+ {
++	core_intr_matrix_clear();
++
+ 	/* Configure the mode of instruction cache : cache size, cache line size. */
+ 	esp_config_instruction_cache_mode();
+ 
+@@ -79,6 +96,8 @@ void IRAM_ATTR __esp_platform_app_start(void)
+ 
+ void IRAM_ATTR __esp_platform_mcuboot_start(void)
+ {
++	core_intr_matrix_clear();
++
+ 	/* Start Zephyr */
+ 	z_prep_c();
+ 
+-- 
+2.56.1
+

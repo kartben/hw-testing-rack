@@ -309,7 +309,7 @@ config BAY_CAMERA_FRAME_KB
 
 config BAY_CAMERA_FPS
 	int "Stream frame rate cap (frames a second)"
-	default 5
+	default 30
 	range 1 30
 
 config BAY_CAMERA_LIGHT_SETTLE_MS

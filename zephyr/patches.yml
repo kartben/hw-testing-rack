@@ -167,3 +167,30 @@ patches:
       Five commits: the four of the user's PR 122654, then the one of the
       draft PR 128840: drop this file when they land.  Tried on the bay
       camera (A2), 2026-12-14: pictures after the update.
+
+  # ESP32 SPI: the interrupt mode sends one chunk per interrupt instead of
+  # spinning in the ISR, and DMA transfers go through the bounce buffers
+  - path: zephyr/spi-esp32-interrupt-dma.patch
+    sha256sum: 621744c2b90de7bb3532823e31828f86d5d8261c5c2115998d5fb7be44bf3841
+    module: zephyr
+    author: Benjamin Cabé
+    email: benjamin@zephyrproject.org
+    date: 2026-12-15
+    upstreamable: true
+    comments: |
+      The two commits of the user's PR 120743: drop this file when it lands.
+      With the camera on interrupt-mode SPI and GDMA, 2026-12-15: 4.1 f/s at
+      1600x1200 quality low on A2 (2.7 before).
+
+  # ESP32-S3: clear the PRO CPU's interrupt matrix at boot; a software reset
+  # kept the previous image's routes, and a stale RMT source on the line
+  # given to SPI2 hung the boot after an update
+  - path: zephyr/esp32s3-intr-matrix-clear.patch
+    sha256sum: 173aaf53feabae46c2bf732c88a133c16cd426ffd455d64a6161040819f77e79
+    module: zephyr
+    author: Benjamin Cabé
+    email: benjamin@zephyrproject.org
+    date: 2026-12-15
+    upstreamable: true
+    comments: |
+      The commit of the user's draft PR 129545: drop this file when it lands.

@@ -814,6 +814,17 @@ static void frame_sent(void)
 	}
 }
 
+/* The clients that want frame after frame */
+static int nstreams(void)
+{
+	int n = 0;
+
+	for (int i = 0; i < ARRAY_SIZE(clients); i++) {
+		n += clients[i].fd >= 0 && clients[i].stream;
+	}
+	return n;
+}
+
 /* One frame, from the sensor to every client.  *sent: the clients got part of it */
 static int one_frame(bool *sent)
 {
@@ -848,10 +859,11 @@ static int one_frame(bool *sent)
 			return -EBADMSG;
 		}
 		done = hwtr_jpeg_scan_done(&scan);
-		if (done) {
-			/* The sensor rests while the frame goes out */
+		if (done && nstreams() == 0) {
+			/* Snapshots only: the sensor rests while the frame goes out */
 			capture_off();
 		}
+		/* Streams: the driver reads the next frame into the other buffer meanwhile */
 		if (!*sent) {
 			send_heads(done ? n + scan.lead_ff : 0);
 			*sent = true;
@@ -1001,6 +1013,7 @@ static void camera_thread(void *a, void *b, void *c)
 		poll_clients(fds, n);
 
 		if (nclients() == 0) {
+			capture_off();
 			light_set(false);
 			if (k_uptime_get() >= next_probe) {
 				next_probe = k_uptime_get() + CAMERA_PROBE_MS;
@@ -1009,6 +1022,8 @@ static void camera_thread(void *a, void *b, void *c)
 			continue;
 		}
 		if (want_light() != lit) {
+			/* A frame taken before the light changed is not sent */
+			capture_off();
 			light_set(!lit);
 			if (lit) {
 				/* The sensor's auto exposure catches up with the light */
@@ -1018,6 +1033,10 @@ static void camera_thread(void *a, void *b, void *c)
 		}
 		if (k_uptime_get() < next_frame) {
 			continue;
+		}
+		if (capturing && (fmt_dirty || ctl_dirty)) {
+			/* New settings: capture_on() applies them */
+			capture_off();
 		}
 		next_frame = k_uptime_get() + 1000 / CONFIG_BAY_CAMERA_FPS;
 
