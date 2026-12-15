@@ -459,8 +459,10 @@ config ESP32_WIFI_DYNAMIC_TX_BUFFER_NUM
 # peaked at 33600 of its 33684 bytes, then at 35.9 KB of 50 KB with 16 KB
 # more.  8 KB more (42 KB) leaves room for the 32 KB instruction cache
 # (prj.conf).  The Wi-Fi library takes its receive buffers from it while it
-# has room: a camera stream took it to 40.6 of its 41.8 KB.  "heaps" in the
-# shell shows the most used.
+# has room: a camera stream took it to 40.6 of its 41.8 KB.  UDP from a Mac
+# at 40 Mbit/s: the node received 23.3 Mbit/s and the heap peaked at 26.4 KB
+# (21.4 Mbit/s with the 16 KB cache and 50 KB before).  "heaps" in the shell
+# shows the most used.
 config HEAP_MEM_POOL_ADD_SIZE_BAY_NODE
 	int
 	default 8192 if SOC_FAMILY_ESPRESSIF_SPIRAM
