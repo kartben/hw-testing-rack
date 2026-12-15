@@ -400,7 +400,7 @@ config NET_PKT_RX_COUNT
 	default 24
 
 config NET_BUF_RX_COUNT
-	default 1536 if SOC_FAMILY_ESPRESSIF_SPIRAM
+	default 128 if SOC_FAMILY_ESPRESSIF_SPIRAM
 	default 48
 
 config NET_TCP_MAX_RECV_WINDOW_SIZE
@@ -419,9 +419,16 @@ config USBIP_RECV_WINDOW
 # storage read is sent as its segments come (zephyr/patches.yml) from the USB
 # host's thread, which queues the next segment only once the send returns:
 # with room for the whole read, it returns as soon as the data is queued.
+# With PSRAM, 128 buffers of 1536 bytes (NET_BUF_DATA_SIZE below) hold the
+# same 64 KB window, one buffer per segment instead of twelve: a TCP upload
+# went from 4.5 to 4.9 Mbit/s, the camera at quality default from 2.1 to 2.4
+# frames a second (A1, A2, 2026-12-15).
 config NET_BUF_TX_COUNT
-	default 1536 if SOC_FAMILY_ESPRESSIF_SPIRAM
+	default 128 if SOC_FAMILY_ESPRESSIF_SPIRAM
 	default 48
+
+config NET_BUF_DATA_SIZE
+	default 1536 if SOC_FAMILY_ESPRESSIF_SPIRAM
 
 # The Wi-Fi driver's hot paths in IRAM (18 KB of internal RAM) instead of
 # running from flash through the cache, and a TX block ack window of 32
