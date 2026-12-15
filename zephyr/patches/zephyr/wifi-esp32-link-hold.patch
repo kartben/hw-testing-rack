@@ -1,6 +1,6 @@
-From ba1b2d0264ede7bd71964bf5b9642db1d9f2e50d Mon Sep 17 00:00:00 2001
+From e62e22f593cce4da8dd90b8e2b32e9781b9c0905 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
-Date: Mon, 26 Oct 2026 14:25:46 +0100
+Date: Tue, 15 Dec 2026 03:51:09 +0100
 Subject: [PATCH 1/2] drivers: wifi: esp32: log the reason of a lost link
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
@@ -15,32 +15,34 @@ station loses its link other than on its own request.
 
 Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
 Assisted-by: Claude:opus-5.5
+Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
 ---
- drivers/wifi/esp32/src/esp_wifi_drv.c | 4 ++++
- 1 file changed, 4 insertions(+)
+ drivers/wifi/esp32/src/esp_wifi_drv.c | 5 +++++
+ 1 file changed, 5 insertions(+)
 
 diff --git a/drivers/wifi/esp32/src/esp_wifi_drv.c b/drivers/wifi/esp32/src/esp_wifi_drv.c
-index e5f501f5ba1..76320214bc1 100644
+index e41c99005..da10bdd5a 100644
 --- a/drivers/wifi/esp32/src/esp_wifi_drv.c
 +++ b/drivers/wifi/esp32/src/esp_wifi_drv.c
-@@ -769,6 +769,10 @@ static void esp_wifi_handle_sta_disconnect_event(void *event_data)
+@@ -1071,6 +1071,11 @@ static void esp_wifi_handle_sta_disconnect_event(void *event_data)
+ 		esp32_data.connect_reason = event->reason;
  	}
- #endif
  
-+	if (esp32_data.state == ESP32_STA_CONNECTED && event->reason != WIFI_REASON_ASSOC_LEAVE) {
++	if (esp32_data.state == ESP32_STA_CONNECTED && event->reason != WIFI_REASON_ASSOC_LEAVE &&
++	    !esp32_data.disconnect_requested) {
 +		LOG_WRN("Link lost, reason %u, RSSI %d", event->reason, event->rssi);
 +	}
 +
- #if defined(CONFIG_ESP32_WIFI_WNM_SUPPORT)
- 	if (roaming) {
- 		/* The supplicant reconnects on its own; bound the wait. */
+ 	/* Losing a link the application believes is up: report a disconnect
+ 	 * rather than a failed connection attempt.
+ 	 */
 -- 
-2.53.0
+2.56.1
 
 
-From 5d05c8bdd6a327584c2dc06ee1794a499cbf91bf Mon Sep 17 00:00:00 2001
+From 0fd08fd7e89b4ed27bffcf809e5f4c299d5e70a3 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
-Date: Mon, 26 Oct 2026 14:27:14 +0100
+Date: Tue, 15 Dec 2026 03:51:19 +0100
 Subject: [PATCH 2/2] drivers: wifi: esp32: hold a lost station link while
  reconnecting
 MIME-Version: 1.0
@@ -61,18 +63,19 @@ is reported as before. The default, 0, keeps the current behavior.
 
 Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
 Assisted-by: Claude:opus-5.5
+Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
 ---
  drivers/wifi/esp32/Kconfig.esp32      | 12 ++++
- drivers/wifi/esp32/src/esp_wifi_drv.c | 85 ++++++++++++++++++++++++++-
- 2 files changed, 95 insertions(+), 2 deletions(-)
+ drivers/wifi/esp32/src/esp_wifi_drv.c | 80 +++++++++++++++++++++++++++
+ 2 files changed, 92 insertions(+)
 
 diff --git a/drivers/wifi/esp32/Kconfig.esp32 b/drivers/wifi/esp32/Kconfig.esp32
-index 603c52cb313..7d3ef85ef25 100644
+index dbe46a527..d798333d0 100644
 --- a/drivers/wifi/esp32/Kconfig.esp32
 +++ b/drivers/wifi/esp32/Kconfig.esp32
-@@ -70,6 +70,18 @@ config ESP32_WIFI_STA_RECONNECT
- 	help
- 	  Set auto WiFI reconnection when disconnected.
+@@ -75,6 +75,18 @@ config ESP32_WIFI_STA_RECONNECT
+ 	  retrying with the same backoff as a connection request until it
+ 	  succeeds or the application disconnects.
  
 +config ESP32_WIFI_STA_LINK_HOLD_MS
 +	int "Time (ms) a lost station link is held while reconnecting"
@@ -90,50 +93,45 @@ index 603c52cb313..7d3ef85ef25 100644
  	bool "Scan all available APs when connecting in station mode"
  	help
 diff --git a/drivers/wifi/esp32/src/esp_wifi_drv.c b/drivers/wifi/esp32/src/esp_wifi_drv.c
-index 76320214bc1..228eeb72817 100644
+index da10bdd5a..e9c666afb 100644
 --- a/drivers/wifi/esp32/src/esp_wifi_drv.c
 +++ b/drivers/wifi/esp32/src/esp_wifi_drv.c
-@@ -124,6 +124,11 @@ struct esp32_wifi_runtime {
- #if defined(CONFIG_ESP32_WIFI_WNM_SUPPORT)
- 	struct k_work_delayable roam_timeout_work;
- #endif
+@@ -119,6 +119,11 @@ struct esp32_wifi_runtime {
+ 	atomic_t connect_seq;
+ 	struct k_work_delayable connect_retry_work;
+ 	struct k_work_delayable connect_timeout_work;
 +#if CONFIG_ESP32_WIFI_STA_LINK_HOLD_MS > 0
 +	/* A lost link held while the station reconnects */
 +	struct k_work_delayable link_hold_work;
 +	bool link_held;
 +#endif
- };
- 
- /*
-@@ -191,12 +196,14 @@ static const char esp32_wifi_internal_event[] __maybe_unused = "esp32_wifi_inter
- enum esp32_wifi_internal_event_id {
- 	ESP32_WIFI_EVENT_ROAM_TIMEOUT,
- 	ESP32_WIFI_EVENT_RSSI_RECOVER,
+ 	bool ap_config_busy;
+ 	bool ap_running;
+ 	struct k_mutex send_lock;
+@@ -218,6 +223,7 @@ enum esp32_wifi_internal_event_id {
+ 	ESP32_WIFI_EVENT_CONNECT_RETRY,
+ 	ESP32_WIFI_EVENT_CONNECT_TIMEOUT,
+ 	ESP32_WIFI_EVENT_CONNECT_CANCEL,
 +	ESP32_WIFI_EVENT_LINK_HOLD_TIMEOUT,
  };
  
- K_MSGQ_DEFINE(esp32_wifi_event_msgq, sizeof(struct esp32_wifi_event),
- 	      CONFIG_ESP32_WIFI_EVENT_QUEUE_SIZE, 4);
- 
--#if defined(CONFIG_ESP32_WIFI_WNM_SUPPORT) || defined(CONFIG_ESP32_WIFI_SIGNAL_CHANGE_EVENT)
-+#if defined(CONFIG_ESP32_WIFI_WNM_SUPPORT) || defined(CONFIG_ESP32_WIFI_SIGNAL_CHANGE_EVENT) || \
-+	CONFIG_ESP32_WIFI_STA_LINK_HOLD_MS > 0
- static void esp32_wifi_post_internal_event(enum esp32_wifi_internal_event_id id)
- {
- 	struct esp32_wifi_event evt = {
-@@ -700,6 +707,36 @@ static void esp32_wifi_handle_roam_timeout(void)
+ #define ESP32_WIFI_CONNECT_ABORT_TIMEOUT_MS 2000
+@@ -782,6 +788,41 @@ static void esp32_wifi_handle_roam_timeout(void)
  }
  #endif /* CONFIG_ESP32_WIFI_WNM_SUPPORT */
  
 +#if CONFIG_ESP32_WIFI_STA_LINK_HOLD_MS > 0
 +static void esp32_wifi_link_hold_work(struct k_work *work)
 +{
-+	ARG_UNUSED(work);
-+
-+	esp32_wifi_post_internal_event(ESP32_WIFI_EVENT_LINK_HOLD_TIMEOUT);
++	if (esp32_wifi_post_internal_event(ESP32_WIFI_EVENT_LINK_HOLD_TIMEOUT) != 0) {
++		(void)k_work_reschedule(k_work_delayable_from_work(work),
++					K_MSEC(ESP32_WIFI_EVENT_REPOST_MS));
++	}
 +}
 +
-+/* Runs on the event task; see esp32_wifi_internal_event. */
++/* Runs on the event task; see esp32_wifi_internal_event. The station keeps
++ * trying to reconnect, now as for a link reported lost.
++ */
 +static void esp32_wifi_handle_link_hold_timeout(void)
 +{
 +	if (!esp32_data.link_held) {
@@ -148,25 +146,26 @@ index 76320214bc1..228eeb72817 100644
 +	net_dhcpv4_stop(esp32_wifi_iface);
 +#endif
 +	wifi_mgmt_raise_disconnect_result_event(esp32_wifi_iface, WIFI_REASON_DISCONN_UNSPECIFIED);
-+
-+	/* The attempt in progress goes on, as the configured policy would */
-+	esp32_data.state = IS_ENABLED(CONFIG_ESP32_WIFI_STA_RECONNECT) ? ESP32_STA_CONNECTING
-+								       : ESP32_STA_STARTED;
 +}
-+#endif
 +
- static void esp_wifi_handle_sta_connect_event(void *event_data)
++static void esp32_wifi_link_hold_end(void)
++{
++	esp32_data.link_held = false;
++	(void)k_work_cancel_delayable(&esp32_data.link_hold_work);
++}
++#endif /* CONFIG_ESP32_WIFI_STA_LINK_HOLD_MS > 0 */
++
+ static void esp32_wifi_connect_retry_work(struct k_work *work)
  {
- 	ARG_UNUSED(event_data);
-@@ -718,6 +755,16 @@ static void esp_wifi_handle_sta_connect_event(void *event_data)
+ 	if (esp32_wifi_post_internal_event(ESP32_WIFI_EVENT_CONNECT_RETRY) != 0) {
+@@ -983,6 +1024,15 @@ static void esp_wifi_handle_sta_connect_event(void *event_data)
  	esp32_wifi_arm_rssi_threshold(CONFIG_ESP32_WIFI_LOW_RSSI_THRESHOLD);
  #endif
  
 +#if CONFIG_ESP32_WIFI_STA_LINK_HOLD_MS > 0
 +	/* Back in time: the interface and its address never changed */
 +	if (esp32_data.link_held) {
-+		esp32_data.link_held = false;
-+		(void)k_work_cancel_delayable(&esp32_data.link_hold_work);
++		esp32_wifi_link_hold_end();
 +		LOG_INF("Link back");
 +		return;
 +	}
@@ -175,81 +174,66 @@ index 76320214bc1..228eeb72817 100644
  #if defined(CONFIG_ESP32_WIFI_WNM_SUPPORT)
  	/* The application was never told the link went down, so renewing the
  	 * address here is exactly what keeping it was meant to avoid.
-@@ -773,6 +820,24 @@ static void esp_wifi_handle_sta_disconnect_event(void *event_data)
+@@ -1076,6 +1126,22 @@ static void esp_wifi_handle_sta_disconnect_event(void *event_data)
  		LOG_WRN("Link lost, reason %u, RSSI %d", event->reason, event->rssi);
  	}
  
 +#if CONFIG_ESP32_WIFI_STA_LINK_HOLD_MS > 0
-+	/* Reconnect while the link is held, until it is back or no longer held */
-+	if (!roaming && event->reason != WIFI_REASON_ASSOC_LEAVE &&
-+	    (esp32_data.state == ESP32_STA_CONNECTED || esp32_data.link_held)) {
-+		if (!esp32_data.link_held) {
-+			esp32_data.link_held = true;
-+			k_work_reschedule(&esp32_data.link_hold_work,
-+					  K_MSEC(CONFIG_ESP32_WIFI_STA_LINK_HOLD_MS));
-+		}
-+
-+		esp32_data.state = ESP32_STA_ROAMING;
-+		esp_wifi_connect();
++	/* Held: reconnect with the interface up and its address kept, until the
++	 * link is back or the hold times out
++	 */
++	if (esp32_data.state == ESP32_STA_CONNECTED && !roaming &&
++	    !esp32_data.disconnect_requested && event->reason != WIFI_REASON_ASSOC_LEAVE) {
++		esp32_data.link_held = true;
++		(void)k_work_reschedule(&esp32_data.link_hold_work,
++					K_MSEC(CONFIG_ESP32_WIFI_STA_LINK_HOLD_MS));
++		esp32_data.connect_auto = true;
++		esp32_data.state = ESP32_STA_CONNECTING;
++		esp32_wifi_handle_connect_retry();
 +		return;
 +	}
-+
-+	esp32_data.link_held = false;
 +#endif
 +
- #if defined(CONFIG_ESP32_WIFI_WNM_SUPPORT)
- 	if (roaming) {
- 		/* The supplicant reconnects on its own; bound the wait. */
-@@ -1257,7 +1322,8 @@ void esp_wifi_event_handler(const char *event_base, int32_t event_id, void *even
- 	struct esp32_wifi_runtime *ap_data = &esp32_data;
- #endif
- 
--#if defined(CONFIG_ESP32_WIFI_WNM_SUPPORT) || defined(CONFIG_ESP32_WIFI_SIGNAL_CHANGE_EVENT)
-+#if defined(CONFIG_ESP32_WIFI_WNM_SUPPORT) || defined(CONFIG_ESP32_WIFI_SIGNAL_CHANGE_EVENT) || \
-+	CONFIG_ESP32_WIFI_STA_LINK_HOLD_MS > 0
- 	if (event_base == ESP32_WIFI_INTERNAL_EVENT) {
- 		switch (event_id) {
- #if defined(CONFIG_ESP32_WIFI_WNM_SUPPORT)
-@@ -1265,6 +1331,11 @@ void esp_wifi_event_handler(const char *event_base, int32_t event_id, void *even
- 			esp32_wifi_handle_roam_timeout();
+ 	/* Losing a link the application believes is up: report a disconnect
+ 	 * rather than a failed connection attempt.
+ 	 */
+@@ -1649,8 +1715,16 @@ void esp_wifi_event_handler(const char *event_base, int32_t event_id, void *even
+ 			esp32_wifi_handle_connect_timeout();
  			break;
- #endif
+ 		case ESP32_WIFI_EVENT_CONNECT_CANCEL:
++#if CONFIG_ESP32_WIFI_STA_LINK_HOLD_MS > 0
++			esp32_wifi_link_hold_end();
++#endif
+ 			esp32_wifi_handle_connect_cancel();
+ 			break;
 +#if CONFIG_ESP32_WIFI_STA_LINK_HOLD_MS > 0
 +		case ESP32_WIFI_EVENT_LINK_HOLD_TIMEOUT:
 +			esp32_wifi_handle_link_hold_timeout();
 +			break;
 +#endif
- #if defined(CONFIG_ESP32_WIFI_SIGNAL_CHANGE_EVENT)
- 		case ESP32_WIFI_EVENT_RSSI_RECOVER:
- 			esp32_wifi_handle_rssi_recover();
-@@ -1288,6 +1359,10 @@ void esp_wifi_event_handler(const char *event_base, int32_t event_id, void *even
- #if defined(CONFIG_ESP32_WIFI_WNM_SUPPORT)
- 		(void)k_work_cancel_delayable(&esp32_data.roam_timeout_work);
- #endif
+ 		default:
+ 			break;
+ 		}
+@@ -1664,6 +1738,9 @@ void esp_wifi_event_handler(const char *event_base, int32_t event_id, void *even
+ 		k_sem_give(&esp32_sta_started_sem);
+ 		break;
+ 	case WIFI_EVENT_STA_STOP:
 +#if CONFIG_ESP32_WIFI_STA_LINK_HOLD_MS > 0
-+		(void)k_work_cancel_delayable(&esp32_data.link_hold_work);
-+		esp32_data.link_held = false;
++		esp32_wifi_link_hold_end();
 +#endif
- #if defined(CONFIG_ESP32_WIFI_SIGNAL_CHANGE_EVENT)
- 		(void)k_work_cancel_delayable(&esp32_data.rssi_recover_work);
- #endif
-@@ -1486,6 +1561,9 @@ static int esp32_wifi_disconnect(const struct device *dev __unused, struct net_i
- #if defined(CONFIG_ESP32_WIFI_SIGNAL_CHANGE_EVENT)
- 	(void)k_work_cancel_delayable(&esp32_data.rssi_recover_work);
- #endif
-+#if CONFIG_ESP32_WIFI_STA_LINK_HOLD_MS > 0
-+	(void)k_work_cancel_delayable(&esp32_data.link_hold_work);
-+#endif
- 
- 	return 0;
- }
-@@ -2446,6 +2524,9 @@ static int esp32_wifi_dev_init(const struct device *dev)
- #if defined(CONFIG_ESP32_WIFI_SIGNAL_CHANGE_EVENT)
- 	k_work_init_delayable(&esp32_data.rssi_recover_work, esp32_wifi_rssi_recover_work);
- #endif
+ 		if (esp32_data.state == ESP32_STA_DISCONNECTING) {
+ 			esp32_wifi_connect_abort_done(ESP32_STA_STOPPED);
+ 		} else if (esp32_data.state == ESP32_STA_CONNECTING) {
+@@ -2920,6 +2997,9 @@ static int esp32_wifi_dev_init(const struct device *dev)
+ 	k_sem_init(&esp32_data.tx_done_sem, 0, 1);
+ 	k_work_init_delayable(&esp32_data.connect_retry_work, esp32_wifi_connect_retry_work);
+ 	k_work_init_delayable(&esp32_data.connect_timeout_work, esp32_wifi_connect_timeout_work);
 +#if CONFIG_ESP32_WIFI_STA_LINK_HOLD_MS > 0
 +	k_work_init_delayable(&esp32_data.link_hold_work, esp32_wifi_link_hold_work);
 +#endif
- #if defined(CONFIG_ESP32_WIFI_AP_STA_MODE)
- 	k_mutex_init(&esp32_ap_sta_data.send_lock);
- 	k_sem_init(&esp32_ap_sta_data.tx_done_sem, 0, 1);
+ #if defined(CONFIG_ESP32_WIFI_RRM_SUPPORT)
+ 	esp32_data.enable_11k = true;
+ #endif
+-- 
+2.56.1
+

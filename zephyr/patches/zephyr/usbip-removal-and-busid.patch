@@ -1,4 +1,4 @@
-From a22d862645df1cc4279ad9698320521631a62311 Mon Sep 17 00:00:00 2001
+From b9e2e23fb8a7a30023e5d71a6da36cf02e3ec2da Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
 Date: Mon, 19 Oct 2026 13:28:24 +0200
 Subject: [PATCH 01/14] usb: usbip: check the result of the UHC transfer
@@ -12,12 +12,13 @@ the transfer pointer is dereferenced anyway. Return -ENOMEM instead.
 
 Assisted-by: Claude:opus-5.5
 Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
+Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
 ---
  subsys/usb/host/usbip.c | 5 +++++
  1 file changed, 5 insertions(+)
 
 diff --git a/subsys/usb/host/usbip.c b/subsys/usb/host/usbip.c
-index 4fe6f2ab1..c52381d13 100644
+index f376e68ec..ac5a83a9c 100644
 --- a/subsys/usb/host/usbip.c
 +++ b/subsys/usb/host/usbip.c
 @@ -231,6 +231,11 @@ static int usbip_submit_req(struct usbip_cmd_node *const cmd_nd, const uint8_t e
@@ -32,8 +33,11 @@ index 4fe6f2ab1..c52381d13 100644
  	if (setup != NULL) {
  		memcpy(xfer->setup_pkt, setup, sizeof(struct usb_setup_packet));
  		LOG_HEXDUMP_DBG(xfer->setup_pkt, 8U, "setup");
+-- 
+2.56.1
 
-From 128db62197aa21a6437e4162e3871342dd62cac1 Mon Sep 17 00:00:00 2001
+
+From 652e3c223ab77ba58b40fe9b017c1222bd5f354e Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
 Date: Mon, 19 Oct 2026 13:28:25 +0200
 Subject: [PATCH 02/14] usb: usbip: clean up if request submission fails
@@ -51,12 +55,13 @@ locked, append to the list with interrupts locked as well.
 
 Assisted-by: Claude:opus-5.5
 Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
+Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
 ---
  subsys/usb/host/usbip.c | 16 +++++++++++++++-
  1 file changed, 15 insertions(+), 1 deletion(-)
 
 diff --git a/subsys/usb/host/usbip.c b/subsys/usb/host/usbip.c
-index c52381d13..af4201c58 100644
+index ac5a83a9c..b02440dad 100644
 --- a/subsys/usb/host/usbip.c
 +++ b/subsys/usb/host/usbip.c
 @@ -270,6 +270,7 @@ static int usbip_handle_submit(struct usbip_dev_ctx *const dev_ctx,
@@ -100,8 +105,11 @@ index c52381d13..af4201c58 100644
  		return ret;
  	}
  
+-- 
+2.56.1
 
-From 20a0d72574e7c559f6b2b0458df6c364b1140890 Mon Sep 17 00:00:00 2001
+
+From eee70ff129403ff0efd73b6a9f8c0108a6367d35 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
 Date: Mon, 19 Oct 2026 13:28:25 +0200
 Subject: [PATCH 03/14] usb: usbip: dequeue pending transfers when the
@@ -118,12 +126,13 @@ device context when the connection is closed.
 
 Assisted-by: Claude:opus-5.5
 Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
+Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
 ---
  subsys/usb/host/usbip.c | 14 ++++++++++++++
  1 file changed, 14 insertions(+)
 
 diff --git a/subsys/usb/host/usbip.c b/subsys/usb/host/usbip.c
-index af4201c58..42d32e1e8 100644
+index b02440dad..eb76772af 100644
 --- a/subsys/usb/host/usbip.c
 +++ b/subsys/usb/host/usbip.c
 @@ -424,6 +424,19 @@ static int usbip_handle_cmd(struct usbip_dev_ctx *const dev_ctx)
@@ -154,8 +163,11 @@ index af4201c58..42d32e1e8 100644
  			zsock_close(dev_ctx->connfd);
  			LOG_INF("CMD connection closed, errno %d", ret);
  			k_event_set_masked(&dev_ctx->event, 0, USBIP_EXPORTED);
+-- 
+2.56.1
 
-From b113ad31b724b11ecc0cf8039cc2bed356a82edb Mon Sep 17 00:00:00 2001
+
+From 3e13aa646f2ef15b4b8ae11be15e88385adb2b85 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
 Date: Mon, 19 Oct 2026 13:28:26 +0200
 Subject: [PATCH 04/14] usb: usbip: drop completions of a previous connection
@@ -171,12 +183,13 @@ earlier one.
 
 Assisted-by: Claude:opus-5.5
 Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
+Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
 ---
  subsys/usb/host/usbip.c | 8 +++++++-
  1 file changed, 7 insertions(+), 1 deletion(-)
 
 diff --git a/subsys/usb/host/usbip.c b/subsys/usb/host/usbip.c
-index 42d32e1e8..a2988b4dc 100644
+index eb76772af..40cef56d1 100644
 --- a/subsys/usb/host/usbip.c
 +++ b/subsys/usb/host/usbip.c
 @@ -47,6 +47,8 @@ struct usbip_dev_ctx {
@@ -222,8 +235,11 @@ index 42d32e1e8..a2988b4dc 100644
  	k_event_post(&dev_ctx->event, USBIP_EXPORTED);
  	LOG_INF("USB device %s exported", busid);
  
+-- 
+2.56.1
 
-From bb0d16a936e4f7f3d71af3bd0b570ca6f751d57d Mon Sep 17 00:00:00 2001
+
+From d88c8eb3e3113d39d6d3e7834024c24ffc5129d6 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
 Date: Mon, 19 Oct 2026 13:28:27 +0200
 Subject: [PATCH 05/14] usb: usbip: bind exported devices as host class
@@ -252,12 +268,13 @@ device.
 
 Assisted-by: Claude:opus-5.5
 Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
+Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
 ---
  subsys/usb/host/usbip.c | 329 ++++++++++++++++++++++++++--------------
  1 file changed, 212 insertions(+), 117 deletions(-)
 
 diff --git a/subsys/usb/host/usbip.c b/subsys/usb/host/usbip.c
-index a2988b4dc..9a6bdcd48 100644
+index 40cef56d1..67bda524d 100644
 --- a/subsys/usb/host/usbip.c
 +++ b/subsys/usb/host/usbip.c
 @@ -10,9 +10,11 @@
@@ -272,7 +289,7 @@ index a2988b4dc..9a6bdcd48 100644
  #include <usbh_device.h>
  #include <usbh_ch9.h>
  #include <usbip.h>
-@@ -35,13 +37,19 @@ K_THREAD_STACK_ARRAY_DEFINE(dev_thread_stacks, CONFIG_USBIP_DEVICES_COUNT,
+@@ -35,13 +37,19 @@ K_KERNEL_STACK_ARRAY_DEFINE(dev_thread_stacks, CONFIG_USBIP_DEVICES_COUNT,
  
  static struct k_thread usbip_thread;
  
@@ -725,7 +742,7 @@ index a2988b4dc..9a6bdcd48 100644
  	LOG_INF("USB device %s exported", busid);
  
  	return 0;
-@@ -754,6 +841,20 @@ static int usbip_init(void)
+@@ -761,6 +848,20 @@ static int usbip_init(void)
  	struct usbip_bus_ctx *const bus_ctx = &default_bus_ctx;
  	int err;
  
@@ -746,7 +763,7 @@ index a2988b4dc..9a6bdcd48 100644
  	err = usbh_init(&usbip_uhs_ctx);
  	if (err) {
  		LOG_ERR("Failed to initialize host support");
-@@ -773,16 +874,10 @@ static int usbip_init(void)
+@@ -780,16 +881,10 @@ static int usbip_init(void)
  	}
  
  	LOG_INF("Host controller enabled");
@@ -761,10 +778,13 @@ index a2988b4dc..9a6bdcd48 100644
 -		sys_dlist_init(&ctx->dlist);
 -		k_event_init(&ctx->event);
  		k_thread_create(&ctx->thread, dev_thread_stacks[i],
- 				K_THREAD_STACK_SIZEOF(dev_thread_stacks[i]),
+ 				K_KERNEL_STACK_SIZEOF(dev_thread_stacks[i]),
  				usbip_thread_cmd, ctx, NULL, NULL,
+-- 
+2.56.1
 
-From fd1d717942d1f775345bdb8d3a65706b515a4660 Mon Sep 17 00:00:00 2001
+
+From 9293576d37db45bb99a858b242e7d860b12e4ad3 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
 Date: Mon, 19 Oct 2026 13:28:28 +0200
 Subject: [PATCH 06/14] usb: usbip: close the connection when the exported
@@ -782,12 +802,13 @@ for the removal every 250 ms while waiting.
 
 Assisted-by: Claude:opus-5.5
 Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
+Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
 ---
  subsys/usb/host/usbip.c | 57 +++++++++++++++++++++++++++++++++++++----
  1 file changed, 52 insertions(+), 5 deletions(-)
 
 diff --git a/subsys/usb/host/usbip.c b/subsys/usb/host/usbip.c
-index 9a6bdcd48..5896ba542 100644
+index 67bda524d..98a1c3cd5 100644
 --- a/subsys/usb/host/usbip.c
 +++ b/subsys/usb/host/usbip.c
 @@ -40,6 +40,11 @@ static struct k_thread usbip_thread;
@@ -907,8 +928,11 @@ index 9a6bdcd48..5896ba542 100644
  	k_event_post(&dev_ctx->event, USBIP_EXPORTED);
  	k_mutex_unlock(&dev_ctx->lock);
  
+-- 
+2.56.1
 
-From ecefca4c39751975f08284ad2388716e380c3b62 Mon Sep 17 00:00:00 2001
+
+From bd763f76edac9aff743b88ec0777a8cdcb349673 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
 Date: Mon, 19 Oct 2026 13:28:28 +0200
 Subject: [PATCH 07/14] usb: usbip: name devices by their port
@@ -927,12 +951,13 @@ bus ID it usually had.
 
 Assisted-by: Claude:opus-5.5
 Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
+Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
 ---
  subsys/usb/host/usbip.c | 22 +++++++++++++++++++++-
  1 file changed, 21 insertions(+), 1 deletion(-)
 
 diff --git a/subsys/usb/host/usbip.c b/subsys/usb/host/usbip.c
-index 5896ba542..00b41bee2 100644
+index 98a1c3cd5..dc38ce1e7 100644
 --- a/subsys/usb/host/usbip.c
 +++ b/subsys/usb/host/usbip.c
 @@ -39,6 +39,9 @@ static struct k_thread usbip_thread;
@@ -974,8 +999,11 @@ index 5896ba542..00b41bee2 100644
  }
  
  /* Device list entry, filled with the context lock held and sent without it */
+-- 
+2.56.1
 
-From b459c6a001e601fdf988d74bd981a84f300f98aa Mon Sep 17 00:00:00 2001
+
+From de43bb0057ca04abdf99abd42b04c14c40d42a80 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
 Date: Wed, 21 Oct 2026 22:34:44 +0200
 Subject: [PATCH 08/14] usb: usbip: answer an unlink request when the transfer
@@ -998,12 +1026,13 @@ RET_SUBMIT.
 
 Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
 Assisted-by: Claude:opus-5.5
+Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
 ---
  subsys/usb/host/usbip.c | 70 +++++++++++++++++++++++++++++++++++------
  1 file changed, 61 insertions(+), 9 deletions(-)
 
 diff --git a/subsys/usb/host/usbip.c b/subsys/usb/host/usbip.c
-index 00b41bee2..43f85ef99 100644
+index dc38ce1e7..a1fc82569 100644
 --- a/subsys/usb/host/usbip.c
 +++ b/subsys/usb/host/usbip.c
 @@ -58,6 +58,8 @@ struct usbip_dev_ctx {
@@ -1154,7 +1183,7 @@ index 00b41bee2..43f85ef99 100644
  }
  
  static int usbip_handle_cmd(struct usbip_dev_ctx *const dev_ctx)
-@@ -915,6 +966,7 @@ static int usbip_init(void)
+@@ -922,6 +973,7 @@ static int usbip_init(void)
  		/* busnum << 16 | devnum */
  		ctx->devid = (1U << 16) | i;
  		k_mutex_init(&ctx->lock);
@@ -1162,8 +1191,11 @@ index 00b41bee2..43f85ef99 100644
  		sys_dlist_init(&ctx->dlist);
  		k_event_init(&ctx->event);
  	}
+-- 
+2.56.1
 
-From 4e69185dec019b915295e3a8f3cd53f6e6c8fd50 Mon Sep 17 00:00:00 2001
+
+From c0c025ad5f0975af75a78d10c3fc037a5553920c Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
 Date: Thu, 22 Oct 2026 04:23:13 +0200
 Subject: [PATCH 09/14] usb: usbip: read ahead on the bulk IN endpoints of
@@ -1200,6 +1232,7 @@ waits, the endpoint is not read ahead any more.
 
 Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
 Assisted-by: Claude:opus-5.5
+Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
 ---
  include/zephyr/usb/usbip.h    |  73 ++++++
  subsys/usb/host/Kconfig.usbip |  18 ++
@@ -1316,7 +1349,7 @@ index 0c4d9a8e8..983f7fb9d 100644
  module-str = usbip
  source "subsys/logging/Kconfig.template.log_config"
 diff --git a/subsys/usb/host/usbip.c b/subsys/usb/host/usbip.c
-index 43f85ef99..2ceb6d593 100644
+index a1fc82569..5e643ef6c 100644
 --- a/subsys/usb/host/usbip.c
 +++ b/subsys/usb/host/usbip.c
 @@ -13,6 +13,7 @@
@@ -1842,7 +1875,7 @@ index 43f85ef99..2ceb6d593 100644
  		k_event_post(&dev_ctx->event, USBIP_REMOVED);
  		(void)zsock_shutdown(dev_ctx->connfd, ZSOCK_SHUT_RD);
  	}
-@@ -968,6 +1435,7 @@ static int usbip_init(void)
+@@ -975,6 +1442,7 @@ static int usbip_init(void)
  		k_mutex_init(&ctx->lock);
  		k_mutex_init(&ctx->tx_lock);
  		sys_dlist_init(&ctx->dlist);
@@ -1850,8 +1883,11 @@ index 43f85ef99..2ceb6d593 100644
  		k_event_init(&ctx->event);
  	}
  
+-- 
+2.56.1
 
-From bacaf2b503dd9089056979e9190636b03e77e31b Mon Sep 17 00:00:00 2001
+
+From f8c8c6e862adee1798511dbeff4b2fd7ae230571 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
 Date: Thu, 22 Oct 2026 11:14:27 +0200
 Subject: [PATCH 10/14] usb: usbip: let the application query the imported
@@ -1871,6 +1907,7 @@ service.
 
 Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
 Assisted-by: Claude:opus-5.5
+Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
 ---
  include/zephyr/usb/usbip.h | 34 +++++++++++++++++++++++++
  subsys/usb/host/usbip.c    | 51 ++++++++++++++++++++++++++++++++++++++
@@ -1929,7 +1966,7 @@ index 84d721244..14460de6d 100644
   * @}
   */
 diff --git a/subsys/usb/host/usbip.c b/subsys/usb/host/usbip.c
-index 2ceb6d593..63384d5f2 100644
+index 5e643ef6c..47130dca6 100644
 --- a/subsys/usb/host/usbip.c
 +++ b/subsys/usb/host/usbip.c
 @@ -87,6 +87,9 @@ struct usbip_dev_ctx {
@@ -2011,8 +2048,11 @@ index 2ceb6d593..63384d5f2 100644
  static int usbip_handle_connection(struct usbip_bus_ctx *const bus_ctx, int connfd)
  {
  	struct usbip_req_header hdr;
+-- 
+2.56.1
 
-From cd3e76f624351c808d69dc3b5a79d6024ba44ded Mon Sep 17 00:00:00 2001
+
+From cd4f676e00debb68dbda332145b7145a1f4a4876 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
 Date: Thu, 22 Oct 2026 11:06:03 +0200
 Subject: [PATCH 11/14] usb: usbip: transfer large requests in segments
@@ -2040,6 +2080,7 @@ after that.
 
 Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
 Assisted-by: Claude:opus-5.5
+Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
 ---
  subsys/usb/host/Kconfig.usbip |  14 ++
  subsys/usb/host/usbip.c       | 243 ++++++++++++++++++++++++++++++++--
@@ -2071,7 +2112,7 @@ index 983f7fb9d..b70e22de3 100644
  	bool "Read ahead on bulk IN endpoints"
  	help
 diff --git a/subsys/usb/host/usbip.c b/subsys/usb/host/usbip.c
-index 63384d5f2..c1fde2691 100644
+index 47130dca6..f859f720c 100644
 --- a/subsys/usb/host/usbip.c
 +++ b/subsys/usb/host/usbip.c
 @@ -14,6 +14,7 @@
@@ -2419,8 +2460,11 @@ index 63384d5f2..c1fde2691 100644
  		(void)zsock_shutdown(dev_ctx->connfd, ZSOCK_SHUT_RD);
  	}
  
+-- 
+2.56.1
 
-From 7e24818813ae23571f1a4a2b8b13af77b11e751b Mon Sep 17 00:00:00 2001
+
+From 7436f7b45716e8331d505a5b22a2509ebed428c4 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
 Date: Mon, 26 Oct 2026 12:06:41 +0100
 Subject: [PATCH 12/14] usb: usbip: send mass storage read data as it comes
@@ -2450,12 +2494,13 @@ early if the device holds its data back for a second.
 
 Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
 Assisted-by: Claude:opus-5.5
+Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
 ---
  subsys/usb/host/usbip.c | 220 ++++++++++++++++++++++++++++++++++++----
  1 file changed, 203 insertions(+), 17 deletions(-)
 
 diff --git a/subsys/usb/host/usbip.c b/subsys/usb/host/usbip.c
-index c1fde2691..84cfca05a 100644
+index f859f720c..9fb15496e 100644
 --- a/subsys/usb/host/usbip.c
 +++ b/subsys/usb/host/usbip.c
 @@ -51,6 +51,9 @@ static struct k_thread usbip_thread;
@@ -2821,7 +2866,7 @@ index c1fde2691..84cfca05a 100644
  	}
  
  	k_mutex_unlock(&dev_ctx->tx_lock);
-@@ -1709,6 +1894,7 @@ static int usbip_init(void)
+@@ -1716,6 +1901,7 @@ static int usbip_init(void)
  		sys_dlist_init(&ctx->dlist);
  		IF_ENABLED(CONFIG_USBIP_READ_AHEAD, (sys_dlist_init(&ctx->ra.waiting);))
  		k_event_init(&ctx->event);
@@ -2829,8 +2874,11 @@ index c1fde2691..84cfca05a 100644
  	}
  
  	bus_ctx->uhs_ctx = &usbip_uhs_ctx;
+-- 
+2.56.1
 
-From 5cbb548b28797df25efc75d9ead8664ca8dc88ad Mon Sep 17 00:00:00 2001
+
+From 4996131113dbb9568a59cfade491aad5c5494d38 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
 Date: Mon, 26 Oct 2026 19:12:55 +0100
 Subject: [PATCH 13/14] usb: usbip: a receive window of its own for an imported
@@ -2851,6 +2899,7 @@ it imports a device.
 
 Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
 Assisted-by: Claude:opus-5.5
+Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
 ---
  subsys/usb/host/Kconfig.usbip | 11 +++++++++++
  subsys/usb/host/usbip.c       |  9 +++++++++
@@ -2879,7 +2928,7 @@ index b70e22de3..174162e37 100644
  	bool "Read ahead on bulk IN endpoints"
  	help
 diff --git a/subsys/usb/host/usbip.c b/subsys/usb/host/usbip.c
-index 84cfca05a..47779ef95 100644
+index 9fb15496e..8ba99dfff 100644
 --- a/subsys/usb/host/usbip.c
 +++ b/subsys/usb/host/usbip.c
 @@ -1725,6 +1725,15 @@ static int usbip_handle_import(struct usbip_bus_ctx *const bus_ctx, int connfd)
@@ -2898,8 +2947,11 @@ index 84cfca05a..47779ef95 100644
  	k_mutex_lock(&dev_ctx->lock, K_FOREVER);
  	dev_ctx->connfd = connfd;
  	dev_ctx->session++;
+-- 
+2.56.1
 
-From 51e9fd1776d75a06e6e849f83c929528f555a02f Mon Sep 17 00:00:00 2001
+
+From 6ee621c09c62484b8df1f1b0002ea9d822e47cfa Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
 Date: Fri, 4 Dec 2026 11:11:14 +0100
 Subject: [PATCH 14/14] usb: usbip: choose the read-ahead per interface
@@ -2922,7 +2974,7 @@ Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
  2 files changed, 40 insertions(+), 7 deletions(-)
 
 diff --git a/include/zephyr/usb/usbip.h b/include/zephyr/usb/usbip.h
-index 14460de..95fce55 100644
+index 14460de6d..95fce554d 100644
 --- a/include/zephyr/usb/usbip.h
 +++ b/include/zephyr/usb/usbip.h
 @@ -41,19 +41,22 @@ enum usbip_read_ahead {
@@ -2955,7 +3007,7 @@ index 14460de..95fce55 100644
   * A device that cannot hold data back, such as a serial converter with a
   * small buffer, keeps being read while the requests of the client are in
 diff --git a/subsys/usb/host/usbip.c b/subsys/usb/host/usbip.c
-index 47779ef..878bc58 100644
+index 8ba99dfff..e93e5bcf4 100644
 --- a/subsys/usb/host/usbip.c
 +++ b/subsys/usb/host/usbip.c
 @@ -684,6 +684,36 @@ static void usbip_ra_control(struct usbip_dev_ctx *const dev_ctx,
@@ -3004,3 +3056,6 @@ index 47779ef..878bc58 100644
  		if (mode == USBIP_READ_AHEAD_NONE) {
  			goto out;
  		}
+-- 
+2.56.1
+

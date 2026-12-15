@@ -22,7 +22,7 @@ patches:
   # interface (docs/multi-dut-node.md,
   # firmware/common/tests/usbip)
   - path: zephyr/usbip-removal-and-busid.patch
-    sha256sum: 81b6b4312dc50dd9b28ee5072a8894a3b3b8e18e8825ec0442338695f7a72df6
+    sha256sum: 049dbcaa6d8bbff6bbbcae7a1fa5353e8869df187d0ee0f61bd999b38f432246
     module: zephyr
     author: Benjamin Cabé
     email: benjamin@zephyrproject.org
@@ -68,7 +68,7 @@ patches:
   # nothing starts while the root port is empty (docs/multi-dut-node.md, USB
   # host channels; docs/data-x4-v2-research.md, second pass)
   - path: zephyr/uhc-dwc2-channels.patch
-    sha256sum: 471ccd9d2a954c2d7ffa9dbdcb98b6c41087fa0b4343499c38160df35d09deb5
+    sha256sum: a8780f1439d2177aa4b8f3f904af0d2b013cb8bef954ead384aeca02093cfc8b
     module: zephyr
     author: Benjamin Cabé
     email: benjamin@zephyrproject.org
@@ -101,7 +101,7 @@ patches:
   # again only on a new connection (the MCU-Link reset loop on the bench,
   # firmware/common/tests/usbh_hub)
   - path: zephyr/usbh-hub-port-reset.patch
-    sha256sum: 1f4927ea8f195365ff8ee2e1a4c2a94f9256d557e46e7402b889cdbe28347a31
+    sha256sum: a0de927a57e4bcf3d87b80bf40275345f25a480c7c0c16c889574d5d1cec7bc8
     module: zephyr
     author: Benjamin Cabé
     email: benjamin@zephyrproject.org
@@ -112,45 +112,12 @@ patches:
       native_sim against a made-up hub, not yet on the bench.  The same commits are the user's draft PR
       123058 (2026-10-21): drop this file when it lands.
 
-  # USB/IP: TCP_NODELAY on the connections, a completion's data no longer
-  # waits for the client to acknowledge its header (an FTDI read over USB/IP
-  # on the bench got about twice as far with it)
-  - path: zephyr/usbip-tcp-nodelay.patch
-    sha256sum: 62a13cbc857cdc33294cea8311d02a96647ebd06776a7d9e4465e3a26096e5ad
-    module: zephyr
-    author: Benjamin Cabé
-    email: benjamin@zephyrproject.org
-    date: 2026-10-21
-    upstreamable: true
-    comments: |
-      One commit, applies with or without usbip-removal-and-busid.patch.
-      Tried on the bench (esptool read_flash through the FTDI, 2026-10-21).
-      The same commit is the user's draft PR 123166 (2026-10-22): drop this
-      file when it lands.
-
-  # Sockets: a stream socket's receive window opens as recv() consumes the
-  # data, not only when it returns: a recv() with MSG_WAITALL for more than
-  # the window waited forever (USB/IP writes of over 4 KB on the bench)
-  - path: zephyr/net-sockets-recv-window.patch
-    sha256sum: 2f619074dbe7e192f3938684fc4df9dda70fde6c14eaed7d05677f3460a2ca9b
-    module: zephyr
-    author: Benjamin Cabé
-    email: benjamin@zephyrproject.org
-    date: 2026-10-26
-    upstreamable: true
-    comments: |
-      Two commits: the fix (subsys/net/lib/sockets/sockets_inet.c) and an
-      IPv4 and IPv6 test in tests/net/socket/tcp that fails without it (2 s
-      timeout) and passes with it, the suite 67/67 on native_sim.  Zephyr's
-      main still had the bug on 2026-10-26.  The same commits are the user's
-      draft PR 123575 (2026-10-26): drop this file when it lands.
-
   # ESP32 Wi-Fi: the reason and signal of a lost station link logged as a
   # warning (the node's "bay fault"), and CONFIG_ESP32_WIFI_STA_LINK_HOLD_MS:
   # a lost link held, interface up and address kept, while the station
   # reconnects (firmware/common/Kconfig: 30 s)
   - path: zephyr/wifi-esp32-link-hold.patch
-    sha256sum: 3ed820efc907b3e3ee71e639d30a3232cd65e742154c5136d84854802bfa15d3
+    sha256sum: 8e1334ae84b1120ce8bac67291fdb91448a9ebb1ca8b20370b6729892000e6cd
     module: zephyr
     author: Benjamin Cabé
     email: benjamin@zephyrproject.org
@@ -163,59 +130,16 @@ patches:
       dormant interface and stopped DHCP client took the address and every
       USB/IP session down.  With the address kept through a forced drop, a
       64 MB read went on.  Not proposed upstream (the user's call).
+      Rewritten on 2026-12-15 for the driver of Zephyr's main, which now
+      reconnects with its own back-off: a held link reconnects through it.
 
-  # TCP: a connection keeps its negotiated MSS when later segments carry
-  # options; one ACK with SACK blocks (the client's first loss) dropped it to
-  # 536 bytes for the rest of the connection (a USB/IP read went from 700 to
-  # 450 kB/s on the bench; with this, 1460 throughout and 740-770 kB/s again
-  # after each loss)
-  - path: zephyr/net-tcp-keep-mss.patch
-    sha256sum: e6151fd5148e36e85e8bd0b12a9972a23d6fc51f0fcffb037ae966270fd19d2f
-    module: zephyr
-    author: Robert Lubos
-    email: robert.lubos@nordicsemi.no
-    date: 2026-10-14
-    upstreamable: false
-    comments: |
-      A backport of upstream 0f138590a32, merged on 2026-10-16, 20 commits
-      after the Zephyr pinned in firmware/west.yml: drop this file at the
-      next bump.
-
-  # Shell over telnet: a failed deferred send (ENOBUFS, ENETDOWN) ended the
-  # connection from the send work, which then waited for itself: the system
-  # work queue stopped for good, and with it telnet and the web server's
-  # client timeouts (the bench XIAO after a Wi-Fi drop under USB/IP load)
-  - path: zephyr/shell-telnet-send-work.patch
-    sha256sum: 34abce4aaf8b0e58de3b71394938b5496dc876475a7254631066069283598b93
-    module: zephyr
-    author: Benjamin Cabé
-    email: benjamin@zephyrproject.org
-    date: 2026-10-26
-    upstreamable: true
-    comments: |
-      Zephyr's main still had the bug on 2026-10-26.
-
-  # LED strip: the WS2812 pulse_io driver sent a 0 bit 400 ns high, which the
-  # node's status LED (WS2812B-2020-V6, 220-380 ns) reads as a 1: every colour
-  # came out bright white.  300 ns
-  - path: zephyr/ws2812-pulse-io-t0h.patch
-    sha256sum: 4f90f3d400d33125027e15cc206056af4310d0d90eaafad70dcd29945f79dc9a
-    module: zephyr
-    author: Benjamin Cabé
-    email: benjamin@zephyrproject.org
-    date: 2026-12-03
-    upstreamable: true
-    comments: |
-      One commit, tried on the bench (bay node v1.0, 2026-12-03): bright
-      white at 400 ns, the requested colours at 300 ns.  The same commit is
-      the user's draft PR 128194 (2026-12-03): drop this file when it lands.
 
   # mDNS: a question about the board's name for a type it has no record of,
   # AAAA above all (no IPv6), went unanswered, and macOS waited 5 s for it on
   # every lookup of a bay-*.local or rack-*.local name.  It is answered with
   # an NSEC record now, RFC 6762 6.1, so the querier stops waiting at once
   - path: zephyr/mdns-nsec.patch
-    sha256sum: ead1f0cd4324c2af4035801583c0b99ab80b52805715cf12e93d388d20f27850
+    sha256sum: e86627ae61f7db956e7b754477e297c93e1d0a4ab7fb076f03c0d10111ee20f7
     module: zephyr
     author: Benjamin Cabé
     email: benjamin@zephyrproject.org
@@ -225,15 +149,15 @@ patches:
       Two commits: the NSEC answer and its tests (tests/net/lib/mdns_responder,
       native_sim).  Zephyr's main of 2026-12-14 did not answer with NSEC
       either; the same commits are the user's draft PR 129473 (2026-12-14):
-      drop this file when it lands.  This pin has no PTR answer, so its
-      tests are the NSEC ones only.
+      drop this file when it lands.  The patch is the PR's two commits
+      as they are (its release note left out).
 
   # Arducam Mega (the bay camera): the stream stops when asked, the capture
   # work no longer spins without a buffer, each device keeps its own frame
   # timestamp, a failed capture or read gives the buffer back, and each
   # format size is set with its own register value (the index was used)
   - path: zephyr/arducam-mega.patch
-    sha256sum: 38ef7ac24e1b17678c25bde6ed0789f4d67510e47b277068b64b4436ea5e4878
+    sha256sum: add6ff430e4c492c36fff692bbab5479dff18f967435875095ffcbc54332fcf8
     module: zephyr
     author: Benjamin Cabé
     email: benjamin@zephyrproject.org

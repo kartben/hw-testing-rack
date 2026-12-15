@@ -1,4 +1,4 @@
-From 208f2cd1795767cba23aa9b8331e70e779436f5f Mon Sep 17 00:00:00 2001
+From d3a2c703b66983d66db66d11eed7b8be4ee37e9c Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
 Date: Tue, 8 Sep 2026 14:48:44 +0200
 Subject: [PATCH 01/12] drivers: usb: uhc_dwc2: take the bulk data toggle from
@@ -16,12 +16,13 @@ Read the PID back from HCTSIZ instead.
 Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
 Assisted-by: Claude:opus-5
 (cherry picked from commit 1e7efcef396dbbdd585871f8a06a8ce553d54c6a)
+Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
 ---
  drivers/usb/uhc/uhc_dwc2.c | 34 ++++++++++++++++++----------------
  1 file changed, 18 insertions(+), 16 deletions(-)
 
 diff --git a/drivers/usb/uhc/uhc_dwc2.c b/drivers/usb/uhc/uhc_dwc2.c
-index 92f23d7436c..34f79b5ccd5 100644
+index 99d4ca76e..83a8d85e4 100644
 --- a/drivers/usb/uhc/uhc_dwc2.c
 +++ b/drivers/usb/uhc/uhc_dwc2.c
 @@ -200,18 +200,6 @@ static inline uint32_t calc_packet_count(const uint32_t size, const uint16_t mps
@@ -83,8 +84,11 @@ index 92f23d7436c..34f79b5ccd5 100644
  
  	LOG_DBG("Data on channel%u, prog=%u, act=%u, len=%u, mps=%u, next_pid=%u",
  		ch->index, ch->length, actual_len, xfer->buf->len,
+-- 
+2.56.1
 
-From 83898846708a0577ada833691905bb58005425bb Mon Sep 17 00:00:00 2001
+
+From ad1fb8247bf9d27996882f501a1e082eff7d8926 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
 Date: Tue, 8 Sep 2026 14:31:27 +0200
 Subject: [PATCH 02/12] drivers: usb: uhc_dwc2: rewind bulk transfers instead
@@ -109,12 +113,13 @@ confirm it as the DMA engine rounds its address up to a word.
 Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
 Assisted-by: Claude:opus-5
 (cherry picked from commit 21b476034d1a4d0cc9ed221697c3c7d097fb0d87)
+Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
 ---
  drivers/usb/uhc/uhc_dwc2.c | 50 ++++++++++++++++++++++++++++++++++++--
  1 file changed, 48 insertions(+), 2 deletions(-)
 
 diff --git a/drivers/usb/uhc/uhc_dwc2.c b/drivers/usb/uhc/uhc_dwc2.c
-index 34f79b5ccd5..fdc36853d33 100644
+index 83a8d85e4..0b94f4bb4 100644
 --- a/drivers/usb/uhc/uhc_dwc2.c
 +++ b/drivers/usb/uhc/uhc_dwc2.c
 @@ -919,6 +919,7 @@ static uint32_t ch_handle_in_bulk_control(const struct device *dev,
@@ -195,8 +200,11 @@ index 34f79b5ccd5..fdc36853d33 100644
  		}
  
  		if (events & BIT(UHC_DWC2_CHANNEL_DO_REINIT)) {
+-- 
+2.56.1
 
-From 0506fdc281b9186d2bfae558c438ef8cfd3a20a1 Mon Sep 17 00:00:00 2001
+
+From 658353d7e7d3dd5fe73fdd0d5e3027c0c0eee38c Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
 Date: Thu, 1 Oct 2026 11:57:44 +0200
 Subject: [PATCH 03/12] drivers: usb: uhc_dwc2: resume a bulk IN transfer after
@@ -214,12 +222,13 @@ expects. Seen behind a GL850G hub on an ESP32-P4.
 Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
 Assisted-by: Claude:opus-5.5
 (cherry picked from commit bb402406367c915a59965c11b3ff18f103eeb141)
+Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
 ---
  drivers/usb/uhc/uhc_dwc2.c | 6 ++++++
  1 file changed, 6 insertions(+)
 
 diff --git a/drivers/usb/uhc/uhc_dwc2.c b/drivers/usb/uhc/uhc_dwc2.c
-index fdc36853d33..af5e6f53ac3 100644
+index 0b94f4bb4..1a8da0999 100644
 --- a/drivers/usb/uhc/uhc_dwc2.c
 +++ b/drivers/usb/uhc/uhc_dwc2.c
 @@ -921,6 +921,12 @@ static uint32_t ch_handle_in_bulk_control(const struct device *dev,
@@ -235,8 +244,11 @@ index fdc36853d33..af5e6f53ac3 100644
  		} else {
  			/* The channel halted without reporting a reason. Fail the
  			 * transfer instead of leaving the caller waiting.
+-- 
+2.56.1
 
-From 5179ddc232eda51c1b9f4319a8a1d32a8c3eb6e6 Mon Sep 17 00:00:00 2001
+
+From 5a64512bc1350fc1f3be7e5a54ebbcddd792b787 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
 Date: Tue, 29 Sep 2026 15:42:36 +0200
 Subject: [PATCH 04/12] drivers: usb: uhc_dwc2: reset the data toggles on a
@@ -258,12 +270,13 @@ accessory mode behind a USB hub on an ESP32-P4 board.
 Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
 Assisted-by: Claude:opus-5.5
 (cherry picked from commit b34343fdc64372160f24d618e9436ab61adcc574)
+Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
 ---
  drivers/usb/uhc/uhc_dwc2.c | 21 +++++++++++++++++++++
  1 file changed, 21 insertions(+)
 
 diff --git a/drivers/usb/uhc/uhc_dwc2.c b/drivers/usb/uhc/uhc_dwc2.c
-index af5e6f53ac3..75a1aa2ef4e 100644
+index 1a8da0999..33a3c1bfc 100644
 --- a/drivers/usb/uhc/uhc_dwc2.c
 +++ b/drivers/usb/uhc/uhc_dwc2.c
 @@ -1393,8 +1393,25 @@ static void ch_rewind_bulk(struct uhc_dwc2_channel *const ch)
@@ -303,8 +316,11 @@ index af5e6f53ac3..75a1aa2ef4e 100644
  		break;
  	case USB_EP_TYPE_BULK:
  	case USB_EP_TYPE_INTERRUPT:
+-- 
+2.56.1
 
-From f594e0445fe8a37162148b763ce2dbfdca02556d Mon Sep 17 00:00:00 2001
+
+From ac1f45c006884a71c5e73705191b4563bcd364a5 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
 Date: Fri, 9 Oct 2026 12:26:16 +0200
 Subject: [PATCH 05/12] drivers: usb: uhc_dwc2: reset the data toggle when a
@@ -324,12 +340,13 @@ Drop the state kept for the endpoint when a standard ClearFeature
 Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
 Assisted-by: Claude:opus-5.5
 (cherry picked from commit e276b6a1b7f8f80f540cc18b0e8dde2fb126e8ea)
+Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
 ---
  drivers/usb/uhc/uhc_dwc2.c | 23 +++++++++++++++++++++++
  1 file changed, 23 insertions(+)
 
 diff --git a/drivers/usb/uhc/uhc_dwc2.c b/drivers/usb/uhc/uhc_dwc2.c
-index 75a1aa2ef4e..47c85c63344 100644
+index 33a3c1bfc..c76036b28 100644
 --- a/drivers/usb/uhc/uhc_dwc2.c
 +++ b/drivers/usb/uhc/uhc_dwc2.c
 @@ -1409,6 +1409,23 @@ static void ch_data_drop_device(struct uhc_dwc2_data *const priv, struct usb_dev
@@ -369,8 +386,11 @@ index 75a1aa2ef4e..47c85c63344 100644
  		break;
  	case USB_EP_TYPE_BULK:
  	case USB_EP_TYPE_INTERRUPT:
+-- 
+2.56.1
 
-From e14305abf15c2572f9932bfaba5d556fa995dc74 Mon Sep 17 00:00:00 2001
+
+From 50ee3d566badfe52706c3bdc336ada06203aaae9 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
 Date: Mon, 19 Oct 2026 19:13:42 +0200
 Subject: [PATCH 06/12] drivers: usb: uhc_dwc2: keep the endpoint state by
@@ -393,12 +413,13 @@ channel, so that a missing slot no longer leaves the channel busy.
 
 Assisted-by: Claude:opus-5.5
 Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
+Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
 ---
  drivers/usb/uhc/uhc_dwc2.c | 91 ++++++++++++++++++++++++++++----------
  1 file changed, 68 insertions(+), 23 deletions(-)
 
 diff --git a/drivers/usb/uhc/uhc_dwc2.c b/drivers/usb/uhc/uhc_dwc2.c
-index 47c85c63344..fca3a4e4904 100644
+index c76036b28..984a78c3e 100644
 --- a/drivers/usb/uhc/uhc_dwc2.c
 +++ b/drivers/usb/uhc/uhc_dwc2.c
 @@ -99,8 +99,10 @@ enum uhc_dwc2_channel_event {
@@ -585,8 +606,11 @@ index 47c85c63344..fca3a4e4904 100644
  		}
  		break;
  	case USB_EP_TYPE_BULK:
+-- 
+2.56.1
 
-From bcff9586189d2c2f87364dc14cb91c30c9985f8d Mon Sep 17 00:00:00 2001
+
+From 870dbc2c6dd92e7be8c25d2e443b6dd2b28261d7 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
 Date: Mon, 19 Oct 2026 19:13:42 +0200
 Subject: [PATCH 07/12] drivers: usb: uhc_dwc2: give the channel back between
@@ -611,12 +635,13 @@ endpoints. A parked transfer that is cancelled is returned at once.
 
 Assisted-by: Claude:opus-5.5
 Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
+Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
 ---
  drivers/usb/uhc/uhc_dwc2.c | 185 +++++++++++++++++++++++++++++++++----
  1 file changed, 166 insertions(+), 19 deletions(-)
 
 diff --git a/drivers/usb/uhc/uhc_dwc2.c b/drivers/usb/uhc/uhc_dwc2.c
-index fca3a4e4904..da959fcadeb 100644
+index 984a78c3e..5f62515d2 100644
 --- a/drivers/usb/uhc/uhc_dwc2.c
 +++ b/drivers/usb/uhc/uhc_dwc2.c
 @@ -113,6 +113,8 @@ struct uhc_dwc2_channel_data {
@@ -920,8 +945,11 @@ index fca3a4e4904..da959fcadeb 100644
  		/* Return pending or already-stopped transfer */
  		uhc_xfer_return(dev, xfer, -ECONNRESET);
  	}
+-- 
+2.56.1
 
-From e46305e7c33f422537dd43a72126b5a6dfa2383b Mon Sep 17 00:00:00 2001
+
+From 97929d3870e923cfdafc868c91e5908c69a68b7f Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
 Date: Mon, 19 Oct 2026 19:13:43 +0200
 Subject: [PATCH 08/12] drivers: usb: uhc_dwc2: give a NAKing bulk IN channel
@@ -945,12 +973,13 @@ comes when nothing waits any more only masks NAK again.
 
 Assisted-by: Claude:opus-5.5
 Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
+Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
 ---
  drivers/usb/uhc/uhc_dwc2.c | 90 +++++++++++++++++++++++++++++++++++---
  1 file changed, 84 insertions(+), 6 deletions(-)
 
 diff --git a/drivers/usb/uhc/uhc_dwc2.c b/drivers/usb/uhc/uhc_dwc2.c
-index da959fcadeb..bdd398c3e0e 100644
+index 5f62515d2..ccf916ab0 100644
 --- a/drivers/usb/uhc/uhc_dwc2.c
 +++ b/drivers/usb/uhc/uhc_dwc2.c
 @@ -65,6 +65,8 @@ enum uhc_dwc2_channel_event {
@@ -1144,8 +1173,11 @@ index da959fcadeb..bdd398c3e0e 100644
  	} else {
  		/* Reinit/rewind transfer */
  		if (events & BIT(UHC_DWC2_CHANNEL_DO_REWIND)) {
+-- 
+2.56.1
 
-From b56e4af634473f999c1d6d3d89e3bc3a2a54b6e8 Mon Sep 17 00:00:00 2001
+
+From aaca7170453688c86a068df1f6201e9a07ad7b04 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
 Date: Wed, 21 Oct 2026 22:07:58 +0200
 Subject: [PATCH 09/12] drivers: usb: uhc_dwc2: count consecutive transaction
@@ -1166,12 +1198,13 @@ fail the transfer.
 
 Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
 Assisted-by: Claude:opus-5.5
+Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
 ---
  drivers/usb/uhc/uhc_dwc2.c | 19 ++++++++++++-------
  1 file changed, 12 insertions(+), 7 deletions(-)
 
 diff --git a/drivers/usb/uhc/uhc_dwc2.c b/drivers/usb/uhc/uhc_dwc2.c
-index bdd398c3e0e..d032244974f 100644
+index ccf916ab0..5899df9a8 100644
 --- a/drivers/usb/uhc/uhc_dwc2.c
 +++ b/drivers/usb/uhc/uhc_dwc2.c
 @@ -947,7 +947,9 @@ static uint32_t ch_handle_in_bulk_control(const struct device *dev,
@@ -1215,8 +1248,11 @@ index bdd398c3e0e..d032244974f 100644
  	} else {
  		/* TODO: Add handling for other cases */
  		LOG_WRN("IN not halted, unhandled HCINT 0x%08x", hcint);
+-- 
+2.56.1
 
-From d34db146a6b026c59ef59a47921678438089a625 Mon Sep 17 00:00:00 2001
+
+From 18cf26659bbbcbd08863c75e7aa029ade5fb8f20 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
 Date: Wed, 21 Oct 2026 22:05:23 +0200
 Subject: [PATCH 10/12] drivers: usb: uhc_dwc2: keep the data toggle of a
@@ -1233,12 +1269,13 @@ is cancelled, as when it ends otherwise.
 
 Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
 Assisted-by: Claude:opus-5.5
+Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
 ---
  drivers/usb/uhc/uhc_dwc2.c | 2 ++
  1 file changed, 2 insertions(+)
 
 diff --git a/drivers/usb/uhc/uhc_dwc2.c b/drivers/usb/uhc/uhc_dwc2.c
-index d032244974f..a813e7a62c9 100644
+index 5899df9a8..9ca96b17d 100644
 --- a/drivers/usb/uhc/uhc_dwc2.c
 +++ b/drivers/usb/uhc/uhc_dwc2.c
 @@ -2482,6 +2482,7 @@ static void ch_handle_events(const struct device *dev, struct uhc_dwc2_channel *
@@ -1257,8 +1294,11 @@ index d032244974f..a813e7a62c9 100644
  				ch_release(dev, ch);
  			}
  
+-- 
+2.56.1
 
-From 2271e98a2ca945b2da4bc51af287976582956a8a Mon Sep 17 00:00:00 2001
+
+From 07f2958ef08bb4526bac5284b8775dba2108f178 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
 Date: Thu, 22 Oct 2026 12:23:37 +0200
 Subject: [PATCH 11/12] drivers: usb: uhc_dwc2: split bulk transfers the
@@ -1279,12 +1319,13 @@ ended, until the transfer is done or the device sends a short packet.
 
 Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
 Assisted-by: Claude:opus-5.5
+Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
 ---
  drivers/usb/uhc/uhc_dwc2.c | 50 ++++++++++++++++++++++++++++++++++++++
  1 file changed, 50 insertions(+)
 
 diff --git a/drivers/usb/uhc/uhc_dwc2.c b/drivers/usb/uhc/uhc_dwc2.c
-index a813e7a62c9..95730280b6a 100644
+index 9ca96b17d..793230f5f 100644
 --- a/drivers/usb/uhc/uhc_dwc2.c
 +++ b/drivers/usb/uhc/uhc_dwc2.c
 @@ -155,6 +155,9 @@ struct uhc_dwc2_data {
@@ -1386,7 +1427,11 @@ index a813e7a62c9..95730280b6a 100644
  			err = 0;
  			ch_complete(dev, ch);
  		} else {
-From a28fe15d32248ebf730d752cec2820079c9f3757 Mon Sep 17 00:00:00 2001
+-- 
+2.56.1
+
+
+From ea7c33a99e8482455d1263faf6dbc9d29784d173 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
 Date: Fri, 4 Dec 2026 17:19:33 +0100
 Subject: [PATCH 12/12] drivers: usb: uhc_dwc2: start no transfer while the
@@ -1411,12 +1456,13 @@ return the transfers whose cancellation was waiting for a halt.
 
 Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
 Assisted-by: Claude:opus-5.5
+Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
 ---
  drivers/usb/uhc/uhc_dwc2.c | 20 ++++++++++++++++++--
  1 file changed, 18 insertions(+), 2 deletions(-)
 
 diff --git a/drivers/usb/uhc/uhc_dwc2.c b/drivers/usb/uhc/uhc_dwc2.c
-index 95730280b6a..552d0caca79 100644
+index 793230f5f..636c76639 100644
 --- a/drivers/usb/uhc/uhc_dwc2.c
 +++ b/drivers/usb/uhc/uhc_dwc2.c
 @@ -2385,6 +2385,11 @@ static bool xfer_is_active(struct uhc_dwc2_data *const priv,
@@ -1460,3 +1506,6 @@ index 95730280b6a..552d0caca79 100644
  			dequeue_cancelled(dev);
  		}
  
+-- 
+2.56.1
+

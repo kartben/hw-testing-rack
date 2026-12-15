@@ -137,7 +137,6 @@ config HWTR_UPDATE
 	select IMG_MANAGER # its choice defaults to MCUboot
 	select IMG_ERASE_PROGRESSIVELY
 	select REBOOT
-	imply WATCHDOG
 	help
 	  On when the application is built with MCUboot (sysbuild): an admin
 	  request opens an update, the signed image streams into slot 1, the

@@ -1,4 +1,4 @@
-From 645198fc3da82494eb6526ec7e71d297b66ab138 Mon Sep 17 00:00:00 2001
+From 1f40008c34b526ee8ef502eb663316a78a009977 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
 Date: Mon, 14 Dec 2026 14:13:36 +0100
 Subject: [PATCH 1/2] net: mdns_responder: Answer a missing record type with
@@ -17,17 +17,18 @@ queriers, which don't decompress NSEC rdata.
 
 Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
 Assisted-by: Claude:opus-5.5
+Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
 ---
- subsys/net/lib/dns/dns_pack.c       |   2 +
- subsys/net/lib/dns/dns_pack.h       |   1 +
- subsys/net/lib/dns/mdns_responder.c | 109 ++++++++++++++++++++++++----
- 3 files changed, 96 insertions(+), 16 deletions(-)
+ subsys/net/lib/dns/dns_pack.c       |  2 +
+ subsys/net/lib/dns/dns_pack.h       |  1 +
+ subsys/net/lib/dns/mdns_responder.c | 99 ++++++++++++++++++++++++-----
+ 3 files changed, 86 insertions(+), 16 deletions(-)
 
 diff --git a/subsys/net/lib/dns/dns_pack.c b/subsys/net/lib/dns/dns_pack.c
-index e436a23d5f6..7543b60b544 100644
+index 4b03ec702..598cc5d29 100644
 --- a/subsys/net/lib/dns/dns_pack.c
 +++ b/subsys/net/lib/dns/dns_pack.c
-@@ -599,6 +599,8 @@ const char *dns_qtype_to_str(enum dns_rr_type qtype)
+@@ -615,6 +615,8 @@ const char *dns_qtype_to_str(enum dns_rr_type qtype)
  		return "AAAA";
  	case DNS_RR_TYPE_SRV:
  		return "SRV";
@@ -37,7 +38,7 @@ index e436a23d5f6..7543b60b544 100644
  		return "ANY";
  	default:
 diff --git a/subsys/net/lib/dns/dns_pack.h b/subsys/net/lib/dns/dns_pack.h
-index 75e304523e3..d10b027d1cb 100644
+index fcc416618..094d9b549 100644
 --- a/subsys/net/lib/dns/dns_pack.h
 +++ b/subsys/net/lib/dns/dns_pack.h
 @@ -93,6 +93,7 @@ enum dns_rr_type {
@@ -49,10 +50,10 @@ index 75e304523e3..d10b027d1cb 100644
  	DNS_RR_TYPE_ANY = 0xff,			/* ANY (all records)   */
  	DNS_RR_TYPE_PRIVATE_START = 65280,	/* Private use start */
 diff --git a/subsys/net/lib/dns/mdns_responder.c b/subsys/net/lib/dns/mdns_responder.c
-index 3ef4c6f77fd..1ed39ca339c 100644
+index 2d7484be3..beb780ac8 100644
 --- a/subsys/net/lib/dns/mdns_responder.c
 +++ b/subsys/net/lib/dns/mdns_responder.c
-@@ -512,12 +512,12 @@ struct answer_ctx {
+@@ -516,11 +516,12 @@ struct answer_ctx {
  	enum dns_rr_type qtype;
  	int answer_count;
  	uint16_t name_offset;
@@ -60,24 +61,14 @@ index 3ef4c6f77fd..1ed39ca339c 100644
  	bool legacy;
  };
  
--static void add_a_aaaa_answer(struct answer_ctx *ctx, uint32_t ttl,
--			      uint16_t addr_len, const uint8_t *addr,
+-static bool add_answer_common(struct answer_ctx *ctx, uint32_t ttl, size_t addr_len,
 -			      bool include_name_ptr)
 +static bool add_answer_common(struct answer_ctx *ctx, enum dns_rr_type type, uint32_t ttl,
 +			      size_t addr_len, bool include_name_ptr)
  {
  	uint16_t name_len = 0;
  
-@@ -528,7 +528,7 @@ static void add_a_aaaa_answer(struct answer_ctx *ctx, uint32_t ttl,
- 	if (net_buf_tailroom(ctx->query) < (DNS_QTYPE_LEN + DNS_QCLASS_LEN +
- 					    DNS_TTL_LEN + DNS_RDLENGTH_LEN +
- 					    addr_len + name_len)) {
--		return;
-+		return false;
- 	}
- 
- 	if (include_name_ptr) {
-@@ -536,7 +536,7 @@ static void add_a_aaaa_answer(struct answer_ctx *ctx, uint32_t ttl,
+@@ -539,7 +540,7 @@ static bool add_answer_common(struct answer_ctx *ctx, uint32_t ttl, size_t addr_
  		net_buf_add_u8(ctx->query, ctx->name_offset & 0xff);
  	}
  
@@ -86,29 +77,25 @@ index 3ef4c6f77fd..1ed39ca339c 100644
  
  	/* The cache flush bit tells a multicast DNS cache to drop what it
  	 * held for this name. It must not be set in an answer to a legacy
-@@ -549,9 +549,20 @@ static void add_a_aaaa_answer(struct answer_ctx *ctx, uint32_t ttl,
- 				     : (DNS_CLASS_IN | DNS_CLASS_FLUSH));
- 	net_buf_add_be32(ctx->query, ttl);
- 	net_buf_add_be16(ctx->query, addr_len);
--	net_buf_add_mem(ctx->query, addr, addr_len);
+@@ -565,7 +566,7 @@ static void add_hostname_answer(struct answer_ctx *ctx, uint32_t ttl,
+ 	/* hostname + suffix + one prefix byte each + null terminator (sizeof) */
+ 	int record_len = hostname_len + sizeof(HOSTNAME_SUFFIX) + 2;
  
- 	ctx->answer_count++;
-+	return true;
-+}
-+
-+static void add_a_aaaa_answer(struct answer_ctx *ctx, uint32_t ttl,
-+			      uint16_t addr_len, const uint8_t *addr,
-+			      bool include_name_ptr)
-+{
+-	if (!add_answer_common(ctx, ttl, record_len, include_name_ptr)) {
++	if (!add_answer_common(ctx, ctx->qtype, ttl, record_len, include_name_ptr)) {
+ 		return;
+ 	}
+ 
+@@ -580,7 +581,7 @@ static void add_a_aaaa_answer(struct answer_ctx *ctx, uint32_t ttl,
+ 			      uint16_t addr_len, const uint8_t *addr,
+ 			      bool include_name_ptr)
+ {
+-	if (!add_answer_common(ctx, ttl, addr_len, include_name_ptr)) {
 +	if (!add_answer_common(ctx, ctx->qtype, ttl, addr_len, include_name_ptr)) {
-+		return;
-+	}
-+
-+	net_buf_add_mem(ctx->query, addr, addr_len);
- }
+ 		return;
+ 	}
  
- static void answer_addr_cb(struct net_if *iface, struct net_if_addr *ifaddr,
-@@ -590,6 +601,69 @@ static void answer_addr_cb(struct net_if *iface, struct net_if_addr *ifaddr,
+@@ -623,6 +624,69 @@ static void answer_addr_cb(struct net_if *iface, struct net_if_addr *ifaddr,
  			  addr_len, addr, include_name_ptr);
  }
  
@@ -178,7 +165,7 @@ index 3ef4c6f77fd..1ed39ca339c 100644
  static int create_answer(struct net_buf *query, enum dns_rr_type qtype,
  			 struct net_if *iface, bool legacy, uint16_t dns_id)
  {
-@@ -606,6 +680,8 @@ static int create_answer(struct net_buf *query, enum dns_rr_type qtype,
+@@ -639,6 +703,8 @@ static int create_answer(struct net_buf *query, enum dns_rr_type qtype,
  		return ret;
  	}
  
@@ -187,7 +174,7 @@ index 3ef4c6f77fd..1ed39ca339c 100644
  	if (legacy) {
  		/* Repeat the question, RFC 6762 6.7. The name is already
  		 * there, written by init_name_labels() at the offset the
-@@ -617,12 +693,18 @@ static int create_answer(struct net_buf *query, enum dns_rr_type qtype,
+@@ -650,14 +716,20 @@ static int create_answer(struct net_buf *query, enum dns_rr_type qtype,
  		net_buf_add_be16(query, DNS_CLASS_IN);
  	}
  
@@ -195,8 +182,11 @@ index 3ef4c6f77fd..1ed39ca339c 100644
 -		net_if_ipv4_addr_foreach(iface, answer_addr_cb, &ctx);
 -	} else if ((qtype == DNS_RR_TYPE_AAAA) && IS_ENABLED(CONFIG_NET_IPV6)) {
 -		net_if_ipv6_addr_foreach(iface, answer_addr_cb, &ctx);
+-	} else if (qtype == DNS_RR_TYPE_PTR) {
++	if (qtype == DNS_RR_TYPE_PTR) {
+ 		add_hostname_answer(&ctx, legacy ? MDNS_LEGACY_TTL : MDNS_TTL, legacy);
 -	} else {
-+	if (qtype == DNS_RR_TYPE_ANY) {
++	} else if (qtype == DNS_RR_TYPE_ANY) {
  		return -EINVAL;
 +	} else {
 +		if ((qtype == DNS_RR_TYPE_A) && IS_ENABLED(CONFIG_NET_IPV4)) {
@@ -211,7 +201,7 @@ index 3ef4c6f77fd..1ed39ca339c 100644
  	}
  
  	if (ctx.answer_count == 0) {
-@@ -673,11 +755,6 @@ static int send_response(int sock,
+@@ -708,11 +780,6 @@ static int send_response(int sock,
  		iface = net_if_ipv4_select_src_iface(&net_sin(src_addr)->sin_addr);
  	}
  
@@ -227,7 +217,7 @@ index 3ef4c6f77fd..1ed39ca339c 100644
 2.56.1
 
 
-From e2261fb540a222c694fe524e5c4ad2da5eb8ad93 Mon Sep 17 00:00:00 2001
+From 37c4fef281a8bf28e6dc3fe81507661a313d2b6e Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
 Date: Mon, 14 Dec 2026 14:13:37 +0100
 Subject: [PATCH 2/2] tests: net: mdns_responder: Cover the NSEC answers
@@ -241,63 +231,19 @@ types the host name has.
 
 Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
 Assisted-by: Claude:opus-5.5
+Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
 ---
- tests/net/lib/mdns_responder/src/main.c | 152 ++++++++++++++++++++++++
- 1 file changed, 152 insertions(+)
+ tests/net/lib/mdns_responder/src/main.c | 121 ++++++++++++++++++++++++
+ 1 file changed, 121 insertions(+)
 
 diff --git a/tests/net/lib/mdns_responder/src/main.c b/tests/net/lib/mdns_responder/src/main.c
-index 8f8081a1aa1..c5eec1cc17b 100644
+index 025d1c09e..04aaf260a 100644
 --- a/tests/net/lib/mdns_responder/src/main.c
 +++ b/tests/net/lib/mdns_responder/src/main.c
-@@ -124,6 +124,7 @@ static size_t responses_count;
- static int igmp_report_count;
- static struct service_info services[EXT_RECORDS_NUM];
- static struct dns_sd_rec records[EXT_RECORDS_NUM];
-+static const struct net_in_addr extra_addr4 = { { { 169, 254, 12, 3 } } };
- 
- /*
-  * Multi-homed mDNS test topology
-@@ -423,6 +424,8 @@ static void cleanup(void *d)
- 		}
- 	}
- 
-+	(void)net_if_ipv4_addr_rm(iface1, &extra_addr4);
-+
- 	/* Clear semaphore counter */
- 	while (k_sem_take(&wait_data, K_NO_WAIT) == 0) {
- 		/* NOP */
-@@ -1647,4 +1650,153 @@ ZTEST(test_mdns_responder, test_multihomed_aaaa_on_recv_iface)
- 	mh_reset_capture();
+@@ -1892,6 +1892,127 @@ ZTEST(test_mdns_responder, test_ipv4_a_query_reverse_name)
+ 	zexpect_not_ok(k_sem_take(&wait_data, RESPONSE_TIMEOUT), "Spurious response");
  }
  
-+static void add_extra_addr4(void)
-+{
-+	zassert_not_null(net_if_ipv4_addr_add(iface1, &extra_addr4, NET_ADDR_MANUAL, 0),
-+			 "Failed to add IPv4 addr");
-+}
-+
-+static void send_name_query(const uint8_t *name, size_t name_len, uint16_t qtype)
-+{
-+	static uint8_t query[DNS_MSG_HEADER_SIZE + 128 + 4];
-+	size_t len = 0;
-+
-+	zassert_true(name_len <= 128, "Name too long");
-+
-+	memset(query, 0, DNS_MSG_HEADER_SIZE);
-+	query[5] = 1; /* QDCOUNT */
-+	len += DNS_MSG_HEADER_SIZE;
-+
-+	memcpy(&query[len], name, name_len);
-+	len += name_len;
-+
-+	sys_put_be16(qtype, &query[len]);
-+	len += sizeof(uint16_t);
-+	sys_put_be16(DNS_CLASS_IN, &query[len]);
-+	len += sizeof(uint16_t);
-+
-+	send_msg(query, len);
-+}
-+
 +static const uint8_t zephyr_local_name[] = {
 +	6, 'z', 'e', 'p', 'h', 'y', 'r', 5, 'l', 'o', 'c', 'a', 'l', 0,
 +};
@@ -419,7 +365,9 @@ index 8f8081a1aa1..c5eec1cc17b 100644
 +			  "Invalid type bit map");
 +}
 +
- ZTEST_SUITE(test_mdns_responder, NULL, test_setup, before, cleanup, NULL);
+ static void test_ptrv4(const char *str, const struct net_in_addr *expected)
+ {
+ 	struct net_in_addr actual;
 -- 
 2.56.1
 

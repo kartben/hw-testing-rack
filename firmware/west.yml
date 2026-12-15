@@ -22,7 +22,7 @@ manifest:
   projects:
     - name: zephyr
       remote: zephyrproject-rtos
-      revision: 3f7ae83e0e7c2f535d89febabf29e11c721fb66d  # main, 2026-10-16
+      revision: 874be11b623aafd34a04862df6d59087f3eea66a  # main, 2026-12-15
       import:
         # Only what an ESP32-S3 Wi-Fi node needs: the HAL (+ Wi-Fi blobs),
         # the crypto libraries the Wi-Fi supplicant pulls in, and MCUboot

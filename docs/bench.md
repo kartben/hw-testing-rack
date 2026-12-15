@@ -361,7 +361,7 @@ options (`firmware/bay-node/Kconfig`):
 
 - `ESP32_WIFI_NET_ALLOC_SPIRAM` moves the network's .noinit: packet slabs, TCP connections, its
   threads' stacks;
-- `ESP_SPIRAM_BSS_RELOC_LIBS_AND_OBJS` moves the IP stack's and the HTTP server's .bss.
+- `SOC_FAMILY_ESPRESSIF_SPIRAM_BSS_RELOC_LIBS_AND_OBJS` moves the IP stack's and the HTTP server's .bss.
 
 That freed 73 KB of internal RAM on bay_node (99.28 % → 79.98 %).  It paid for three times the
 network buffers (they now cost PSRAM only: 64/48 packets, 144/96 buffers for TX/RX) and 16 KB more
