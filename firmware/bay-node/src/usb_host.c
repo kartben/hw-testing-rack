@@ -203,12 +203,22 @@ bool usb_host_serial_bridge(const struct usb_device_descriptor *desc)
  * of its own, which ends a request of the client: one network round trip per
  * byte without the read-ahead, and the board drops its output once the host
  * has not read for 50 ms (Zephyr's serial_esp32_usb.c).
+ * An ST-LINK's virtual COM port sends what its UART got in the last
+ * millisecond (11 bytes at 115200 baud) in packets of 16 bytes at most, and
+ * Linux's cdc_acm reads it 32 bytes at a time, 16 reads in flight: they last
+ * 16 ms, and the probe drops what it cannot send.
  */
 static const struct {
 	uint16_t vid;
 	uint16_t pid;
 } read_ahead_cdc[] = {
 	{0x303a, 0x1001},	/* Espressif USB-Serial-JTAG (ESP32-S3, -C3, -C6, -H2) */
+	{0x0483, 0x374b},	/* ST-LINK/V2-1 */
+	{0x0483, 0x3752},	/* ST-LINK/V2-1, no mass storage */
+	{0x0483, 0x374e},	/* STLINK-V3E */
+	{0x0483, 0x374f},	/* STLINK-V3 */
+	{0x0483, 0x3753},	/* STLINK-V3, two VCPs */
+	{0x0483, 0x3754},	/* STLINK-V3, no mass storage */
 };
 
 static bool cdc_read_ahead(const struct usb_device_descriptor *desc)
