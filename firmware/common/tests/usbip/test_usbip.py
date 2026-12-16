@@ -16,7 +16,8 @@ devices).  The tests are a USB/IP client speaking the protocol over TCP
 import, transfers, the device going away in the middle of a session, a
 serial converter read by a client a round trip away, with and without the
 read-ahead, and mass storage requests of 120 KB, larger than the service's
-buffer pool, the reads sent as their data comes.
+buffer pool, the reads sent as their data comes, a read shorter than the
+packet the device sends, the configuration set again during a session.
 
 What this cannot cover: a hub (Zephyr has no virtual one), so the bus IDs
 behind hub ports ("1-1.3") are not exercised; the timing of a real
@@ -59,6 +60,8 @@ SERIAL_RATE = 11520                    # bytes/s: 115200 baud, 8N1
 MSD_REQUEST = 122880                   # a mass storage request: 120 KB
 MSD_SEGMENT = 4096                     # CONFIG_USBIP_SEGMENT_SIZE (prj.conf)
 EPIPE = 32
+EOVERFLOW = 75                         # Linux's, as USB/IP carries it
+SET_CONFIGURATION_1 = bytes([0x00, 9, 1, 0, 0, 0, 0, 0])
 FAR_RTT = 0.04                         # s: a client across the network
 
 ARGS: argparse.Namespace
@@ -688,6 +691,31 @@ class UsbipTest(unittest.TestCase):
         self.assertEqual(ret_submit(s), (4, 0, storage_pattern(8192) + bytes(MSD_REQUEST - 8192)))
         self.assertEqual(ret_submit(s)[:2], (5, 0))
         self.assertGreater(time.monotonic() - start, 0.9)
+
+    def test_9f_in_overflow(self):
+        """A read of 13 bytes the device answers with a packet of 64: -EOVERFLOW and the first
+        13 bytes, as a Linux host controller reports babble. A short packet goes as it is."""
+        s, ep_in, _ = self.storage_session()
+        self.node.cmd("msd in 64")
+        submit(s, 2, ep_in, DIR_IN, 13)
+        self.assertEqual(ret_submit(s), (2, -EOVERFLOW, storage_pattern(13)))
+        self.node.cmd("msd reset")
+        self.node.cmd("msd in 13")
+        submit(s, 3, ep_in, DIR_IN, 13)
+        self.assertEqual(ret_submit(s), (3, 0, storage_pattern(13)))
+
+    def test_9g_set_configuration_again(self):
+        """The configuration the device is in, set again (a client that resets the device): the
+        endpoints work after it."""
+        s, ep_in, ep_out = self.storage_session()
+        submit(s, 2, 0, DIR_OUT, 0, SET_CONFIGURATION_1)
+        self.assertEqual(ret_submit(s)[:2], (2, 0))
+        self.node.cmd("msd in 3000")
+        submit(s, 3, ep_in, DIR_IN, 4096)
+        self.assertEqual(ret_submit(s), (3, 0, storage_pattern(3000)))
+        submit(s, 4, ep_out, DIR_OUT, 100, data=storage_pattern(100))
+        self.assertEqual(ret_submit(s)[:2], (4, 0))
+        self.assertEqual(self.msd_stats(), {"in": 3000, "out": 100, "bad": 0})
 
 
 def build(workspace: Path, out: Path) -> Path:

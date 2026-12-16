@@ -3156,3 +3156,202 @@ index e93e5bcf4..5d4f78f1d 100644
 -- 
 2.56.1
 
+From 6084140028d94d84090316f87b36dd1a094b228c Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
+Date: Wed, 16 Dec 2026 17:48:42 +0100
+Subject: [PATCH 1/2] usb: usbip: give IN requests buffers of whole packets
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+A host controller that receives by DMA, such as DWC2 in buffer DMA
+mode, writes each packet whole. A request shorter than a packet, such as
+the 13-byte command status wrapper of a mass storage device, then had
+the controller write past the end of its buffer when the device sent a
+full packet, and corrupt the buffer pool.
+
+Round the buffer of an IN request up to whole packets. When the device
+sends more than requested, reply with the requested length and
+-EOVERFLOW, as Linux reports babble.
+
+Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
+Assisted-by: Claude:opus-5.5
+---
+ subsys/usb/host/usbip.c | 50 +++++++++++++++++++++++++++++++++++++++--
+ 1 file changed, 48 insertions(+), 2 deletions(-)
+
+diff --git a/subsys/usb/host/usbip.c b/subsys/usb/host/usbip.c
+index 5d4f78f1d42..bdc4b493024 100644
+--- a/subsys/usb/host/usbip.c
++++ b/subsys/usb/host/usbip.c
+@@ -33,6 +33,9 @@ NET_BUF_POOL_VAR_DEFINE(usbip_pool,
+ 
+ #define USBIP_SUBMIT_REQ_RETRY_COUNT	10
+ 
++/* Status of a transfer that received more than requested, as Linux numbers it */
++#define USBIP_EOVERFLOW		75
++
+ K_KERNEL_STACK_DEFINE(usbip_thread_stack, CONFIG_USBIP_THREAD_STACK_SIZE);
+ K_KERNEL_STACK_ARRAY_DEFINE(dev_thread_stacks, CONFIG_USBIP_DEVICES_COUNT,
+ 			    CONFIG_USBIP_THREAD_STACK_SIZE);
+@@ -209,6 +212,31 @@ static void check_ctrl_request(struct usb_device *const udev,
+ 	}
+ }
+ 
++/*
++ * Size of a buffer for an IN request: whole packets, as a host controller may
++ * write the last one whole even when the request ends before.
++ */
++static size_t usbip_in_size(struct usbip_dev_ctx *const dev_ctx, const uint8_t ep,
++			    const size_t len)
++{
++	const struct usb_ep_descriptor *desc = NULL;
++	uint16_t mps = 0U;
++
++	k_mutex_lock(&dev_ctx->lock, K_FOREVER);
++
++	if (dev_ctx->udev != NULL) {
++		desc = dev_ctx->udev->ep_in[USB_EP_GET_IDX(ep)].desc;
++	}
++
++	if (desc != NULL) {
++		mps = USB_MPS_EP_SIZE(sys_le16_to_cpu(desc->wMaxPacketSize));
++	}
++
++	k_mutex_unlock(&dev_ctx->lock);
++
++	return mps != 0U ? ROUND_UP(len, mps) : len;
++}
++
+ /* Whether the connection the command came from is still open */
+ static bool usbip_session_open(const struct usbip_cmd_node *const cmd_nd)
+ {
+@@ -266,6 +294,13 @@ static int usbip_req_cb(struct usb_device *const udev, struct uhc_transfer *cons
+ 
+ 	if (xfer->err == 0 && cmd->submit.length != 0) {
+ 		if (USB_EP_DIR_IS_IN(xfer->ep)) {
++			if (buf->len > cmd->submit.length) {
++				LOG_WRN("Ep 0x%02x sent %u bytes for a request of %u",
++					xfer->ep, buf->len, cmd->submit.length);
++				buf->len = cmd->submit.length;
++				ret.submit.status = net_htonl(-USBIP_EOVERFLOW);
++			}
++
+ 			ret.submit.actual_length = net_htonl(buf->len);
+ 		} else {
+ 			ret.submit.actual_length = net_htonl(cmd->submit.length);
+@@ -1110,7 +1145,9 @@ static int usbip_seg_next(struct usbip_seg *const seg, struct usb_device *const
+ 		return -ENOMEM;
+ 	}
+ 
+-	buf = net_buf_alloc_len(&usbip_pool, n, K_NO_WAIT);
++	/* An IN buffer holds whole packets, see usbip_in_size() */
++	buf = net_buf_alloc_len(&usbip_pool, USB_EP_DIR_IS_IN(seg->ep) ?
++				ROUND_UP(n, USB_MPS_EP_SIZE(xfer->mps)) : n, K_NO_WAIT);
+ 	if (buf == NULL) {
+ 		(void)uhc_xfer_unref(xfer);
+ 		return -ENOMEM;
+@@ -1152,7 +1189,12 @@ static int usbip_seg_cb(struct usb_device *const udev, struct uhc_transfer *cons
+ 	k_mutex_lock(&dev_ctx->tx_lock, K_FOREVER);
+ 
+ 	if (USB_EP_DIR_IS_IN(seg->ep)) {
+-		n = buf->len;
++		n = MIN(buf->len, seg->chunk);
++		if (err == 0 && buf->len > seg->chunk) {
++			LOG_WRN("Ep 0x%02x sent %u bytes for a request of %u",
++				seg->ep, buf->len, seg->chunk);
++			err = -USBIP_EOVERFLOW;
++		}
+ 	} else if (err == 0) {
+ 		n = seg->chunk;
+ 	}
+@@ -1223,6 +1265,10 @@ static int usbip_handle_submit(struct usbip_dev_ctx *const dev_ctx,
+ 		} else if (CONFIG_USBIP_SEGMENT_SIZE != 0 &&
+ 			   cmd->submit.length > CONFIG_USBIP_SEGMENT_SIZE) {
+ 			seg = usbip_seg_alloc(cmd->submit.length);
++		} else if (cmd->hdr.direction == USBIP_DIR_IN) {
++			buf = net_buf_alloc_len(&usbip_pool,
++						usbip_in_size(dev_ctx, ep, cmd->submit.length),
++						K_NO_WAIT);
+ 		} else {
+ 			buf = net_buf_alloc_len(&usbip_pool, cmd->submit.length, K_NO_WAIT);
+ 		}
+-- 
+2.56.1
+
+
+From a4f8c9831cdb34a73403fc943439ce01574e8ca5 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
+Date: Wed, 16 Dec 2026 17:48:43 +0100
+Subject: [PATCH 2/2] usb: usbip: reset the data toggles when the configuration
+ is set again
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+A client that resets an imported device resets it only on its side,
+then sets the configuration the device is already in. The host
+controller goes back to DATA0 on each endpoint, but a device that
+ignores a SET_CONFIGURATION of its current configuration keeps its data
+toggles, and takes the next packet on each endpoint for a
+retransmission: a J-Link's mass storage then never answers a command.
+
+Clear the halt of the endpoints of the configuration first, which sets
+the data toggles of the device to DATA0 (USB 2.0, 9.4.5).
+
+Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
+Assisted-by: Claude:opus-5.5
+---
+ subsys/usb/host/usbip.c | 29 +++++++++++++++++++++++++++++
+ 1 file changed, 29 insertions(+)
+
+diff --git a/subsys/usb/host/usbip.c b/subsys/usb/host/usbip.c
+index bdc4b493024..d89f1405be4 100644
+--- a/subsys/usb/host/usbip.c
++++ b/subsys/usb/host/usbip.c
+@@ -356,6 +356,31 @@ usbip_req_cb_error:
+ 	return 0;
+ }
+ 
++/*
++ * A client that resets the device sets the configuration it is in again, but
++ * the device itself is not reset. The host goes back to DATA0 on each endpoint,
++ * a device may not (a J-Link does not): clearing the halt of the endpoints
++ * sets the data toggles of the device to DATA0 too (USB 2.0, 9.4.5).
++ */
++static void usbip_reset_toggles(struct usb_device *const udev,
++				const struct usb_setup_packet *const setup)
++{
++	if (setup->bmRequestType != 0U || setup->bRequest != USB_SREQ_SET_CONFIGURATION ||
++	    sys_le16_to_cpu(setup->wValue) != udev->actual_cfg) {
++		return;
++	}
++
++	for (uint8_t idx = 1U; idx < ARRAY_SIZE(udev->ep_in); idx++) {
++		if (udev->ep_in[idx].desc != NULL) {
++			(void)usbh_req_clear_sfs_halt(udev, USB_EP_DIR_IN | idx);
++		}
++
++		if (udev->ep_out[idx].desc != NULL) {
++			(void)usbh_req_clear_sfs_halt(udev, idx);
++		}
++	}
++}
++
+ static int usbip_submit_req(struct usbip_cmd_node *const cmd_nd, const uint8_t ep,
+ 			    const struct usb_setup_packet *const setup,
+ 			    struct net_buf *const buf)
+@@ -367,6 +392,10 @@ static int usbip_submit_req(struct usbip_cmd_node *const cmd_nd, const uint8_t e
+ 	struct uhc_transfer *xfer;
+ 	int ret;
+ 
++	if (USB_EP_GET_IDX(ep) == 0U && setup != NULL) {
++		usbip_reset_toggles(udev, setup);
++	}
++
+ 	/*
+ 	 * Depending on the server, functions, and client application, we may
+ 	 * get out of transfers very quickly. To throttle here may allow
+-- 
+2.56.1
+
