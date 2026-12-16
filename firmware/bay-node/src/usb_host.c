@@ -207,6 +207,9 @@ bool usb_host_serial_bridge(const struct usb_device_descriptor *desc)
  * millisecond (11 bytes at 115200 baud) in packets of 16 bytes at most, and
  * Linux's cdc_acm reads it 32 bytes at a time, 16 reads in flight: they last
  * 16 ms, and the probe drops what it cannot send.
+ * A J-Link's virtual COM ports do the same in packets of 64 bytes at most,
+ * read 128 bytes at a time, and keep no more than about 100 bytes.
+ * A product ID of 0 stands for all of a vendor's.
  */
 static const struct {
 	uint16_t vid;
@@ -219,12 +222,13 @@ static const struct {
 	{0x0483, 0x374f},	/* STLINK-V3 */
 	{0x0483, 0x3753},	/* STLINK-V3, two VCPs */
 	{0x0483, 0x3754},	/* STLINK-V3, no mass storage */
+	{0x1366, 0},		/* SEGGER J-Link */
 };
 
 static bool cdc_read_ahead(const struct usb_device_descriptor *desc)
 {
 	ARRAY_FOR_EACH_PTR(read_ahead_cdc, d) {
-		if (d->vid == desc->idVendor && d->pid == desc->idProduct) {
+		if (d->vid == desc->idVendor && (d->pid == 0 || d->pid == desc->idProduct)) {
 			return true;
 		}
 	}
