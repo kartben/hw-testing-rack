@@ -20,17 +20,18 @@ patches:
   # larger than the buffer pool go through it in segments, a mass storage
   # read is sent as its segments come, the read-ahead is chosen per
   # interface, an IN request gets a buffer of whole packets, the endpoints go
-  # back to DATA0 when a client sets the configuration again
+  # back to DATA0 when a client sets the configuration again, transfer errors
+  # reach the client as Linux status values
   # (docs/multi-dut-node.md, firmware/common/tests/usbip)
   - path: zephyr/usbip-removal-and-busid.patch
-    sha256sum: bfe46be012bd3439d5f4657c1e886c60d5f16a8dcd13c6c43758e36c7de8acde
+    sha256sum: bef92892d514c7f01e167286fa75662189dd45b62a722418549a236971c2bc57
     module: zephyr
     author: Benjamin Cabé
     email: benjamin@zephyrproject.org
     date: 2026-10-19
     upstreamable: true
     comments: |
-      Seventeen commits, each building on its own.  The first two overlap the
+      Eighteen commits, each building on its own.  The first two overlap the
       maintainer's open PR 104189 (transfer allocation, cleanup when a
       submission fails): drop them when it lands.  The eighth (2026-10-21):
       an unlink answered with -ECONNRESET while its transfer completed made
@@ -73,7 +74,12 @@ patches:
       device that keeps its data toggles through it goes back to DATA0 with
       the host: a J-Link's mass storage no longer answered after a reset by
       the client ("No medium found", a reset every 30 s; test_9g only checks
-      that the endpoints work after it).
+      that the endpoints work after it).  The eighteenth (2026-12-16): a
+      reply reports a stall as -EPIPE, more data than requested as
+      -EOVERFLOW and any other error as -EPROTO, as Linux drivers expect:
+      the DWC2 reported its transaction errors as -EIO, and cdc_acm resubmitted
+      its reads at once instead of pausing 0.5 s (110 errors in 125 ms when
+      a J-Link board lost power with its virtual COM port open, 29 after).
       Not proposed upstream (the user's call, 2026-10-19).
 
   # DWC2 host (the ESP32-S3's 8 channels): an interrupt IN endpoint gives its

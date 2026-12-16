@@ -3355,3 +3355,78 @@ index bdc4b493024..d89f1405be4 100644
 -- 
 2.56.1
 
+From 732308bdb3a8b9532e147a6143280f1bd6249215 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Benjamin=20Cabe=CC=81?= <benjamin@zephyrproject.org>
+Date: Wed, 16 Dec 2026 21:48:35 +0100
+Subject: [PATCH] usb: usbip: report transfer errors with Linux status values
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+The client passes the status of RET_SUBMIT to its USB drivers as a
+Linux URB status. Host controllers report transaction errors as -EIO,
+which Linux drivers do not expect: cdc_acm, for one, resubmits its
+read at once instead of waiting, and the requests fail in a burst.
+
+Report a stall as -EPIPE, more data than requested as -EOVERFLOW, and
+any other error as -EPROTO, the status of an unknown USB error in
+Linux, in every reply: completed transfers, data read ahead and
+segmented requests.
+
+Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
+Assisted-by: Claude:opus-5.5
+---
+ subsys/usb/host/usbip.c | 16 +++++++++++++---
+ 1 file changed, 13 insertions(+), 3 deletions(-)
+
+diff --git a/subsys/usb/host/usbip.c b/subsys/usb/host/usbip.c
+index d89f1405b..0b3722cd7 100644
+--- a/subsys/usb/host/usbip.c
++++ b/subsys/usb/host/usbip.c
+@@ -246,6 +246,16 @@ static bool usbip_session_open(const struct usbip_cmd_node *const cmd_nd)
+ 	       cmd_nd->session == dev_ctx->session;
+ }
+ 
++/* Linux USB drivers know -EPIPE (stall), -EOVERFLOW (babble) and -EPROTO for other errors */
++static int usbip_status(const int err)
++{
++	if (err == 0 || err == -EPIPE || err == -USBIP_EOVERFLOW) {
++		return err;
++	}
++
++	return -EPROTO;
++}
++
+ static int usbip_req_cb(struct usb_device *const udev, struct uhc_transfer *const xfer)
+ {
+ 	struct usbip_cmd_node *const cmd_nd = xfer->priv;
+@@ -274,7 +284,7 @@ static int usbip_req_cb(struct usb_device *const udev, struct uhc_transfer *cons
+ 	ret.hdr.direction = net_htonl(cmd->hdr.direction);
+ 
+ 	memset(&ret.submit, 0, sizeof(ret.submit));
+-	ret.submit.status = net_htonl(xfer->err);
++	ret.submit.status = net_htonl(usbip_status(xfer->err));
+ 	ret.submit.start_frame = net_htonl(cmd->submit.start_frame);
+ 	ret.submit.numof_iso_pkts = net_htonl(0xFFFFFFFFUL);
+ 
+@@ -466,7 +476,7 @@ static void usbip_ra_reply(struct usbip_dev_ctx *const dev_ctx,
+ 	ret.hdr.devid = net_htonl(cmd->hdr.devid);
+ 	ret.hdr.direction = net_htonl(cmd->hdr.direction);
+ 	ret.hdr.ep = net_htonl(dev_ctx->ra.ep);
+-	ret.submit.status = net_htonl(status);
++	ret.submit.status = net_htonl(usbip_status(status));
+ 	ret.submit.actual_length = net_htonl(len);
+ 	ret.submit.start_frame = net_htonl(cmd->submit.start_frame);
+ 	ret.submit.numof_iso_pkts = net_htonl(0xFFFFFFFFUL);
+@@ -991,7 +1001,7 @@ static void usbip_seg_ret(const struct usbip_seg *const seg, struct usbip_return
+ 	ret->hdr.devid = net_htonl(cmd->hdr.devid);
+ 	ret->hdr.direction = net_htonl(cmd->hdr.direction);
+ 	ret->hdr.ep = net_htonl(seg->ep);
+-	ret->submit.status = net_htonl(status);
++	ret->submit.status = net_htonl(usbip_status(status));
+ 	ret->submit.actual_length = net_htonl(length);
+ 	ret->submit.start_frame = net_htonl(cmd->submit.start_frame);
+ 	ret->submit.numof_iso_pkts = net_htonl(0xFFFFFFFFUL);
+-- 
+2.56.1
+
