@@ -3059,3 +3059,100 @@ index 8ba99dfff..e93e5bcf4 100644
 -- 
 2.56.1
 
+From ddac6f9c14d8fd5538ff0b6497e1739cd427af66 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Benjamin=20Cabe=CC=81?= <benjamin@zephyrproject.org>
+Date: Wed, 16 Dec 2026 12:20:09 +0100
+Subject: [PATCH] usb: usbip: read ahead into replies of 512 bytes at least
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+The data read ahead waits in at most CONFIG_USBIP_READ_AHEAD_DEPTH
+replies of the size of the requests of the client. Linux's cdc_acm reads
+a CDC ACM port two packets at a time: 32 bytes when its packets have 16
+bytes (an ST-LINK/V2-1). Eight replies then hold 256 bytes, 22 ms at
+115200 baud, and the device drops what its UART receives while the next
+requests cross the network.
+
+Without FTDI framing, the replies are 512 bytes at least, and a request
+smaller than a reply gets its first bytes. FTDI replies keep the size of
+the requests, as their status bytes frame each packet.
+
+Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
+Assisted-by: Claude:opus-5.5
+---
+ subsys/usb/host/Kconfig.usbip |  5 +++--
+ subsys/usb/host/usbip.c       | 17 +++++++++++++----
+ 2 files changed, 16 insertions(+), 6 deletions(-)
+
+diff --git a/subsys/usb/host/Kconfig.usbip b/subsys/usb/host/Kconfig.usbip
+index 174162e37..63ef5ee9a 100644
+--- a/subsys/usb/host/Kconfig.usbip
++++ b/subsys/usb/host/Kconfig.usbip
+@@ -95,8 +95,9 @@ config USBIP_READ_AHEAD_DEPTH
+ 	default 8
+ 	help
+ 	  Replies waiting for the requests of the client on an endpoint read
+-	  ahead, each the size of the requests of the client and taken from the
+-	  USBIP pool. Reading ahead stops while they are all held.
++	  ahead, taken from the USBIP pool: each the size of the requests of
++	  the client, or 512 bytes if they are smaller and the data has no
++	  framing. Reading ahead stops while they are all held.
+ 
+ module = USBIP
+ module-str = usbip
+diff --git a/subsys/usb/host/usbip.c b/subsys/usb/host/usbip.c
+index e93e5bcf4..5d4f78f1d 100644
+--- a/subsys/usb/host/usbip.c
++++ b/subsys/usb/host/usbip.c
+@@ -55,6 +55,14 @@ static struct k_thread usbip_thread;
+ #define USBIP_STREAM_WAIT_MS	1000
+ 
+ #ifdef CONFIG_USBIP_READ_AHEAD
++/*
++ * Smallest reply holding data with no framing read ahead. The requests of the
++ * client can be much smaller: 32 bytes from Linux's cdc_acm for a virtual COM
++ * port with packets of 16 bytes, an ST-LINK's. The device then has as much
++ * room as one with large packets while the next requests cross the network.
++ */
++#define USBIP_RA_STREAM_REPLY_MIN	512U
++
+ /* Bulk IN endpoint read ahead, its data waiting for the requests of the client */
+ struct usbip_read_ahead_ep {
+ 	/* Transfer in flight, NULL if there is none */
+@@ -407,11 +415,12 @@ static void usbip_ra_reply(struct usbip_dev_ctx *const dev_ctx,
+ 	k_mem_slab_free(&usbip_slab, (void *)cmd_nd);
+ }
+ 
+-static struct net_buf *usbip_ra_new_reply(struct usbip_read_ahead_ep *const ra)
++static struct net_buf *usbip_ra_new_reply(struct usbip_read_ahead_ep *const ra,
++					   const size_t size)
+ {
+ 	struct net_buf *buf;
+ 
+-	buf = net_buf_alloc_len(&usbip_pool, ra->len, K_NO_WAIT);
++	buf = net_buf_alloc_len(&usbip_pool, size, K_NO_WAIT);
+ 	if (buf == NULL) {
+ 		LOG_WRN("No buffer for data read ahead on ep 0x%02x", ra->ep);
+ 		return NULL;
+@@ -436,7 +445,7 @@ static void usbip_ra_add_stream(struct usbip_read_ahead_ep *const ra, struct net
+ 
+ 	while (in->len > 0) {
+ 		if (last == NULL || net_buf_tailroom(last) == 0) {
+-			last = usbip_ra_new_reply(ra);
++			last = usbip_ra_new_reply(ra, MAX(ra->len, USBIP_RA_STREAM_REPLY_MIN));
+ 			if (last == NULL) {
+ 				return;
+ 			}
+@@ -494,7 +503,7 @@ static void usbip_ra_add_ftdi(struct usbip_read_ahead_ep *const ra,
+ 	}
+ 
+ 	if (buf == NULL || buf->len % ra->mps != 0 || net_buf_tailroom(buf) < 2U + n) {
+-		buf = usbip_ra_new_reply(ra);
++		buf = usbip_ra_new_reply(ra, ra->len);
+ 		if (buf == NULL) {
+ 			return;
+ 		}
+-- 
+2.56.1
+

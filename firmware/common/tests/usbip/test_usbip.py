@@ -439,18 +439,20 @@ class UsbipTest(unittest.TestCase):
         return dict(zip(("made", "dropped", "purged"), map(int, m.groups())))
 
     def read_far(self, s: socket.socket, ep: int, seconds: float, seq: int,
-                 at: tuple = ()) -> list[tuple[float, bytes]]:
-        """Read the endpoint as a client a round trip away does: two requests of 512
-        bytes, each sent again FAR_RTT after its answer, for `seconds`, with the
-        converter's data coming in at SERIAL_RATE once the first requests are sent.
-        `at`: (time, action) along the way, a shell command (str) or a control
-        request (bytes).  Each request is answered once.  Returns (time, data) of
-        the answers."""
+                 at: tuple = (), length: int = 512, count: int = 2,
+                 away: tuple[float, float] | None = None) -> list[tuple[float, bytes]]:
+        """Read the endpoint as a client a round trip away does: `count` requests of
+        `length` bytes, each sent again FAR_RTT after its answer, for `seconds`, with
+        the converter's data coming in at SERIAL_RATE once the first requests are
+        sent.  `at`: (time, action) along the way, a shell command (str) or a control
+        request (bytes).  `away`: (from, to), no request sent in between, as when the
+        network stalls.  Each request is answered once.  Returns (time, data) of the
+        answers."""
         start = time.monotonic()
         actions = sorted(((0.0, f"emu rate {SERIAL_RATE}"), *at))
         waiting, controls, due, replies = set(), set(), [], []
-        for _ in range(2):
-            submit(s, seq, ep, DIR_IN, 512)
+        for _ in range(count):
+            submit(s, seq, ep, DIR_IN, length)
             waiting.add(seq)
             seq += 1
         while True:
@@ -463,10 +465,10 @@ class UsbipTest(unittest.TestCase):
                     submit(s, seq, 0, DIR_OUT, 0, action)
                     controls.add(seq)
                     seq += 1
-            while due and due[0] <= now:
+            while due and due[0] <= now and not (away and away[0] <= now < away[1]):
                 due.pop(0)
                 if now < seconds:
-                    submit(s, seq, ep, DIR_IN, 512)
+                    submit(s, seq, ep, DIR_IN, length)
                     waiting.add(seq)
                     seq += 1
             if now >= seconds and not due and not controls:
@@ -532,6 +534,17 @@ class UsbipTest(unittest.TestCase):
         self.read_far(s, ep, 1.0, 10)
         stats = self.emu_stats()
         self.assertGreater(stats["dropped"], 0, stats)
+
+    def test_8c_read_ahead_small_requests(self):
+        """Requests of one packet, 16 in flight (Linux's cdc_acm on a port with small
+        packets), and the client away for 250 ms: the data waits on the node."""
+        s, ep = self.serial_session("stream", raw=True)
+        replies = self.read_far(s, ep, 2.0, 10, length=FTDI_MPS, count=16, away=(0.8, 1.05))
+        stats = self.emu_stats()
+        data = b"".join(d for _, d in replies)
+        self.assertEqual(stats["dropped"], 0, stats)
+        self.assertEqual(missing(data), 0)
+        self.assertGreater(len(data), SERIAL_RATE * 1.5, stats)
 
     def test_9_read_ahead_idle_unlink_purge(self):
         """Read ahead with no data, a request unlinked while waiting, a purge."""

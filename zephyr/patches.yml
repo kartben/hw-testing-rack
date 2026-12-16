@@ -22,14 +22,14 @@ patches:
   # interface (docs/multi-dut-node.md,
   # firmware/common/tests/usbip)
   - path: zephyr/usbip-removal-and-busid.patch
-    sha256sum: 049dbcaa6d8bbff6bbbcae7a1fa5353e8869df187d0ee0f61bd999b38f432246
+    sha256sum: f03219b993118480e6fbe63e4e180b17b1622bf66fd2dad4e4abebe7618884d7
     module: zephyr
     author: Benjamin Cabé
     email: benjamin@zephyrproject.org
     date: 2026-10-19
     upstreamable: true
     comments: |
-      Fourteen commits, each building on its own.  The first two overlap the
+      Fifteen commits, each building on its own.  The first two overlap the
       maintainer's open PR 104189 (transfer allocation, cleanup when a
       submission fails): drop them when it lands.  The eighth (2026-10-21):
       an unlink answered with -ECONNRESET while its transfer completed made
@@ -56,7 +56,12 @@ patches:
       fourteenth (2026-12-04): the read-ahead callback also gets the
       interface of the endpoint, so a board's own USB serial port is read
       ahead on its CDC data interface and not on its JTAG one (the ESP32
-      USB-Serial-JTAG console, src/usb_host.c).
+      USB-Serial-JTAG console, src/usb_host.c).  The fifteenth (2026-12-16):
+      the data read ahead goes in replies of 512 bytes at least, not of the
+      size of the requests: Linux reads an ST-LINK's virtual COM port 32
+      bytes at a time, and 8 replies of 32 bytes let the probe drop its UART
+      data during a Wi-Fi delay (kernel test consoles cut short on the
+      bench, firmware/common/tests/usbip test_8c).
       Not proposed upstream (the user's call, 2026-10-19).
 
   # DWC2 host (the ESP32-S3's 8 channels): an interrupt IN endpoint gives its
