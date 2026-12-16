@@ -539,6 +539,14 @@ config USBH_STACK_SIZE
 	depends on USB_HOST_STACK
 	default 2048
 
+# One event per transfer that ends, queued for that thread: a full queue drops
+# the event, and the transfer never ends for USB/IP (no reply, an unlink never
+# answered).  While a send waits on Wi-Fi, a console read ahead ends every
+# millisecond: room for all the transfers there can be.
+config USBH_MAX_UHC_MSG
+	depends on USB_HOST_STACK
+	default UHC_XFER_COUNT
+
 # The USB/IP threads (the service, one per session) peaked at 1104 bytes with
 # an FT232 streaming and a card reader attached.  With the read-ahead a session
 # thread also sends the data it answers a read with: 1392 bytes on the bench
