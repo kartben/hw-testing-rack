@@ -87,10 +87,19 @@
   background: none; color: var(--muted); cursor: pointer;
   &:hover { background: var(--soft); color: var(--text); }
   & .i { width: 20px; height: 20px; } }
+/* At most 480 px high (less on a short screen), the picture's shape (--ar, its width / height, from
+   renderCamera); the button in its corner, or a double click, shows it full screen */
 .cam-view {
-  position: relative; aspect-ratio: 4 / 3; max-width: 720px; border-radius: 10px; overflow: hidden; background: #0b0d11;
+  --ar: 4 / 3;
+  position: relative; aspect-ratio: var(--ar); border-radius: 10px; overflow: hidden; background: #0b0d11;
+  width: min(100%, 720px, min(480px, 60vh) * var(--ar));
   &:not([data-showing]) { display: none; }
   container-type: size;
+  &:fullscreen { width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; background: #000; }
+  & .cam-full { position: absolute; top: 8px; right: 8px; color: #fff; background: #0008;
+    &:hover { background: #000b; color: #fff; }
+    &[hidden], & .i:last-child { display: none; } }
+  &:fullscreen .cam-full .i { display: none; &:last-child { display: block; } }
   & img { width: 100%; height: 100%; object-fit: contain; display: block; }
   & img:not([src]) { visibility: hidden; }
   /* The bay's rotation: the picture turns, the view takes its shape */
@@ -493,6 +502,8 @@ button.bnick { border: 0; background: none; padding: 0; font: inherit; font-weig
   <symbol id="i-chev" viewBox="0 -960 960 960"><path fill="currentColor" d="M480-362q-8 0-15-2.5t-13-8.5L268-557q-11-11-11-28t11-28q11-11 28-11t28 11l156 156 156-156q11-11 28-11t28 11q11 11 11 28t-11 28L508-373q-6 6-13 8.5t-15 2.5Z"/></symbol>
   <symbol id="i-videocam" viewBox="0 -960 960 960"><path fill="currentColor" d="M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h480q33 0 56.5 23.5T720-720v180l126-126q10-10 22-5t12 19v344q0 14-12 19t-22-5L720-420v180q0 33-23.5 56.5T640-160H160Zm0-80h480v-480H160v480Zm0 0v-480 480Z"/></symbol>
   <symbol id="i-photo" viewBox="0 -960 960 960"><path fill="currentColor" d="M480-260q75 0 127.5-52.5T660-440q0-75-52.5-127.5T480-620q-75 0-127.5 52.5T300-440q0 75 52.5 127.5T480-260Zm0-80q-42 0-71-29t-29-71q0-42 29-71t71-29q42 0 71 29t29 71q0 42-29 71t-71 29ZM160-120q-33 0-56.5-23.5T80-200v-480q0-33 23.5-56.5T160-760h126l50-54q11-12 26.5-19t32.5-7h170q17 0 32.5 7t26.5 19l50 54h126q33 0 56.5 23.5T880-680v480q0 33-23.5 56.5T800-120H160Zm0-80h640v-480H638l-73-80H395l-73 80H160v480Zm320-240Z"/></symbol>
+  <symbol id="i-fullscreen" viewBox="0 -960 960 960"><path fill="currentColor" d="M200-200h80q17 0 28.5 11.5T320-160q0 17-11.5 28.5T280-120H160q-17 0-28.5-11.5T120-160v-120q0-17 11.5-28.5T160-320q17 0 28.5 11.5T200-280v80Zm560 0v-80q0-17 11.5-28.5T800-320q17 0 28.5 11.5T840-280v120q0 17-11.5 28.5T800-120H680q-17 0-28.5-11.5T640-160q0-17 11.5-28.5T680-200h80ZM200-760v80q0 17-11.5 28.5T160-640q-17 0-28.5-11.5T120-680v-120q0-17 11.5-28.5T160-840h120q17 0 28.5 11.5T320-800q0 17-11.5 28.5T280-760h-80Zm560 0h-80q-17 0-28.5-11.5T640-800q0-17 11.5-28.5T680-840h120q17 0 28.5 11.5T840-800v120q0 17-11.5 28.5T800-640q-17 0-28.5-11.5T760-680v-80Z"/></symbol>
+  <symbol id="i-fullscreen-exit" viewBox="0 -960 960 960"><path fill="currentColor" d="M280-280H160q-17 0-28.5-11.5T120-320q0-17 11.5-28.5T160-360h160q17 0 28.5 11.5T360-320v160q0 17-11.5 28.5T320-120q-17 0-28.5-11.5T280-160v-120Zm400 0v120q0 17-11.5 28.5T640-120q-17 0-28.5-11.5T600-160v-160q0-17 11.5-28.5T640-360h160q17 0 28.5 11.5T840-320q0 17-11.5 28.5T800-280H680ZM280-680v-120q0-17 11.5-28.5T320-840q17 0 28.5 11.5T360-800v160q0 17-11.5 28.5T320-600H160q-17 0-28.5-11.5T120-640q0-17 11.5-28.5T160-680h120Zm400 0h120q17 0 28.5 11.5T840-640q0 17-11.5 28.5T800-600H640q-17 0-28.5-11.5T600-640v-160q0-17 11.5-28.5T640-840q17 0 28.5 11.5T680-800v120Z"/></symbol>
   <symbol id="i-tune" viewBox="0 -960 960 960"><path fill="currentColor" d="M480-120q-17 0-28.5-11.5T440-160v-160q0-17 11.5-28.5T480-360q17 0 28.5 11.5T520-320v40h280q17 0 28.5 11.5T840-240q0 17-11.5 28.5T800-200H520v40q0 17-11.5 28.5T480-120Zm-320-80q-17 0-28.5-11.5T120-240q0-17 11.5-28.5T160-280h160q17 0 28.5 11.5T360-240q0 17-11.5 28.5T320-200H160Zm160-160q-17 0-28.5-11.5T280-400v-40H160q-17 0-28.5-11.5T120-480q0-17 11.5-28.5T160-520h120v-40q0-17 11.5-28.5T320-600q17 0 28.5 11.5T360-560v160q0 17-11.5 28.5T320-360Zm160-80q-17 0-28.5-11.5T440-480q0-17 11.5-28.5T480-520h320q17 0 28.5 11.5T840-480q0 17-11.5 28.5T800-440H480Zm160-160q-17 0-28.5-11.5T600-640v-160q0-17 11.5-28.5T640-840q17 0 28.5 11.5T680-800v40h120q17 0 28.5 11.5T840-720q0 17-11.5 28.5T800-680H680v40q0 17-11.5 28.5T640-600Zm-480-80q-17 0-28.5-11.5T120-720q0-17 11.5-28.5T160-760h320q17 0 28.5 11.5T520-720q0 17-11.5 28.5T480-680H160Z"/></symbol>
   <symbol id="i-more-vert" viewBox="0 -960 960 960"><path fill="currentColor" d="M480-160q-33 0-56.5-23.5T400-240q0-33 23.5-56.5T480-320q33 0 56.5 23.5T560-240q0 33-23.5 56.5T480-160Zm0-240q-33 0-56.5-23.5T400-480q0-33 23.5-56.5T480-560q33 0 56.5 23.5T560-480q0 33-23.5 56.5T480-400Zm0-240q-33 0-56.5-23.5T400-720q0-33 23.5-56.5T480-800q33 0 56.5 23.5T560-720q0 33-23.5 56.5T480-640Z"/></symbol>
   <symbol id="i-copy" viewBox="0 -960 960 960"><path fill="currentColor" d="M360-240q-33 0-56.5-23.5T280-320v-480q0-33 23.5-56.5T360-880h360q33 0 56.5 23.5T800-800v480q0 33-23.5 56.5T720-240H360Zm0-80h360v-480H360v480ZM200-80q-33 0-56.5-23.5T120-160v-520q0-17 11.5-28.5T160-720q17 0 28.5 11.5T200-680v520h400q17 0 28.5 11.5T640-120q0 17-11.5 28.5T600-80H200Zm160-240v-480 480Z"/></symbol>
@@ -601,6 +612,7 @@ button.bnick { border: 0; background: none; padding: 0; font: inherit; font-weig
       <div class="cam-view" id="cam-view">
         <img id="cam-img" alt="The bay, seen by its camera">
         <span class="badge">LIVE</span>
+        <button class="ib cam-full" id="cam-full" title="Full screen" aria-label="Full screen"><svg class="i"><use href="#i-fullscreen"/></svg><svg class="i"><use href="#i-fullscreen-exit"/></svg></button>
       </div>
     </section>
 
@@ -2413,7 +2425,7 @@ function renderCamera(s) {
   $("cam-model").textContent = c.model;
   const [w, h] = c.resolution.split("x");
   const turned = c.rotation === 90 || c.rotation === 270;
-  $("cam-view").style.aspectRatio = turned ? `${h} / ${w}` : `${w} / ${h}`;
+  $("cam-view").style.setProperty("--ar", turned ? `${h} / ${w}` : `${w} / ${h}`);
   $("cam-view").dataset.rot = c.rotation ?? 0;
   $("cam-form").inert = Boolean(s.access && !can(s.access, "control"));
   $("cam-last").textContent = c.frames ? `${Math.max(1, Math.round(c.last_bytes / 1024))} KB · ${c.last_ms} ms` : "none yet";
@@ -2452,7 +2464,21 @@ function camStop() {
   $("cam-live").setAttribute("aria-pressed", false);
   $("cam-live").lastChild.textContent = "Live view";
   $("cam-open").hidden = true;
+  if (document.fullscreenElement === $("cam-view")) document.exitFullscreen();
 }
+
+/* Full screen: the picture alone, Esc or the button again to come back */
+function camFull() {
+  if (document.fullscreenElement) return document.exitFullscreen();
+  $("cam-view").requestFullscreen().catch((e) => toast(`Full screen: ${e.message}`));
+}
+$("cam-full").hidden = !document.fullscreenEnabled;
+$("cam-view").addEventListener("dblclick", () => document.fullscreenEnabled && camFull());
+$("cam-view").addEventListener("fullscreenchange", () => {
+  const full = document.fullscreenElement === $("cam-view");
+  $("cam-full").title = full ? "Exit full screen" : "Full screen";
+  $("cam-full").setAttribute("aria-label", $("cam-full").title);
+});
 
 /* The settings from GET /api/camera (or a POST's answer) into the form */
 function camFill(doc) {
@@ -2557,6 +2583,7 @@ document.addEventListener("click", async (ev) => {
   }
   if (btn.dataset.cam === "live") return cam.live ? camStop() : camShow(true);
   if (btn.dataset.cam === "snap") return camShow(false);
+  if (btn.id === "cam-full") return camFull();
   if (btn.dataset.camset === "reset") return camSet({ reset: true });
 
   switch (btn.dataset.con) {
