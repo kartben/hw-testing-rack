@@ -40,7 +40,7 @@ LOG_MODULE_REGISTER(boards, CONFIG_BAY_LOG_LEVEL);
 #define RUNNER_LEN  24
 #define PROBE_LEN   48
 #define CONSOLE_LEN 8
-#define NICK_LEN    16 /* UTF-8 bytes, with the NUL */
+#define NICK_LEN    28 /* UTF-8 bytes, with the NUL: 20 characters and a few accents */
 #define ICON_LEN    12
 #define KNOWN_MAX   16 /* records put away, for boards off their port */
 
@@ -63,16 +63,41 @@ struct board_rec {
 
 #define REC_V1_LEN offsetof(struct board_rec, nick)
 
+/* As saved while a nickname had 15 bytes: still read */
+#define V2_NICK_LEN 16
+struct board_rec_v2 {
+	uint8_t version;
+	uint8_t map;
+	uint8_t pinned;
+	uint8_t pad;
+	uint16_t vid;
+	uint16_t pid;
+	char board[BOARD_LEN];
+	char runner[RUNNER_LEN];
+	char probe_id[PROBE_LEN];
+	char console[CONSOLE_LEN];
+	char serial[USB_STR_LEN];
+	char nick[V2_NICK_LEN];
+	char icon[ICON_LEN];
+};
+
+BUILD_ASSERT(offsetof(struct board_rec_v2, nick) == REC_V1_LEN);
+
 /* A record put away, its board not on any port it had one on */
 struct known_rec {
 	struct board_rec rec;
 	uint32_t stamp; /* when: the oldest is the first to go */
 };
 
+struct known_rec_v2 {
+	struct board_rec_v2 rec;
+	uint32_t stamp;
+};
+
 /* The icons the page draws (web/index.html BOARD_ICONS) */
 static const char *const icons[] = {
 	"arduino", "nordic", "st", "rpi", "espressif", "nxp",
-	"silabs", "renesas", "adafruit", "ti", "microchip", "infineon",
+	"silabs", "renesas", "adafruit", "ti", "microchip", "infineon", "m5stack",
 };
 
 static BAY_EXT_RAM struct board_rec recs[BOARDS_MAX];
@@ -94,6 +119,13 @@ static void terminate(struct board_rec *r)
 	r->icon[ICON_LEN - 1] = '\0';
 }
 
+/* A v2 record read into r: its icon moves up, past the longer nickname */
+static void widen(struct board_rec *r)
+{
+	memmove(r->icon, (char *)r + offsetof(struct board_rec_v2, icon), ICON_LEN);
+	memset(&r->nick[V2_NICK_LEN], 0, NICK_LEN - V2_NICK_LEN);
+}
+
 /* "k<n>": a record put away; -1 for any other name */
 static int known_index(const char *name)
 {
@@ -113,10 +145,15 @@ static int known_settings_set(int k, size_t len, settings_read_cb read_cb, void 
 	struct known_rec r;
 	ssize_t n;
 
-	if (len != sizeof(r)) {
+	if (len != sizeof(r) && len != sizeof(struct known_rec_v2)) {
 		return 0;
 	}
+	memset(&r, 0, sizeof(r));
 	n = read_cb(cb_arg, &r, len);
+	if (n == (ssize_t)len && len == sizeof(struct known_rec_v2)) {
+		memcpy(&r.stamp, (uint8_t *)&r + offsetof(struct known_rec_v2, stamp), sizeof(r.stamp));
+		widen(&r.rec);
+	}
 	if (n == (ssize_t)len && r.rec.version == REC_VERSION) {
 		terminate(&r.rec);
 		known[k] = r;
@@ -139,11 +176,14 @@ static int boards_settings_set(const char *name, size_t len, settings_read_cb re
 		return -ENOENT;
 	}
 	/* A record from another firmware layout is ignored */
-	if (len != sizeof(r) && len != REC_V1_LEN) {
+	if (len != sizeof(r) && len != REC_V1_LEN && len != sizeof(struct board_rec_v2)) {
 		return 0;
 	}
 	memset(&r, 0, sizeof(r));
 	n = read_cb(cb_arg, &r, len);
+	if (n == (ssize_t)len && len == sizeof(struct board_rec_v2)) {
+		widen(&r);
+	}
 	if (n == (ssize_t)len && r.version == REC_VERSION) {
 		terminate(&r);
 		recs[name[0] - '1'] = r;
@@ -1059,11 +1099,11 @@ static const char *put_name(int fields, const struct board_req *req, struct boar
 {
 	if ((fields & F_NICK) && req->nick[0] != '\0' &&
 	    !made_of(req->nick, NICK_LEN - 1, nick_char)) {
-		return "nick: 1-15 bytes of text, no quote or backslash";
+		return "nick: 1-27 bytes of text, no quote or backslash";
 	}
 	if ((fields & F_ICON) && req->icon[0] != '\0' && !icon_valid(req->icon)) {
 		return "icon: arduino, nordic, st, rpi, espressif, nxp, silabs, renesas, adafruit, ti, "
-		       "microchip or infineon";
+		       "microchip, infineon or m5stack";
 	}
 	if (fields & F_NICK) {
 		strcpy(r->nick, req->nick);

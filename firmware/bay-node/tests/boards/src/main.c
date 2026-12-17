@@ -308,6 +308,74 @@ ZTEST(boards, test_put_away)
 	zassert_is_null(strstr(s.known_boards, "xiao"), "%s", s.known_boards);
 }
 
+/* A name of 20 characters, some accented: up to 27 bytes */
+ZTEST(boards, test_long_nick)
+{
+	char body[80] = "{\"nick\": \"Carte d'\xc3\xa9valuation nRF54 \xc3\xa9\"}"; /* 28 bytes */
+
+	plug(1, &A);
+	put(1, "{\"nick\": \"Carte d'\xc3\xa9val nRF54 \xe2\x9c\x93\"}"); /* 20 characters */
+	zassert_str_equal(field(1, "nick"), "Carte d'\xc3\xa9val nRF54 \xe2\x9c\x93");
+	put(1, "{\"nick\": \"Carte d'\xc3\xa9valuation nRF5 \xc3\xa9\"}"); /* 27 bytes */
+	zassert_str_equal(field(1, "nick"), "Carte d'\xc3\xa9valuation nRF5 \xc3\xa9");
+	zassert_not_null(boards_put(1, body, strlen(body)));
+	zassert_str_equal(field(1, "nick"), "Carte d'\xc3\xa9valuation nRF5 \xc3\xa9");
+	put(1, "{\"icon\": \"m5stack\"}");
+	zassert_str_equal(field(1, "icon"), "m5stack");
+}
+
+/* Records saved while a nickname had 15 bytes: read, each icon in its place */
+ZTEST(boards, test_v2_records)
+{
+	struct rec_v2 {
+		uint8_t version;
+		uint8_t map;
+		uint8_t pinned;
+		uint8_t pad;
+		uint16_t vid;
+		uint16_t pid;
+		char board[64];
+		char runner[24];
+		char probe_id[48];
+		char console[8];
+		char serial[64];
+		char nick[16];
+		char icon[12];
+	};
+	struct rec_v2 r = {.version = 1, .map = 1, .pinned = 1, .vid = A.vid, .pid = A.pid,
+			   .board = "frdm_mcxn947/mcxn947/cpu0", .runner = "linkserver",
+			   .console = "usb:01", .nick = "FRDM-MCXN947", .icon = "nxp"};
+	struct {
+		struct rec_v2 rec;
+		uint32_t stamp;
+	} k = {.rec = {.version = 1, .map = 1, .pinned = 1, .vid = B.vid, .pid = B.pid,
+		       .board = "nucleo_g474re", .console = "usb", .nick = "Nucleo G474RE",
+		       .icon = "st"},
+	       .stamp = 1};
+
+	BUILD_ASSERT(sizeof(r) == 244 && sizeof(k) == 248, "as the node saved them");
+	strcpy(r.serial, A.serial);
+	strcpy(k.rec.serial, B.serial);
+	zassert_ok(settings_save_one("brd/2", &r, sizeof(r)));
+	zassert_ok(settings_save_one("brd/k0", &k, sizeof(k)));
+	zassert_ok(settings_load_subtree("brd"));
+
+	plug(2, &A);
+	zassert_str_equal(field(2, "board"), "frdm_mcxn947/mcxn947/cpu0");
+	zassert_str_equal(field(2, "runner"), "linkserver");
+	zassert_str_equal(field(2, "console"), "usb:01");
+	zassert_str_equal(field(2, "nick"), "FRDM-MCXN947");
+	zassert_str_equal(field(2, "icon"), "nxp");
+	zassert_str_equal(field(2, "mismatch"), "false");
+
+	/* The one put away comes back with its board */
+	plug(3, &B);
+	zassert_ok(boards_follow());
+	zassert_str_equal(field(3, "board"), "nucleo_g474re");
+	zassert_str_equal(field(3, "nick"), "Nucleo G474RE");
+	zassert_str_equal(field(3, "icon"), "st");
+}
+
 /* Two boards with one serial number: neither record moves */
 ZTEST(boards, test_shared_serial)
 {

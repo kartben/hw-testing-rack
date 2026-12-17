@@ -1607,7 +1607,7 @@ def label_cli(a: argparse.Namespace, bays: dict[str, Bay]) -> int:
 
 
 BOARD_ICONS = ("arduino", "nordic", "st", "rpi", "espressif", "nxp", "silabs", "renesas", "adafruit", "ti",
-               "microchip", "infineon")
+               "microchip", "infineon", "m5stack")
 
 
 def target_body(**given) -> dict:
@@ -1619,8 +1619,8 @@ def target_body(**given) -> dict:
         raise BayError(f"{', '.join(sorted(unknown))}: not a board target's field")
     if body.get("console") and not CONSOLE.match(body["console"]):
         raise BayError(f"console {body['console']!r}: usb, usb:<interface, 2 hex digits>, aux or none")
-    if len(body.get("nick", "").encode()) > 15:
-        raise BayError(f"nick {body['nick']!r}: up to 15 bytes")
+    if len(body.get("nick", "").encode()) > 27:
+        raise BayError(f"nick {body['nick']!r}: up to 27 bytes (20 characters, a few accented)")
     if body.get("icon") and body["icon"] not in BOARD_ICONS:
         raise BayError(f"icon {body['icon']!r}: {', '.join(BOARD_ICONS)} (or \"\": none)")
     if "map" in body and not isinstance(body["map"], bool):
@@ -2685,7 +2685,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("set", nargs="*", metavar="PIN=NAME", help="e.g. 2:P1=D9 2:BOOT=BOOT0 (2:P1= clears)")
     p = sub.add_parser("nick", help="a board's name and icon on the bay page")
     p.add_argument("bay", help="the board: B3.2, or a one-board bay")
-    p.add_argument("nick", nargs="?", help="up to 15 bytes; \"\" clears (none: show it)")
+    p.add_argument("nick", nargs="?", help="up to 20 characters (27 bytes); \"\" clears (none: show it)")
     p.add_argument("--icon", choices=[*BOARD_ICONS, ""], help="its maker's icon (\"\": none)")
     p = sub.add_parser("target", help="a board's Zephyr target on its node (none given: show it, or suggest some)")
     p.add_argument("bay", help="the board: B3.2, or a one-board bay")

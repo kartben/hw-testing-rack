@@ -41,8 +41,35 @@ struct mem_entry {
 	uint32_t seen;   /* Unix time the hub last heard of it plugged in; 0: unknown */
 };
 
-/* A record saved before .seen: read with no date */
-#define MEM_ENTRY_NO_SEEN offsetof(struct mem_entry, seen)
+/*
+ * As saved while a nickname had 15 bytes, with a date or (before .seen) none:
+ * still read
+ */
+#define V2_NICK_LEN 16
+struct rack_board_v2 {
+	struct rack_board_key key;
+	uint16_t pid;
+	uint8_t map;
+	char board[64];
+	char runner[24];
+	char probe_id[48];
+	char console[8];
+	char nick[V2_NICK_LEN];
+	char icon[12];
+};
+
+struct mem_entry_v2 {
+	uint32_t stamp;
+	uint8_t holder;
+	uint8_t present;
+	uint8_t pad[2];
+	struct rack_board_v2 b;
+	uint32_t seen;
+};
+
+#define MEM_ENTRY_V2_NO_SEEN offsetof(struct mem_entry_v2, seen)
+
+BUILD_ASSERT(offsetof(struct mem_entry_v2, b.nick) == offsetof(struct mem_entry, b.nick));
 
 struct mem_msg {
 	uint8_t node;
@@ -70,6 +97,19 @@ static void terminate(struct rack_board *b)
 	b->icon[sizeof(b->icon) - 1] = '\0';
 }
 
+/* A v2 entry read into e: its icon moves up, past the longer nickname, and its date to .seen */
+static void widen(struct mem_entry *e, size_t len)
+{
+	uint32_t date = 0;
+
+	if (len == sizeof(struct mem_entry_v2)) {
+		memcpy(&date, (uint8_t *)e + offsetof(struct mem_entry_v2, seen), sizeof(date));
+	}
+	memmove(e->b.icon, (uint8_t *)e + offsetof(struct mem_entry_v2, b.icon), sizeof(e->b.icon));
+	memset(&e->b.nick[V2_NICK_LEN], 0, sizeof(e->b.nick) - V2_NICK_LEN);
+	e->seen = date;
+}
+
 static int mem_settings_set(const char *name, size_t len, settings_read_cb read_cb, void *cb_arg)
 {
 	struct mem_entry e;
@@ -82,11 +122,14 @@ static int mem_settings_set(const char *name, size_t len, settings_read_cb read_
 		return -ENOENT;
 	}
 	/* Another layout, or more boards than this build keeps: left out */
-	if (len != sizeof(e) && len != MEM_ENTRY_NO_SEEN) {
+	if (len != sizeof(e) && len != sizeof(struct mem_entry_v2) && len != MEM_ENTRY_V2_NO_SEEN) {
 		return 0;
 	}
 	memset(&e, 0, sizeof(e));
 	n = read_cb(cb_arg, &e, len);
+	if (n == (ssize_t)len && len != sizeof(e)) {
+		widen(&e, len);
+	}
 	if (n == (ssize_t)len && e.stamp != 0 && RACK_NODE_VALID(e.holder)) {
 		terminate(&e.b);
 		mem[i] = e;

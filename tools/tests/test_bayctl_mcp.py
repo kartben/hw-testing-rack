@@ -166,7 +166,7 @@ class Targets(unittest.TestCase):
     def test_target_body(self):
         self.assertEqual(bayctl.target_body(board="nucleo_g474re", runner=None, map=False, icon=""),
                          {"board": "nucleo_g474re", "map": False, "icon": ""})
-        for bad, why in ((dict(console="uart"), "console"), (dict(nick="a" * 16), "15 bytes"),
+        for bad, why in ((dict(console="uart"), "console"), (dict(nick="a" * 28), "27 bytes"),
                          (dict(icon="acme"), "icon"), (dict(map="yes"), "map")):
             with self.assertRaisesRegex(bayctl.BayError, why):
                 bayctl.target_body(**bad)

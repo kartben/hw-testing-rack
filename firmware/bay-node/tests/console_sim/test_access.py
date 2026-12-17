@@ -291,7 +291,7 @@ class AccessSim(unittest.TestCase):
         code, b = request(CI, "PUT", "/api/ports/1/board", {"nick": "FRDM ✓", "icon": "nxp"})
         self.assertEqual((code, b["board"], b["nick"], b["icon"]), (200, "frdm_mcxn947/mcxn947/cpu0", "FRDM ✓", "nxp"))
         self.assertEqual(request(CI, "PUT", "/api/ports/1/board", target)[1]["nick"], "FRDM ✓")
-        for bad in ({"icon": "apple"}, {"nick": 'a"b'}, {"nick": "x" * 16}):
+        for bad in ({"icon": "apple"}, {"nick": 'a"b'}, {"nick": "x" * 28}):
             self.assertEqual(request(CI, "PUT", "/api/ports/1/board", bad)[0], 400, bad)
         # A record follows its board: another board gets one of its own, the first one back gets its own back
         node.shell("sim usb 1", "SIM: usb 1")                                               # a XIAO instead

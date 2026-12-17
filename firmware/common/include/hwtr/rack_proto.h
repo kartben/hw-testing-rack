@@ -226,13 +226,14 @@ struct rack_board {
 	char runner[24];
 	char probe_id[48];
 	char console[8];
-	char nick[16];
+	char nick[28]; /* UTF-8: 20 characters and a few accents */
 	char icon[12];
 };
 
 /*
  * A message: op, flags, the key (vid, serial with its NUL), then for PUT and
- * RECORD the pid, map and the strings board .. icon, each with its NUL.
+ * RECORD the pid, map and the strings board .. icon, each with its NUL: with
+ * every field full, 255 bytes.
  * Encoding returns its length, or -1 if it does not fit; decoding returns 0,
  * or -1 if it is not a whole message (the fields after the key are zeroed
  * for the ops that have none).

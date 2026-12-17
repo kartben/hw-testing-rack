@@ -378,6 +378,34 @@ ZTEST(memory, test_seen_before_the_clock)
 	zassert_equal(m.seen_s, 5, "dated in flash");
 }
 
+/* A board as the hub saved it while a nickname had 15 bytes */
+struct board_v2 {
+	struct rack_board_key key;
+	uint16_t pid;
+	uint8_t map;
+	char board[64];
+	char runner[24];
+	char probe_id[48];
+	char console[8];
+	char nick[16];
+	char icon[12];
+};
+
+#define BOARD_V2(sn) {.key = {.vid = 0x2e8a, .serial = sn}, .pid = 0x000c, .map = 1, \
+			  .board = "rpi_pico", .console = "usb", .nick = "Pico", .icon = "rpi"}
+
+static void v2_read(const char *serial, struct hub_mem_board *m)
+{
+	zassert_ok(settings_load_subtree("mem"));
+	zassert_ok(get(serial, m));
+	zassert_equal(m->holder, A2);
+	zassert_str_equal(m->b.board, "rpi_pico");
+	zassert_str_equal(m->b.console, "usb");
+	zassert_str_equal(m->b.nick, "Pico");
+	zassert_str_equal(m->b.icon, "rpi");
+	zassert_false(m->present);
+}
+
 /* A record saved before the hub kept dates: read, with no date */
 ZTEST(memory, test_old_record)
 {
@@ -386,16 +414,48 @@ ZTEST(memory, test_old_record)
 		uint8_t holder;
 		uint8_t present;
 		uint8_t pad[2];
-		struct rack_board b;
-	} old = {.stamp = 1, .holder = A2, .b = board("OLD1", "rpi_pico", "Pico")};
+		struct board_v2 b;
+	} old = {.stamp = 1, .holder = A2, .b = BOARD_V2("OLD1")};
 	struct hub_mem_board m;
 
+	BUILD_ASSERT(sizeof(old) == 252, "as the hub saved it");
 	now = 1765400000;
 	zassert_ok(settings_save_one("mem/1", &old, sizeof(old)));
-	zassert_ok(settings_load_subtree("mem"));
-	zassert_ok(get("OLD1", &m));
-	zassert_equal(m.holder, A2);
-	zassert_str_equal(m.b.nick, "Pico");
-	zassert_false(m.present);
+	v2_read("OLD1", &m);
 	zassert_equal(m.seen_s, -1);
+}
+
+/* A record saved while a nickname had 15 bytes: read, its icon and date too */
+ZTEST(memory, test_v2_record)
+{
+	struct {
+		uint32_t stamp;
+		uint8_t holder;
+		uint8_t present;
+		uint8_t pad[2];
+		struct board_v2 b;
+		uint32_t seen;
+	} old = {.stamp = 1, .holder = A2, .b = BOARD_V2("V2"), .seen = 1765400000 - 600};
+	struct hub_mem_board m;
+
+	BUILD_ASSERT(sizeof(old) == 256, "as the hub saved it");
+	now = 1765400000;
+	zassert_ok(settings_save_one("mem/2", &old, sizeof(old)));
+	v2_read("V2", &m);
+	zassert_equal(m.seen_s, 600);
+}
+
+/* A name of 20 characters, some accented: kept whole, in flash too */
+ZTEST(memory, test_long_nick)
+{
+	const char *nick = "Carte d'\xc3\xa9val nRF54 \xe2\x9c\x93"; /* 20 characters, 23 bytes */
+	struct rack_board b = board("L1", "nrf54l15dk/nrf54l15/cpuapp", nick);
+	struct hub_mem_board m;
+
+	strcpy(b.icon, "nordic");
+	from(A1, RACK_MEM_PUT, RACK_MEM_EDIT, &b);
+	zassert_ok(settings_load_subtree("mem"));
+	zassert_ok(get("L1", &m));
+	zassert_str_equal(m.b.nick, nick);
+	zassert_str_equal(m.b.icon, "nordic");
 }

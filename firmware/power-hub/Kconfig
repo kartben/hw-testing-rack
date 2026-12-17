@@ -181,7 +181,7 @@ config HUB_MEM_BOARDS
 	  Board memory (docs/rack-protocol.md): what a bay node set for a
 	  board (its Zephyr target, runner, probe, console, nickname, icon),
 	  by its USB vendor id and serial number, so that it follows the
-	  board to another bay.  About 250 bytes each, in RAM and in
+	  board to another bay.  About 270 bytes each, in RAM and in
 	  settings; the board set or moved longest ago goes first.
 
 config HUB_NTP

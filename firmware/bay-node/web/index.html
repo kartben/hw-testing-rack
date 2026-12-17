@@ -794,7 +794,7 @@ button.bnick { border: 0; background: none; padding: 0; font: inherit; font-weig
   <h3 id="n-title">Name and icon</h3>
   <form id="nick-form">
     <label for="n-nick">Name</label>
-    <input id="n-nick" name="nick" maxlength="12" autocomplete="off" placeholder="nRF52 DK">
+    <input id="n-nick" name="nick" maxlength="20" autocomplete="off" placeholder="nRF52 DK">
     <label>Icon</label>
     <div class="icons" id="n-icons"></div>
     <small id="n-icon-name"></small>
@@ -1550,6 +1550,7 @@ const BOARD_ICONS = {
   rpi: ["Raspberry Pi", "π", "#c51a4a"], espressif: ["Espressif", "E", "#e7352c"], nxp: ["NXP", "NXP", "#7a9b1e"],
   silabs: ["Silicon Labs", "Si", "#d4145a"], renesas: ["Renesas", "R", "#2a289d"], adafruit: ["Adafruit", "Ad", "#1d1d1b"],
   ti: ["Texas Instruments", "TI", "#c00"], microchip: ["Microchip", "M", "#ee2223"], infineon: ["Infineon", "If", "#0a8276"],
+  m5stack: ["M5Stack", "M5", "#2b2b2b"],
 };
 const escHtml = (s) => String(s).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const badge = (id) => (BOARD_ICONS[id]

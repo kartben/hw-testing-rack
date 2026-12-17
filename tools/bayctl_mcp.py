@@ -540,7 +540,7 @@ class _Tty:
       probe_id=_s("west flash --dev-id (\"\": the device's USB serial number)"),
       console=_s("usb (its USB's first serial port), usb:NN (interface NN), aux (one-board bays) or none"),
       in_map=_b("in twister's hardware map (bayctl hwmap)"),
-      nick=_s("its name on the bay page, up to 15 bytes"),
+      nick=_s("its name on the bay page, up to 20 characters (27 bytes of UTF-8)"),
       icon=_s("its maker's icon on the bay page (\"\": none)", enum=[*bayctl.BOARD_ICONS, ""]))
 def set_board(rack: Rack, a: dict):
     b = rack.board(a["bay"])

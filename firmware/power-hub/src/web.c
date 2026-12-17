@@ -476,7 +476,7 @@ static int memory_handler(struct http_client_ctx *client, enum http_transaction_
 	}
 	/*
 	 * A few at a time: 64 full records do not fit in resp_buf, 10 always do
-	 * (about 560 bytes each, every string full and escaped)
+	 * (about 590 bytes each, every string full and escaped)
 	 */
 	for (; slot < mem_slots() && shown < 10; slot++) {
 		if (mem_get(slot, &m) == 0) {

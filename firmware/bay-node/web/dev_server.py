@@ -347,7 +347,7 @@ PROBE_RE = re.compile(r"[!#-\[\]-~]{1,47}$")      # printable, no space, quote o
 CONSOLE_RE = re.compile(r"(usb|usb:[0-9a-f]{2}|aux|none)$")
 USB_SERIAL_RE = re.compile(r"[ !#-\[\]-~]{0,47}$")
 BOARD_ICONS = ("arduino", "nordic", "st", "rpi", "espressif", "nxp", "silabs", "renesas", "adafruit", "ti",
-               "microchip", "infineon")
+               "microchip", "infineon", "m5stack")
 
 
 def slot_count() -> int:
@@ -480,9 +480,9 @@ def set_board(n: int, body: dict) -> str | None:
     for k in ("nick", "icon"):
         if body.get(k) is not None:
             name[k] = body[k] or None
-    if name["nick"] is not None and not (isinstance(name["nick"], str) and 0 < len(name["nick"].encode()) <= 15
+    if name["nick"] is not None and not (isinstance(name["nick"], str) and 0 < len(name["nick"].encode()) <= 27
                                          and not re.search(r'[\x00-\x1f\x7f"\\]', name["nick"])):
-        return "nick: 1-15 bytes of text, no quote or backslash"
+        return "nick: 1-27 bytes of text, no quote or backslash"
     if name["icon"] is not None and name["icon"] not in BOARD_ICONS:
         return "icon: " + ", ".join(BOARD_ICONS)
     named = name["nick"] or name["icon"]
