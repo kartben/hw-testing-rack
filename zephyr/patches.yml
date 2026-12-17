@@ -196,18 +196,28 @@ patches:
       camera (A2), 2026-12-14: pictures after the update.
 
   # ESP32 SPI: the interrupt mode sends one chunk per interrupt instead of
-  # spinning in the ISR, and DMA transfers go through the bounce buffers
+  # spinning in the ISR, and DMA transfers go through the bounce buffers,
+  # those that only receive included
   - path: zephyr/spi-esp32-interrupt-dma.patch
-    sha256sum: 621744c2b90de7bb3532823e31828f86d5d8261c5c2115998d5fb7be44bf3841
+    sha256sum: b44d03233e4cc50df317909ad9a7b615532616d06831b3d7d3f93a17dd989bc6
     module: zephyr
     author: Benjamin Cabé
     email: benjamin@zephyrproject.org
     date: 2026-12-15
     upstreamable: true
     comments: |
-      The two commits of the user's PR 120743: drop this file when it lands.
-      With the camera on interrupt-mode SPI and GDMA, 2026-12-15: 4.1 f/s at
-      1600x1200 quality low on A2 (2.7 before).
+      Three commits.  The first two are the user's PR 120743: drop them when
+      it lands.  With the camera on interrupt-mode SPI and GDMA, 2026-12-15:
+      4.1 f/s at 1600x1200 quality low on A2 (2.7 before).  The third
+      (2026-12-17): a chunk that only receives sends its zeros from the TX
+      bounce buffer and receives into the RX one, where it took two
+      k_calloc() of 4 KB per chunk.  Under Wi-Fi load they failed ("Error
+      allocating zero buffer for RX-only"): at 1600x1200 quality high a
+      frame is 540 KB, two pieces of the 512 KB camera buffers, and A2's
+      stream lost the second piece of nearly every frame (1 of 25 came
+      whole).  With it, on A2: 30 of 30 at quality high, 59 of 59 at low
+      (3.0 f/s, the Wi-Fi's ~440 KB/s).  In no PR yet: a draft PR if needed
+      (the user, 2026-12-17).
 
   # ESP32-S3: clear the PRO CPU's interrupt matrix at boot; a software reset
   # kept the previous image's routes, and a stale RMT source on the line
