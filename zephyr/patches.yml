@@ -199,7 +199,7 @@ patches:
   # spinning in the ISR, and DMA transfers go through the bounce buffers,
   # those that only receive included
   - path: zephyr/spi-esp32-interrupt-dma.patch
-    sha256sum: 28571e2d01eaf1716808f4c3ea58205445422dce49caa0bb89cade6fc2f9b289
+    sha256sum: 9f4836d830d47153e8de41db45b2ed2e4d379ff36bd2b63bd491e5e3a1d5dd6f
     module: zephyr
     author: Benjamin Cabé
     email: benjamin@zephyrproject.org

@@ -664,7 +664,7 @@ index df53c3c2e4bae..947783222f6d8 100644
  	bool chunk_active;
  	bool chunk_packed;
 
-From b0fc24316b42a2b63d9f39ef5a11021fc058e70a Mon Sep 17 00:00:00 2001
+From 1fd49eabac5f852a53287f512a5d22a676121dc7 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Benjamin=20Cab=C3=A9?= <benjamin@zephyrproject.org>
 Date: Thu, 17 Dec 2026 15:11:25 +0100
 Subject: [PATCH 3/3] drivers: spi: esp32: receive only through the DMA bounce
@@ -673,24 +673,15 @@ MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
 
-A full-duplex transfer that only receives sent its zeros from a buffer
-of k_calloc(), and received into another one when its own buffer is not
-DMA capable, in PSRAM for instance: both allocated and freed for each
-chunk, in the interrupt handler with CONFIG_SPI_ESP32_INTERRUPT. While
-the Wi-Fi driver used much of the heap, these allocations failed: an
-Arducam Mega read into PSRAM lost most of its 540 KB JPEG frames, with
-"Error allocating zero buffer for RX-only".
+A receive-only transfer allocated two heap buffers for each chunk: zeros
+to send, and a DMA-capable copy when the destination is in PSRAM. Under
+Wi-Fi load the heap runs out and the read fails.
 
-With the bounce buffers of CONFIG_SPI_ESP32_DMA_BUF_SIZE, such a chunk
-now sends zeros from the TX bounce buffer and receives into the RX one,
-and is no longer than they are. With the option at 0, the buffers are
-still allocated for each chunk.
+Use the DMA bounce buffers instead. With CONFIG_SPI_ESP32_DMA_BUF_SIZE
+at 0, the buffers are still allocated.
 
-Tested on an ESP32-S3 with an Arducam Mega 3MP on SPI2 (GDMA, interrupt
-mode, CONFIG_SPI_ESP32_DMA_BUF_SIZE at 4092), streaming its frames over
-Wi-Fi: at 1600x1200 and JPEG quality high, each frame read into PSRAM in
-two pieces of up to 512 KB, 30 of 30 frames came whole, against 1 of 25
-before. Quality low (140 KB frames): 59 of 59.
+Tested on ESP32-S3 with an Arducam Mega streaming 540 KB JPEG frames
+into PSRAM: 30/30 frames whole, against 1/25 before.
 
 Signed-off-by: Benjamin Cabé <benjamin@zephyrproject.org>
 Assisted-by: Claude:opus-5.5
