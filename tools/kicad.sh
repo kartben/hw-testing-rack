@@ -17,16 +17,12 @@
 #   FR_OPT_THREADS=1: Freerouting's optimizer on one thread, the same board every time (by default it takes
 #   every core and is faster, but not repeatable: on the DATA x4 v2, one thread is 33 min of a 40 min run);
 #   PASSES: Freerouting's passes, 20 by default (Zeppa's best was at pass 14, the DATA x4's at pass 20).
-#   Freerouting runs with one line patched: it no longer recomputes the whole board's statistics every
-#   10 routed items for a progress report (68 % of its time); same session, 1.8x faster.
+#   Freerouting runs with one line patched (tools/freerouting_jar.sh): the same session, 1.8x faster.
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 IMAGE="${KICAD_IMAGE:-kicad/kicad:10.0-full}"
 JRE="${JRE_IMAGE:-eclipse-temurin:25-jre}"
 FR_VER=2.5.0
-FR_JAR="$REPO/.cache/freerouting/freerouting-$FR_VER.jar"
-FR_FAST="$REPO/.cache/freerouting/freerouting-$FR_VER-fast.jar"
-JDK="${JDK_IMAGE:-eclipse-temurin:25-jdk}"
 BOARD="$1"; shift
 ROUTE=0; SES=0; TIDY=0; CLEAN=0; CHECK=0; DSN=0; RULES=0; FAB=""; EXTRA=""
 for a in "$@"; do case "$a" in
@@ -42,22 +38,7 @@ kicad() {
 }
 
 if [ "$ROUTE" = 1 ]; then
-  if [ ! -f "$FR_JAR" ]; then
-    mkdir -p "$(dirname "$FR_JAR")"
-    curl -sSL -o "$FR_JAR" "https://github.com/freerouting/freerouting/releases/download/v$FR_VER/freerouting-$FR_VER.jar"
-  fi
-  if [ ! -f "$FR_FAST" ]; then
-    # The release jar, with AutoroutePassRunner recompiled: its progress interval read from fr.progressInterval.
-    curl -fsSL -o "$REPO/.cache/freerouting/AutoroutePassRunner-$FR_VER.java" \
-      "https://raw.githubusercontent.com/freerouting/freerouting/v$FR_VER/src/main/java/app/freerouting/autoroute/pipeline/AutoroutePassRunner.java"
-    docker run --rm -v "$MOUNT/.cache/freerouting:/fr" -w /tmp "$JDK" sh -c "set -e
-      sed 's/>= BatchAutorouter.PROGRESS_STATISTICS_ITEM_INTERVAL)/>= Integer.getInteger(\"fr.progressInterval\", BatchAutorouter.PROGRESS_STATISTICS_ITEM_INTERVAL))/' /fr/AutoroutePassRunner-$FR_VER.java > AutoroutePassRunner.java
-      grep -q fr.progressInterval AutoroutePassRunner.java
-      javac -nowarn -proc:none -cp /fr/freerouting-$FR_VER.jar -d out AutoroutePassRunner.java
-      cp /fr/freerouting-$FR_VER.jar fast.jar
-      (cd out && jar uf ../fast.jar app/freerouting/autoroute/pipeline/AutoroutePassRunner*.class)
-      mv fast.jar /fr/freerouting-$FR_VER-fast.jar"
-  fi
+  FR_VER="$FR_VER" bash "$REPO/tools/freerouting_jar.sh"
   kicad "$BOARD" --dsn
   PASSES="${PASSES:-20}"
   docker run --rm -v "$MOUNT:/work" -w "/work/electronics/$BOARD/build" "$JRE" sh -c     "java -Dfr.progressInterval=1000000000 -jar /work/.cache/freerouting/freerouting-$FR_VER-fast.jar --gui.enabled=false -da -de $BOARD.dsn -do $BOARD.ses --router.autorouter.max_passes=$PASSES ${FR_OPT_THREADS:+--router.optimizer.max_threads=$FR_OPT_THREADS} > freerouting.log 2>&1; grep -E 'Auto-routing stage completed|unrouted connections' freerouting.log | tail -8"

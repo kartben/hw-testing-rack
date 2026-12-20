@@ -54,7 +54,9 @@ sys.path.insert(0, str(REPO / "electronics" / "tools"))
 import dsn as dsnlib  # noqa: E402
 
 FR_VER = "2.5.0"
-FR_JAR = REPO / ".cache" / "freerouting" / f"freerouting-{FR_VER}.jar"
+# the release jar with its progress statistics made optional (tools/freerouting_jar.sh), run without them
+FR_JAR = REPO / ".cache" / "freerouting" / f"freerouting-{FR_VER}-fast.jar"
+FR_JVM = ["-Dfr.progressInterval=1000000000"]
 JRE_IMAGE = os.environ.get("JRE_IMAGE", "eclipse-temurin:25-jre")
 # tools/kicad.sh --route's Freerouting call (here with one optimizer thread, FR_OPT_THREADS=1 there: runs must
 # be repeatable): the reference every portfolio is measured against
@@ -111,7 +113,7 @@ class Host:
         self.threads = int(spec.get("threads", 0)) or None
         self.xmx = spec.get("xmx", "3g")
         self.env = spec.get("env", "")
-        self.jar = f"{self.dir}/freerouting-{FR_VER}.jar"
+        self.jar = f"{self.dir}/{FR_JAR.name}"
         self._jar_ok = False
         self._lock = threading.Lock()
 
@@ -272,7 +274,7 @@ def fr_args(spec: dict, threads: int | None) -> list[str]:
 
 def wrapper(java: str, jar: str, args: list[str], xmx: str = "3g") -> str:
     """The shell line a run executes in its folder: Freerouting, its exit code, start and end times."""
-    fr = " ".join([java, f"-Xmx{xmx}", "-jar", jar, *map(shlex.quote, args), "-de", "board.dsn", "-do", "board.ses"])
+    fr = " ".join([java, f"-Xmx{xmx}", *FR_JVM, "-jar", jar, *map(shlex.quote, args), "-de", "board.dsn", "-do", "board.ses"])
     return f"echo $$ > pid; date +%s > start; {fr} > freerouting.log 2>&1; echo $? > exit; date +%s > end"
 
 
@@ -692,9 +694,8 @@ def main():
     if a.score_on:
         SCORE_HOST = next(h for h in hosts if h.name == a.score_on)
     if not FR_JAR.exists():
-        FR_JAR.parent.mkdir(parents=True, exist_ok=True)
-        subprocess.run(["curl", "-sSL", "-o", str(FR_JAR), "https://github.com/freerouting/freerouting/releases/"
-                        f"download/v{FR_VER}/freerouting-{FR_VER}.jar"], check=True)
+        subprocess.run(["bash", str(REPO / "tools" / "freerouting_jar.sh")], env=dict(os.environ, FR_VER=FR_VER),
+                       check=True)
     for board in a.boards:
         if a.step in ("all", "prepare"):
             prepare(board, force=a.fresh)
